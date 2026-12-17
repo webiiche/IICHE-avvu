@@ -158,6 +158,7 @@ function ChatAppInner({ basePath = DEFAULT_BASE, chatOnly = true }: { basePath?:
   }, []);
   const userIdRef = useRef<string | null>(null);
   const reloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const chatReloadInFlightRef = useRef(false);
   const deepLinkRef = useRef<string | null>(null);
   const skipDeepLinkOpenRef = useRef(false);
   const activeChatRef = useRef<ChatItem | null>(null);
@@ -260,8 +261,13 @@ function ChatAppInner({ basePath = DEFAULT_BASE, chatOnly = true }: { basePath?:
 
       // Fallback: refresh the list on an interval in case DB realtime is unavailable.
       pollTimer = window.setInterval(() => {
-        if (document.visibilityState === 'visible') void loadChats(user.id);
-      }, 20000);
+        if (
+          document.visibilityState === 'visible' &&
+          !chatReloadInFlightRef.current
+        ) {
+          void loadChats(user.id);
+        }
+      }, 60000);
 
       removeRealtime = () => {
         supabase.removeChannel(ch);
@@ -279,11 +285,15 @@ function ChatAppInner({ basePath = DEFAULT_BASE, chatOnly = true }: { basePath?:
   }, [router, scheduleReloadChats, basePath]);
 
   async function loadChats(userId: string) {
+    if (chatReloadInFlightRef.current) return;
+    chatReloadInFlightRef.current = true;
+    try {
     const { data: dms, error: dmErr } = await supabase
       .from('direct_messages')
       .select('*')
       .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(500);
 
     if (dmErr) console.error('DM load error:', dmErr);
 
@@ -405,7 +415,8 @@ function ChatAppInner({ basePath = DEFAULT_BASE, chatOnly = true }: { basePath?:
         .from('group_messages')
         .select('group_id, message, created_at, file_url, poll_data')
         .in('group_id', messageChannelIds)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(500);
       for (const row of gmRows || []) {
         const key = String((row as { group_id: string }).group_id);
         if (!latestByChannel[key]) {
@@ -473,6 +484,9 @@ function ChatAppInner({ basePath = DEFAULT_BASE, chatOnly = true }: { basePath?:
       if (prev.unreadCount) return { ...prev, unreadCount: 0 };
       return prev;
     });
+    } finally {
+      chatReloadInFlightRef.current = false;
+    }
   }
 
   async function markConversationSeen(chat: ChatItem, uid: string) {

@@ -19,6 +19,8 @@ type PushServerStatus = {
   configured: boolean;
   vapidPublic: boolean;
   vapidPrivate: boolean;
+  vapidPairOk: boolean;
+  vapidSubjectOk: boolean;
 };
 
 export default function ProfileAppSettings() {
@@ -85,6 +87,16 @@ export default function ProfileAppSettings() {
     (!android || isChromeOrEdgeOnAndroid()) &&
     supportsWebPush();
 
+  const pushSetupMessage = pushStatus
+    ? !pushStatus.vapidPublic || !pushStatus.vapidPrivate
+      ? 'Push is not configured on the server yet. Admin must add VAPID keys in Vercel.'
+      : !pushStatus.vapidPairOk
+        ? 'The VAPID public and private keys do not match. Admin must regenerate one matching pair in Vercel.'
+        : !pushStatus.vapidSubjectOk
+          ? 'The VAPID subject is invalid. Admin must set VAPID_SUBJECT=mailto:admin@iicheavvu.in in Vercel.'
+          : null
+    : null;
+
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-emerald-100 bg-gradient-to-br from-emerald-50/80 to-white p-5 space-y-4">
@@ -132,9 +144,9 @@ export default function ProfileAppSettings() {
           Get alerts on your phone for chat, proposals, approvals, tasks, meetings, forms, and reminders.
         </p>
 
-        {pushStatus && !pushStatus.configured && (
+        {pushSetupMessage && (
           <p className="text-xs text-amber-900 bg-amber-50 rounded-lg px-3 py-2">
-            Push is not configured on the server yet. Admin must add VAPID keys in Vercel.
+            {pushSetupMessage}
           </p>
         )}
 

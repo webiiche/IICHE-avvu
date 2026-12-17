@@ -360,14 +360,16 @@ export default function ChatWindow({
                 .select('*')
                 .eq('sender_id', currentUser.id)
                 .eq('receiver_id', chat.id)
-                .order('created_at', { ascending: true });
+                .order('created_at', { ascending: false })
+                .limit(100);
 
             const { data: received, error: e2 } = await supabase
                 .from('direct_messages')
                 .select('*')
                 .eq('sender_id', chat.id)
                 .eq('receiver_id', currentUser.id)
-                .order('created_at', { ascending: true });
+                .order('created_at', { ascending: false })
+                .limit(100);
 
             if (e1) console.error('DM sent load error:', e1);
             if (e2) console.error('DM received load error:', e2);
@@ -392,7 +394,8 @@ export default function ChatWindow({
                 .from('group_messages')
                 .select('*')
                 .eq('group_id', groupId || chat.id)
-                .order('created_at', { ascending: true });
+                .order('created_at', { ascending: false })
+                .limit(100);
             if (error) { console.error('Group msg load error:', error); setLoading(false); return; }
             const senderIds = [...new Set((data || []).map((m: any) => m.sender_id))];
             let senderMap: Record<string, any> = {};
