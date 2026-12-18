@@ -337,7 +337,7 @@ export default function EventDetailPage() {
     if (!event?.id) return;
     const { data, error } = await supabase
       .from('event_attendance_managers')
-      .select('user_id, profiles(name)')
+      .select('user_id, profiles!event_attendance_managers_user_id_fkey(name)')
       .eq('event_id', event.id);
     if (error) return;
     setAttendanceManagers(
@@ -361,6 +361,7 @@ export default function EventDetailPage() {
 
   async function addAttendanceManager() {
     if (!event?.id || !attendanceManagerPick) return;
+    const picked = attendanceManagerOptions.find((o) => o.id === attendanceManagerPick);
     const { error } = await supabase
       .from('event_attendance_managers')
       .insert({ event_id: event.id, user_id: attendanceManagerPick, created_by: userProfile?.id });
@@ -368,6 +369,12 @@ export default function EventDetailPage() {
       toast.error(error.message);
       return;
     }
+    // Show it immediately, then reconcile with the server.
+    setAttendanceManagers((prev) =>
+      prev.some((m) => m.user_id === attendanceManagerPick)
+        ? prev
+        : [...prev, { user_id: attendanceManagerPick, name: picked?.name || 'Member' }],
+    );
     setAttendanceManagerPick('');
     await loadAttendanceManagers();
   }
