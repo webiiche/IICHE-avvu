@@ -4,73 +4,77 @@ import { summarizeEventParticipantCounts } from '@/lib/event-participant-groups'
 /** Heavy event-progress payload — fetched after first paint, not in the RSC critical path. */
 export async function loadDashboardEventProgress(supabase: SupabaseClient) {
   const { data: eventProposals } = await supabase
-    .from('event_proposals')
-    .select(`
-      id,
-      title,
-      status,
-      faculty_approved,
-      faculty_rejected,
-      president_approved,
-      president_rejected,
-      vice_president_approved,
-      vice_president_rejected,
-      secretary_approved,
-      secretary_rejected,
-      treasurer_approved,
-      treasurer_rejected,
-      event_date,
-      committees:proposing_committee_id (name)
-    `)
-    .in('status', ['approved', 'in_progress', 'pending'])
-    .order('event_date', { ascending: true })
+    .from('events')
+    .select(
+      '*, committees(name), proposer:profiles!events_proposed_by_fkey(name, is_faculty, is_admin, executive_role, committee_members(committee_id, position))',
+    )
+    .in('status', ['active', 'in_progress', 'faculty_approved'])
+    .order('created_at', { ascending: false })
     .limit(10);
 
   if (!eventProposals?.length) return [];
 
   const eventIds = eventProposals.map((e: { id: string }) => e.id);
+  const approverIds = [
+    ...new Set(
+      eventProposals
+        .flatMap((e: any) => [e.associate_approved_by, e.head_approved_by, e.faculty_approved_by])
+        .filter(Boolean),
+    ),
+  ];
 
-  const [{ data: allTasks }, { data: ecApprovals }, { data: participantRows }] = await Promise.all([
-    supabase
-      .from('tasks')
-      .select(
-        `
-        id,
-        title,
-        status,
-        progress,
-        event_id,
-        completed_at,
-        assigned_committee:committees!tasks_assigned_committee_id_fkey(name)
-      `,
-      )
-      .in('event_id', eventIds),
-    supabase.from('ec_approvals').select('event_id, role, decision').in('event_id', eventIds),
-    supabase.from('event_participants').select('event_id, group_name').in('event_id', eventIds).limit(10000),
-  ]);
+  const [tasksRes, approversRes, ecApprovalsRes, participantsRes, participantGroupsRes] =
+    await Promise.all([
+      supabase
+        .from('task_assignments')
+        .select(
+          'id, title, status, progress, completed_at, assigned_to_committee, assigned_committee:assigned_to_committee(name), event_id',
+        )
+        .in('event_id', eventIds)
+        .not('status', 'in', '(pending_ec_approval,rejected)'),
+      approverIds.length > 0
+        ? supabase.from('profiles').select('id, name').in('id', approverIds)
+        : Promise.resolve({ data: [] as any[] }),
+      supabase
+        .from('ec_approvals')
+        .select('event_id, user_id, approved, approved_at, profiles(name)')
+        .in('event_id', eventIds)
+        .eq('approved', true),
+      supabase
+        .from('event_participants')
+        .select('event_id, participant_group')
+        .in('event_id', eventIds)
+        .limit(10000),
+      supabase
+        .from('event_participant_groups')
+        .select('event_id, name, sort_order')
+        .in('event_id', eventIds),
+    ]);
 
-  const tasksByEvent = new Map<string, any[]>();
-  (allTasks || []).forEach((task: any) => {
-    if (!task.event_id) return;
-    const list = tasksByEvent.get(task.event_id) || [];
-    list.push(task);
-    tasksByEvent.set(task.event_id, list);
-  });
+  const participantCounts = summarizeEventParticipantCounts(
+    participantsRes.data || [],
+    participantGroupsRes.data || [],
+  );
+  const approverById = Object.fromEntries((approversRes.data || []).map((p: any) => [p.id, p]));
+  const ecByEvent = (ecApprovalsRes.data || []).reduce((acc: Record<string, any[]>, row: any) => {
+    if (!acc[row.event_id]) acc[row.event_id] = [];
+    acc[row.event_id].push(row);
+    return acc;
+  }, {});
 
-  const ecByEvent = new Map<string, Array<{ role: string; decision: string }>>();
-  (ecApprovals || []).forEach((row: any) => {
-    if (!row?.event_id) return;
-    const list = ecByEvent.get(row.event_id) || [];
-    list.push({ role: String(row.role || ''), decision: String(row.decision || '') });
-    ecByEvent.set(row.event_id, list);
-  });
-
-  const participantsByEvent = summarizeEventParticipantCounts(participantRows || []);
+  const tasksByEvent = (tasksRes.data || []).reduce((acc: Record<string, any[]>, task: any) => {
+    if (!acc[task.event_id]) acc[task.event_id] = [];
+    acc[task.event_id].push(task);
+    return acc;
+  }, {});
 
   return eventProposals.map((event: any) => ({
     ...event,
-    tasks: tasksByEvent.get(event.id) || [],
-    ec_approvals: ecByEvent.get(event.id) || [],
-    participants: participantsByEvent.get(event.id),
+    associate_approver: approverById[event.associate_approved_by] || null,
+    head_approver: approverById[event.head_approved_by] || null,
+    faculty_approver: approverById[event.faculty_approved_by] || null,
+    ec_approvals: ecByEvent[event.id] || [],
+    tasks: tasksByEvent[event.id] || [],
+    participants: participantCounts[event.id] || { total: 0, slots: [] },
   }));
 }
