@@ -298,6 +298,7 @@ export default function EventDetailPage() {
   const [editLastDay, setEditLastDay] = useState('');
   const [savingEventMeta, setSavingEventMeta] = useState(false);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const [countdownNow, setCountdownNow] = useState(() => Date.now());
   const supabase = createClient();
   const router = useRouter();
   const params = useParams();
@@ -312,6 +313,14 @@ export default function EventDetailPage() {
       setActiveTab(tab);
     }
   }, [searchParams]);
+
+  // Live countdown to the event start; pauses while the tab is hidden.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (!document.hidden) setCountdownNow(Date.now());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     loadEventDetails();
@@ -1348,12 +1357,59 @@ export default function EventDetailPage() {
   const facultyPosterActions =
     isFaculty && event.poster_status === 'pending_faculty_approval' && !!event.poster_url;
 
+  // Countdown banner: ticks every second, switches to "live" on the event day.
+  const countdownStartMs = event.event_date || event.date
+    ? new Date(event.event_date || event.date).getTime()
+    : null;
+  const countdownEndMs = event.end_date ? new Date(event.end_date).getTime() : null;
+  const countdown = (() => {
+    if (countdownStartMs == null || Number.isNaN(countdownStartMs)) return null;
+    const diff = countdownStartMs - countdownNow;
+    if (diff > 0) {
+      const totalSeconds = Math.floor(diff / 1000);
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const label =
+        days > 0
+          ? `${days}d ${hours}h ${minutes}m`
+          : hours > 0
+            ? `${hours}h ${minutes}m ${pad(seconds)}s`
+            : `${minutes}m ${pad(seconds)}s`;
+      return { live: false, text: `Event starts in ${label}` };
+    }
+    const withinEnd = countdownEndMs != null && !Number.isNaN(countdownEndMs) && countdownNow <= countdownEndMs;
+    const sameDayAsStart =
+      istDayKey(new Date(countdownNow).toISOString()) === istDayKey(event.event_date || event.date);
+    if (withinEnd || sameDayAsStart) return { live: true, text: 'Event is live now' };
+    return null;
+  })();
+
   return (
     <div className="min-h-screen bg-mesh relative overflow-hidden">
       <DashboardAtmosphere />
       <PageHeader title="Event Details" gradientTitle />
 
       <div className="max-w-7xl mx-auto px-4 py-8 relative z-10">
+        {countdown && (
+          <div
+            className={`mb-4 flex items-center gap-3 rounded-2xl px-5 py-3 text-white shadow-lg ${
+              countdown.live
+                ? 'bg-gradient-to-r from-emerald-500 to-teal-600'
+                : 'bg-gradient-to-r from-indigo-600 to-violet-600'
+            }`}
+          >
+            <span className="text-xl">{countdown.live ? '🎉' : '⏳'}</span>
+            <p className="text-sm font-semibold sm:text-base">{countdown.text}</p>
+            {!countdown.live && event.event_date && (
+              <span className="ml-auto hidden text-xs opacity-80 sm:inline">
+                {formatPortalDateTime(event.event_date)}
+              </span>
+            )}
+          </div>
+        )}
         <div className="premium-card rounded-2xl p-1.5 sm:p-2 mb-6 flex gap-1.5 sm:gap-2 w-full max-w-full overflow-x-auto mobile-clean-scroll">
           <button onClick={() => setActiveTab('info')} className={`px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 ${activeTab === 'info' ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-white/70'}`}>Event Info</button>
           <button onClick={() => setActiveTab('participants')} className={`px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 ${activeTab === 'participants' ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-white/70'}`}>
