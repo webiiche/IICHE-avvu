@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
@@ -11,7 +10,6 @@ import { FlaskConical } from 'lucide-react';
 import { setDemoFlagClient } from '@/lib/demo';
 
 export default function LoginPage() {
-  const router = useRouter();
   const [emailOrUsername, setEmailOrUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -110,22 +108,7 @@ export default function LoginPage() {
     if (p?.hiring_portal_only && (nextPath?.startsWith('/dashboard') || nextPath?.startsWith('/chat'))) {
       dest = '/hiring/portal';
     }
-
-    // Let middleware skip the profile gate round-trip on the first dashboard hit.
-    try {
-      await fetch('/api/auth/gate', { method: 'POST', credentials: 'same-origin' });
-    } catch {
-      /* non-fatal */
-    }
-
-    // Soft nav reuses the session; hard reload only if cookies lag.
-    const destPath = dest.split('?')[0] || dest;
-    router.replace(dest);
-    window.setTimeout(() => {
-      if (!window.location.pathname.startsWith(destPath)) {
-        window.location.href = dest;
-      }
-    }, 1200);
+    window.location.href = dest;
   };
 
   const handleAuth = async (e: React.FormEvent) => {
