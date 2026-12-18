@@ -4,7 +4,7 @@ import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createClient } from '@/lib/supabase/client';
-import { Plus, FileText, BarChart3, Edit, Eye, Clock, CheckCircle, XCircle, Copy, Trash2, PauseCircle, PlayCircle, Pencil, Share2, FlaskConical } from 'lucide-react';
+import { Plus, FileText, BarChart3, Edit, Eye, Clock, CheckCircle, XCircle, Copy, Trash2, PauseCircle, PlayCircle, Pencil, Share2, FlaskConical, QrCode } from 'lucide-react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { publicFormUrl } from '@/lib/form-public-access';
@@ -30,6 +30,8 @@ export default function FormsPage() {
   const [toggling, setToggling] = useState<string | null>(null);
   const [togglingTest, setTogglingTest] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [qrForm, setQrForm] = useState<{ id: string; title: string } | null>(null);
+  const [qrImage, setQrImage] = useState<string | null>(null);
   const [profile, setProfile] = useState<{ is_admin?: boolean; is_faculty?: boolean; executive_role?: string | null } | null>(null);
   const supabase = createClient();
 
@@ -249,6 +251,18 @@ export default function FormsPage() {
       toast.error('Copied — but form is CLOSED. Click Start Collecting before sharing with students.');
     } else {
       toast.success('Public link copied!');
+    }
+  }
+
+  async function showFormQr(form: { id: string; title: string }) {
+    setQrForm({ id: form.id, title: form.title });
+    setQrImage(null);
+    try {
+      const QRCode = (await import('qrcode')).default;
+      const url = publicFormUrl(window.location.origin, form.id);
+      setQrImage(await QRCode.toDataURL(url, { width: 320, margin: 1 }));
+    } catch {
+      toast.error('Could not generate QR code');
     }
   }
 
@@ -594,6 +608,11 @@ export default function FormsPage() {
                               <Share2 className="w-4 h-4" />
                             </button>
                           </motion.div>
+                          <motion.div whileHover={{ scale: 1.15 }} whileTap={{ scale: 0.9 }}>
+                            <button onClick={() => void showFormQr(form)} className="p-2 rounded-xl hover:bg-indigo-50 text-gray-400 hover:text-indigo-600 transition-all" title="Show QR code">
+                              <QrCode className="w-4 h-4" />
+                            </button>
+                          </motion.div>
                           {manageable && (
                           <motion.div whileHover={{ scale: 1.15 }} whileTap={{ scale: 0.9 }}>
                             <button onClick={() => deleteForm(form.id)} disabled={deleting === form.id} className="p-2 rounded-xl hover:bg-red-50 text-gray-400 hover:text-red-500 transition-all" title="Delete">
@@ -611,6 +630,30 @@ export default function FormsPage() {
           )}
         </AnimatePresence>
       </div>
+
+      {qrForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setQrForm(null)}>
+          <div className="premium-panel rounded-2xl p-6 max-w-sm w-full text-center" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-bold text-gray-900 mb-1 truncate">{qrForm.title}</h3>
+            <p className="text-xs text-gray-500 mb-4">Scan to open the form</p>
+            {qrImage ? (
+              <img src={qrImage} alt="Form QR code" className="mx-auto w-64 h-64 rounded-xl border border-gray-200 bg-white p-2" />
+            ) : (
+              <div className="mx-auto w-64 h-64 rounded-xl border border-gray-200 flex items-center justify-center text-gray-400 text-sm">Generating…</div>
+            )}
+            <div className="flex gap-2 justify-center mt-4">
+              {qrImage && (
+                <a href={qrImage} download={`form-${qrForm.id}.png`} className="btn-gradient-blue px-4 py-2 rounded-xl text-sm font-semibold text-white">
+                  Download
+                </a>
+              )}
+              <button onClick={() => setQrForm(null)} className="px-4 py-2 rounded-xl text-sm font-semibold border border-gray-200 text-gray-600">
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
