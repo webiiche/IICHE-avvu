@@ -17,6 +17,7 @@ import AnimatedUpcomingEvents from '@/components/dashboard/AnimatedUpcomingEvent
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import DashboardHero from '@/components/react-bits/DashboardHero';
 import GradientMesh from '@/components/react-bits/GradientMesh';
+import EventDayPreviewButton from '@/components/dashboard/EventDayPreviewButton';
 
 const AnimatedEventProgress = nextDynamic(() => import('@/components/dashboard/AnimatedEventProgress'), {
   loading: () => <div className="h-24 animate-pulse rounded-xl bg-white/40" />,
@@ -378,6 +379,7 @@ export default async function DashboardPage() {
                 </span>
               </div>
             )}
+            {isAdmin ? <EventDayPreviewButton /> : null}
           </DashboardHero>
         </AnimatedSection>
 

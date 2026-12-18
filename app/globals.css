@@ -2106,3 +2106,117 @@ html.chat-viewport-lock body {
 [data-chat-theme='light'] .bg-gradient-to-r.from-white {
   color: #1e1b4b;
 }
+
+/* ========== EVENT DAY ========== */
+.event-day-badge {
+  position: fixed;
+  top: calc(4.25rem + env(safe-area-inset-top, 0px));
+  right: 0.75rem;
+  z-index: 55;
+  display: inline-flex;
+  max-width: min(22rem, calc(100vw - 1.5rem));
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(14, 116, 144, 0.22);
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  text-decoration: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.event-day-badge:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+}
+
+.event-day-badge-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 9999px;
+  background: #0ea5e9;
+  box-shadow: 0 0 0 0 rgba(14, 165, 233, 0.55);
+  animation: event-day-pulse 2s ease-out infinite;
+}
+
+.event-day-badge-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0369a1;
+  white-space: nowrap;
+}
+
+.event-day-badge-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #334155;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.event-day-badge-more {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.event-day-popup-ring {
+  position: absolute;
+  left: 50%;
+  top: 2.6rem;
+  width: 7.5rem;
+  height: 7.5rem;
+  margin-left: -3.75rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  animation: event-day-ring 2.4s ease-out infinite;
+}
+
+.event-day-popup-ring-b {
+  width: 10rem;
+  height: 10rem;
+  margin-left: -5rem;
+  top: 1.35rem;
+  border-color: rgba(125, 211, 252, 0.14);
+  animation-delay: 0.35s;
+}
+
+@keyframes event-day-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(14, 165, 233, 0.45); }
+  70% { box-shadow: 0 0 0 8px rgba(14, 165, 233, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(14, 165, 233, 0); }
+}
+
+@keyframes event-day-ring {
+  0% { transform: scale(0.88); opacity: 0.7; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+
+@media (max-width: 640px) {
+  .event-day-badge {
+    left: 0.75rem;
+    right: 0.75rem;
+    max-width: none;
+    justify-content: center;
+  }
+
+  .event-day-badge-title {
+    max-width: 42vw;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-day-badge-dot,
+  .event-day-popup-ring {
+    animation: none !important;
+  }
+}

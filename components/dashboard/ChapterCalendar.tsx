@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import PageHeader from '@/components/PageHeader';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
-import { eventDayKeys, formatPortalDate } from '@/lib/portal-date';
+import { eventDayKeys, formatPortalDate, istDayKey } from '@/lib/portal-date';
 
 type CalendarItem = {
   id: string;
@@ -26,20 +26,25 @@ function pad(value: number): string {
   return String(value).padStart(2, '0');
 }
 
-function istDay(value: string | null | undefined): string {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
-}
-
 function monthLabel(year: number, month: number): string {
   return new Date(year, month - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+}
+
+/** Monday = 0 … Sunday = 6, for a calendar date in IST. */
+function istMondayIndex(year: number, month: number, day: number): number {
+  // Noon IST keeps the same civil date in UTC, so getUTCDay matches the IST weekday.
+  const noonIst = new Date(`${year}-${pad(month)}-${pad(day)}T12:00:00+05:30`);
+  return (noonIst.getUTCDay() + 6) % 7;
+}
+
+function weekdayLabel(isoDay: string): string {
+  const match = isoDay.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return '';
+  const noonIst = new Date(`${match[1]}-${match[2]}-${match[3]}T12:00:00+05:30`);
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    weekday: 'long',
+  }).format(noonIst);
 }
 
 function shiftMonth(year: number, month: number, delta: number): { year: number; month: number } {
@@ -50,7 +55,7 @@ function shiftMonth(year: number, month: number, delta: number): { year: number;
 export default function ChapterCalendar({ embedded = false }: { embedded?: boolean }) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
-  const today = istDay(new Date().toISOString());
+  const today = istDayKey(new Date());
   const [cursor, setCursor] = useState(() => {
     const [year, month] = today.split('-').map(Number);
     return { year, month };
@@ -121,7 +126,7 @@ export default function ChapterCalendar({ embedded = false }: { embedded?: boole
         const status = String(meeting.status || '').toLowerCase();
         if (status === 'cancelled') continue;
         const when = meeting.meeting_date || '';
-        const day = istDay(when);
+        const day = istDayKey(when);
         if (!day) continue;
         const committee = Array.isArray(meeting.committee) ? meeting.committee[0] : meeting.committee;
         planned.push({
@@ -145,8 +150,7 @@ export default function ChapterCalendar({ embedded = false }: { embedded?: boole
   }, [router, supabase]);
 
   const cells = useMemo(() => {
-    const first = new Date(`${cursor.year}-${pad(cursor.month)}-01T00:00:00+05:30`);
-    const lead = (first.getUTCDay() + 6) % 7;
+    const lead = istMondayIndex(cursor.year, cursor.month, 1);
     const days = new Date(cursor.year, cursor.month, 0).getDate();
     const grid: { day: string; date: number }[] = [];
     for (let index = 0; index < lead; index += 1) grid.push({ day: '', date: 0 });
@@ -226,7 +230,7 @@ export default function ChapterCalendar({ embedded = false }: { embedded?: boole
 
         <div className="premium-panel rounded-2xl p-4 sm:p-5">
           <h2 className="font-bold text-gray-900 mb-3">
-            {formatPortalDate(selected)} · {selectedItems.length} planned
+            {weekdayLabel(selected)} · {formatPortalDate(selected)} · {selectedItems.length} planned
           </h2>
           {selectedItems.length === 0 ? (
             <p className="text-sm text-gray-500">Nothing is planned on this date.</p>
