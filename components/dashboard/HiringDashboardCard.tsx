@@ -11,19 +11,12 @@ export default function HiringDashboardCard({ index = 0 }: { index?: number }) {
   useEffect(() => {
     let cancelled = false;
     const supabase = createClient();
-
-    (async () => {
-      try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        const uid = sessionData.session?.user?.id;
-        if (!uid) return;
-        const { data } = await supabase.rpc('can_access_hiring', { p_uid: uid });
+    supabase
+      .rpc('can_access_hiring')
+      .then(({ data }) => {
         if (!cancelled && data === true) setShow(true);
-      } catch {
-        /* soft-fail: hide hiring card */
-      }
-    })();
-
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
