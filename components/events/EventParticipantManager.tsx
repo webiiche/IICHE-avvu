@@ -453,6 +453,14 @@ export default function EventParticipantManager({
     const statusUi = attendanceStatusUi(p.attendance_status);
     const StatusIcon = statusUi.Icon;
     const isDuplicate = isDuplicateParticipant(p);
+    const markedViaLabel =
+      p.attendance_marked_via === 'qr'
+        ? 'QR'
+        : p.attendance_marked_via === 'manual'
+          ? 'Manual'
+          : (p.attendance_status === 'present' || p.attendance_status === 'absent') && p.registration_source === 'on_site'
+            ? 'On-site'
+            : null;
 
     return (
       <div
@@ -500,6 +508,19 @@ export default function EventParticipantManager({
               {sourceLabel && (
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-100 text-violet-800">
                   {sourceLabel}
+                </span>
+              )}
+              {markedViaLabel && (
+                <span
+                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                    markedViaLabel === 'QR'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : markedViaLabel === 'Manual'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-indigo-100 text-indigo-800'
+                  }`}
+                >
+                  {markedViaLabel}
                 </span>
               )}
               {mode !== 'attendance' &&

@@ -284,7 +284,7 @@ export default function EventDetailPage() {
   }, [participants]);
   const participantsRef = useRef<any[]>([]);
   const markAttendanceRef = useRef<
-    (participantId: string, status?: 'present' | 'absent') => Promise<boolean>
+    (participantId: string, status?: 'present' | 'absent', via?: 'manual' | 'qr') => Promise<boolean>
   >(async () => false);
   const [slideshowUrls, setSlideshowUrls] = useState<Set<string>>(new Set());
   /** Faculty poster review: reject or request changes (with notes). */
@@ -459,6 +459,7 @@ export default function EventDetailPage() {
   async function markAttendance(
     participantId: string,
     status: 'present' | 'absent' = 'present',
+    via: 'manual' | 'qr' = 'manual',
   ): Promise<boolean> {
     if (!canMarkAttendance) {
       toast.error('Only admins and the Event & Logistics wing can mark attendance');
@@ -475,12 +476,13 @@ export default function EventDetailPage() {
               ...p,
               attendance_status: status,
               attended_at: status === 'present' ? attendedAt : null,
+              attendance_marked_via: via,
             }
           : p,
       ),
     );
 
-    const updateData: Record<string, unknown> = { attendance_status: status };
+    const updateData: Record<string, unknown> = { attendance_status: status, attendance_marked_via: via };
     if (status === 'present') updateData.attended_at = attendedAt;
     else updateData.attended_at = null;
 
@@ -561,7 +563,7 @@ export default function EventDetailPage() {
 
     const { error } = await supabase
       .from('event_participants')
-      .update({ attendance_status: 'registered', attended_at: null })
+      .update({ attendance_status: 'registered', attended_at: null, attendance_marked_via: null })
       .eq('event_id', event!.id)
       .in('attendance_status', ['present', 'absent']);
 
@@ -690,7 +692,7 @@ export default function EventDetailPage() {
           };
         }
 
-        const marked = await markAttendanceRef.current(participantRow.id, 'present');
+        const marked = await markAttendanceRef.current(participantRow.id, 'present', 'qr');
         if (marked) {
           return { ok: true, message: `Present: ${name}` };
         }
@@ -723,7 +725,7 @@ export default function EventDetailPage() {
     if (row?.attendance_status === 'present') {
       return { ok: true, message: `Already present: ${name}` };
     }
-    const marked = await markAttendanceRef.current(participantId, 'present');
+    const marked = await markAttendanceRef.current(participantId, 'present', 'qr');
     if (marked) return { ok: true, message: `Present: ${name}` };
     return { ok: false, message: `Could not mark ${name}` };
   }
