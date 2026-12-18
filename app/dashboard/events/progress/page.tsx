@@ -9,7 +9,7 @@ import { Clock, Camera, FileText, Download, X, ChevronLeft, ChevronRight, Paperc
 import toast from 'react-hot-toast';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import PageHeader from '@/components/PageHeader';
-import { formatPortalDate, formatPortalDateTime } from '@/lib/portal-date';
+import { formatPortalDate, formatPortalDateTime, istDayKey } from '@/lib/portal-date';
 import { canUjwalaUploadIdpReport } from '@/lib/idp-event-report-access';
 import { LinkedText } from '@/components/LinkedText';
 import EventFeedbackSummary from '@/components/events/EventFeedbackSummary';
@@ -57,6 +57,15 @@ export default function EventProgressPage() {
   const [isEditorialMember, setIsEditorialMember] = useState(false);
   const supabase = createClient();
   const router = useRouter();
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Live countdown; pauses while the tab is hidden.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (!document.hidden) setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     fetchData();
@@ -574,6 +583,33 @@ ${reportAdditionalDetails ? `## Additional Details\n${reportAdditionalDetails}` 
     (t) => t.status === 'pending_ec_approval' && myCommitteeIds().includes(t.assigned_by_committee),
   );
 
+  function eventCountdown(event: any): string | null {
+    const raw = event?.event_date || event?.date;
+    if (!raw) return null;
+    const startMs = new Date(raw).getTime();
+    if (Number.isNaN(startMs)) return null;
+    const diff = startMs - nowMs;
+    if (diff > 0) {
+      const totalSeconds = Math.floor(diff / 1000);
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const label =
+        days > 0
+          ? `${days}d ${hours}h ${minutes}m`
+          : hours > 0
+            ? `${hours}h ${minutes}m ${pad(seconds)}s`
+            : `${minutes}m ${pad(seconds)}s`;
+      return `⏳ Starts in ${label}`;
+    }
+    const endMs = event?.end_date ? new Date(event.end_date).getTime() : null;
+    const withinEnd = endMs != null && !Number.isNaN(endMs) && nowMs <= endMs;
+    const sameDay = istDayKey(new Date(nowMs).toISOString()) === istDayKey(raw);
+    return withinEnd || sameDay ? '🎉 Live now' : null;
+  }
+
   return (
     <div className="min-h-screen bg-mesh relative overflow-hidden">
       <DashboardAtmosphere />
@@ -602,6 +638,14 @@ ${reportAdditionalDetails ? `## Additional Details\n${reportAdditionalDetails}` 
                       }`}>
                       {eventLogisticsCommitteeId(currentUser?.committee_members) ? logisticsEventStage(event.status) : event.status.replace(/_/g, ' ').toUpperCase()}
                     </span>
+                    {(() => {
+                      const label = eventCountdown(event);
+                      return label ? (
+                        <p className={`text-xs font-semibold mt-1 ${label.startsWith('🎉') ? 'text-emerald-600' : 'text-indigo-600'}`}>
+                          {label}
+                        </p>
+                      ) : null;
+                    })()}
                   </button>
                   {isAdmin && (
                     <button
