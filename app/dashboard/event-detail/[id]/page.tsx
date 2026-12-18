@@ -32,7 +32,7 @@ import { findCommitteeIdByName, indexPortalDocument } from '@/lib/portal-documen
 import { computeEventOverallProgress, eventProgressTasks } from '@/lib/event-progress';
 import WavyEventProgressBar, { buildEventProgressMarks } from '@/components/events/WavyEventProgressBar';
 import { mapProfileDisplayNames, profileDisplayName } from '@/lib/profile-display-names';
-import { isPresidentOrVicePresident } from '@/lib/event-logistics';
+import { eventLogisticsCommitteeId, isPresidentOrVicePresident } from '@/lib/event-logistics';
 import { canWriteEventReport, isMultimediaMembership, notifyFaculty, notifyMultimedia, notifyPresidentAndVicePresident } from '@/lib/wing-duties';
 
 function taskSupportingDocHref(fileUrl: string) {
@@ -441,6 +441,10 @@ export default function EventDetailPage() {
     participantId: string,
     status: 'present' | 'absent' = 'present',
   ): Promise<boolean> {
+    if (!canMarkAttendance) {
+      toast.error('Only admins and the Event & Logistics wing can mark attendance');
+      return false;
+    }
     const attendedAt = status === 'present' ? new Date().toISOString() : null;
     const previous = participants.find((p) => p.id === participantId);
 
@@ -507,6 +511,10 @@ export default function EventDetailPage() {
   markAttendanceRef.current = markAttendance;
 
   async function resetAttendance() {
+    if (!canMarkAttendance) {
+      toast.error('Only admins and the Event & Logistics wing can reset attendance');
+      return;
+    }
     const markedCount = participants.filter(
       (p) => p.attendance_status === 'present' || p.attendance_status === 'absent',
     ).length;
@@ -1319,6 +1327,9 @@ export default function EventDetailPage() {
     event.status !== 'completed' &&
     (isFaculty || isEC || isAdminUser || userCommittees.includes(event.committee_id));
   const canManageParticipants = !!userProfile;
+  // Attendance marking is restricted to portal admins and the Event & Logistics wing.
+  const isEventLogisticsMember = !!eventLogisticsCommitteeId(userProfile?.committee_members);
+  const canMarkAttendance = isAdminUser || isEventLogisticsMember;
   const canEmailParticipants = canSendEventParticipantEmail(
     userProfile,
     userProfile?.committee_members,
@@ -2309,6 +2320,7 @@ export default function EventDetailPage() {
                 </p>
               </div>
             )}
+            {canMarkAttendance && (
             <div className="mb-6 rounded-xl border border-gray-200 bg-white/70 p-4">
               <p className="text-xs text-gray-600 mb-3">
                 <strong>Already registered?</strong> Scan their <strong>personal check-in QR</strong> (from the form confirmation or the QR emailed from Participants). Paste QR JSON if needed.
@@ -2378,6 +2390,7 @@ export default function EventDetailPage() {
                 </div>
               )}
             </div>
+            )}
             {participantsLoading ? (
               <p className="text-gray-500">Loading participants...</p>
             ) : (
@@ -2389,12 +2402,16 @@ export default function EventDetailPage() {
                 mode="attendance"
                 groupFilterValue={attendanceSlot}
                 onGroupFilterChange={setAttendanceSlot}
-                showAttendanceActions
-                onMarkAttendance={(participantId, status) => {
-                  void markAttendance(participantId, status);
-                }}
+                showAttendanceActions={canMarkAttendance}
+                onMarkAttendance={
+                  canMarkAttendance
+                    ? (participantId, status) => {
+                        void markAttendance(participantId, status);
+                      }
+                    : undefined
+                }
                 markingId={markingAttendanceId}
-                onResetAttendance={resetAttendance}
+                onResetAttendance={canMarkAttendance ? resetAttendance : undefined}
                 resettingAttendance={resettingAttendance}
               />
             )}
