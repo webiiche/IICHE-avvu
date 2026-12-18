@@ -322,6 +322,16 @@ export default function EventDetailPage() {
     return () => window.clearInterval(id);
   }, []);
 
+  // Keep the attendance counter live while the attendance tab is open.
+  useEffect(() => {
+    if (activeTab !== 'attendance' || !event?.id) return;
+    const id = window.setInterval(() => {
+      if (!document.hidden) void loadParticipants(true);
+    }, 20000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, event?.id]);
+
   useEffect(() => {
     loadEventDetails();
     loadUserProfile();
@@ -1387,6 +1397,11 @@ export default function EventDetailPage() {
     return null;
   })();
 
+  // Attendance tally for the live counter on the attendance tab.
+  const checkedInCount = participants.filter((p) => p.attendance_status === 'present').length;
+  const absentCount = participants.filter((p) => p.attendance_status === 'absent').length;
+  const expectedCount = Math.max(0, participants.length - checkedInCount - absentCount);
+
   return (
     <div className="min-h-screen bg-mesh relative overflow-hidden">
       <DashboardAtmosphere />
@@ -2366,6 +2381,24 @@ export default function EventDetailPage() {
               <button type="button" onClick={createEventQr} className="btn-gradient-purple px-4 py-2 rounded-xl text-sm font-semibold">
                 Generate on-spot registration QR
               </button>
+            </div>
+            <div className="mb-6 flex flex-wrap items-stretch gap-3">
+              <div className="rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 px-5 py-3 text-white shadow-lg">
+                <p className="text-[11px] uppercase tracking-widest opacity-80">🎟️ Checked in</p>
+                <p className="text-3xl font-extrabold leading-none">{checkedInCount}</p>
+              </div>
+              <div className="rounded-2xl border border-gray-200 bg-white/80 px-5 py-3">
+                <p className="text-[11px] uppercase tracking-widest text-gray-400">Expected</p>
+                <p className="text-3xl font-extrabold leading-none text-gray-800">{expectedCount}</p>
+              </div>
+              <div className="rounded-2xl border border-gray-200 bg-white/80 px-5 py-3">
+                <p className="text-[11px] uppercase tracking-widest text-gray-400">Absent</p>
+                <p className="text-3xl font-extrabold leading-none text-gray-800">{absentCount}</p>
+              </div>
+              <div className="rounded-2xl border border-gray-200 bg-white/80 px-5 py-3">
+                <p className="text-[11px] uppercase tracking-widest text-gray-400">Registered</p>
+                <p className="text-3xl font-extrabold leading-none text-gray-800">{participants.length}</p>
+              </div>
             </div>
             {eventQrImage && (
               <div className="mb-6 rounded-xl border border-violet-200 bg-violet-50/70 p-4 max-w-md">
