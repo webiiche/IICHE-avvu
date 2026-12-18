@@ -32,7 +32,7 @@ import { findCommitteeIdByName, indexPortalDocument } from '@/lib/portal-documen
 import { computeEventOverallProgress, eventProgressTasks } from '@/lib/event-progress';
 import WavyEventProgressBar, { buildEventProgressMarks } from '@/components/events/WavyEventProgressBar';
 import { mapProfileDisplayNames, profileDisplayName } from '@/lib/profile-display-names';
-import { eventLogisticsCommitteeId, isPresidentOrVicePresident } from '@/lib/event-logistics';
+import { isPresidentOrVicePresident } from '@/lib/event-logistics';
 import { canWriteEventReport, isMultimediaMembership, notifyFaculty, notifyMultimedia, notifyPresidentAndVicePresident } from '@/lib/wing-duties';
 
 function taskSupportingDocHref(fileUrl: string) {
@@ -299,6 +299,9 @@ export default function EventDetailPage() {
   const [savingEventMeta, setSavingEventMeta] = useState(false);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [countdownNow, setCountdownNow] = useState(() => Date.now());
+  const [attendanceManagers, setAttendanceManagers] = useState<{ user_id: string; name: string }[]>([]);
+  const [attendanceManagerOptions, setAttendanceManagerOptions] = useState<{ id: string; name: string }[]>([]);
+  const [attendanceManagerPick, setAttendanceManagerPick] = useState('');
   const supabase = createClient();
   const router = useRouter();
   const params = useParams();
@@ -321,6 +324,67 @@ export default function EventDetailPage() {
     }, 1000);
     return () => window.clearInterval(id);
   }, []);
+
+  // Who is allowed to take attendance for this event (admins can extend it).
+  useEffect(() => {
+    if (!event?.id) return;
+    void loadAttendanceManagers();
+    if (isPortalAdmin(userProfile)) void loadAttendanceManagerOptions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event?.id, userProfile?.id]);
+
+  async function loadAttendanceManagers() {
+    if (!event?.id) return;
+    const { data, error } = await supabase
+      .from('event_attendance_managers')
+      .select('user_id, profiles(name)')
+      .eq('event_id', event.id);
+    if (error) return;
+    setAttendanceManagers(
+      (data || []).map((r: any) => ({
+        user_id: String(r.user_id),
+        name: (Array.isArray(r.profiles) ? r.profiles[0]?.name : r.profiles?.name) || 'Member',
+      })),
+    );
+  }
+
+  async function loadAttendanceManagerOptions() {
+    const { data } = await supabase
+      .from('profiles')
+      .select('id, name')
+      .order('name')
+      .limit(2000);
+    setAttendanceManagerOptions(
+      (data || []).map((p: any) => ({ id: String(p.id), name: String(p.name || 'Member') })),
+    );
+  }
+
+  async function addAttendanceManager() {
+    if (!event?.id || !attendanceManagerPick) return;
+    const { error } = await supabase
+      .from('event_attendance_managers')
+      .insert({ event_id: event.id, user_id: attendanceManagerPick, created_by: userProfile?.id });
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    setAttendanceManagerPick('');
+    await loadAttendanceManagers();
+  }
+
+  async function removeAttendanceManager(userId: string) {
+    if (!event?.id) return;
+    const { error } = await supabase
+      .from('event_attendance_managers')
+      .delete()
+      .eq('event_id', event.id)
+      .eq('user_id', userId);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    await loadAttendanceManagers();
+  }
 
   // Keep the attendance counter live while the attendance tab is open.
   useEffect(() => {
@@ -1348,9 +1412,8 @@ export default function EventDetailPage() {
     event.status !== 'completed' &&
     (isFaculty || isEC || isAdminUser || userCommittees.includes(event.committee_id));
   const canManageParticipants = !!userProfile;
-  // Attendance marking is restricted to portal admins and the Event & Logistics wing.
-  const isEventLogisticsMember = !!eventLogisticsCommitteeId(userProfile?.committee_members);
-  const canMarkAttendance = isAdminUser || isEventLogisticsMember;
+  // Attendance marking: admins, or people selected for this event.
+  const canMarkAttendance = isAdminUser || attendanceManagers.some((m) => m.user_id === userProfile?.id);
   const canEmailParticipants = canSendEventParticipantEmail(
     userProfile,
     userProfile?.committee_members,
@@ -2384,6 +2447,59 @@ export default function EventDetailPage() {
                 Generate on-spot registration QR
               </button>
             </div>
+            {isAdminUser && (
+              <div className="mb-6 rounded-xl border border-gray-200 bg-white/70 p-4">
+                <p className="text-sm font-semibold text-gray-800">Who can take attendance</p>
+                <p className="mb-3 text-xs text-gray-500">
+                  Admins can always mark attendance. Add anyone else who should be able to mark it for this event.
+                </p>
+                <div className="mb-3 flex flex-wrap gap-2">
+                  {attendanceManagers.length === 0 && (
+                    <span className="text-xs text-gray-400">Nobody added yet.</span>
+                  )}
+                  {attendanceManagers.map((m) => (
+                    <span
+                      key={m.user_id}
+                      className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-800"
+                    >
+                      {m.name}
+                      <button
+                        type="button"
+                        onClick={() => void removeAttendanceManager(m.user_id)}
+                        className="hover:text-red-600"
+                        title="Remove"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <select
+                    value={attendanceManagerPick}
+                    onChange={(e) => setAttendanceManagerPick(e.target.value)}
+                    className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="">Select a member…</option>
+                    {attendanceManagerOptions
+                      .filter((o) => !attendanceManagers.some((m) => m.user_id === o.id))
+                      .map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => void addAttendanceManager()}
+                    disabled={!attendanceManagerPick}
+                    className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    Add
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="mb-6 flex flex-wrap items-stretch gap-3">
               <div className="rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 px-5 py-3 text-white shadow-lg">
                 <p className="text-[11px] uppercase tracking-widest opacity-80">🎟️ Checked in</p>
