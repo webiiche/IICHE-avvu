@@ -106,28 +106,42 @@ export function seesIicheAvvu(access: OnedriveAccess): boolean {
   return access.executiveRole === 'secretary' || access.executiveRole === 'treasurer';
 }
 
-/** One folder for this login. Parent folders already contain the wings beneath them. */
+/** Resolve the leadership, shared, and committee folders assigned to this login. */
 export function onedriveOpenTargets(access: OnedriveAccess, libraries = ONEDRIVE_LIBRARIES): OnedriveLibrary[] {
   const ready = (key: string) => libraries.find((folder) => folder.key === key && folder.url);
+  const sharedLibraries = libraries.filter(
+    (folder) => folder.audience === 'everyone' && Boolean(folder.url),
+  );
+  const targets: OnedriveLibrary[] = [];
+
   if (seesStudentChapters(access)) {
     const folder = ready('student-chapters');
-    return folder ? [folder] : [];
-  }
-  if (seesIicheAvvu(access)) {
+    if (folder) targets.push(folder);
+  } else if (seesIicheAvvu(access)) {
     const folder = ready('iiche-avvu');
-    return folder ? [folder] : [];
+    if (folder) targets.push(folder);
   }
+
+  targets.push(...sharedLibraries);
+
   const names = access.committeeNames.map((name) => name.toLowerCase());
-  return libraries.filter((folder) => {
+  targets.push(...libraries.filter((folder) => {
     if (folder.audience !== 'committee' || !folder.committeeMatch || !folder.url) return false;
     const match = folder.committeeMatch.toLowerCase();
     return names.some((name) => name.includes(match));
-  });
+  }));
+
+  return targets.filter(
+    (folder, index) => targets.findIndex((candidate) => candidate.key === folder.key) === index,
+  );
 }
 
 export function onedriveAccessLabel(access: OnedriveAccess): string {
   if (seesStudentChapters(access)) return 'Opens the Student Chapters folder. The chapter and wing folders are inside it.';
   if (seesIicheAvvu(access)) return 'Opens the IIChE AVVU folder. The wing folders are inside it.';
+  if (ONEDRIVE_LIBRARIES.some((folder) => folder.audience === 'everyone' && folder.url)) {
+    return 'Opens the shared and your committee OneDrive folders.';
+  }
   if (access.committeeNames.length > 0) return 'Opens your committee folder.';
   return 'No OneDrive folder is assigned to this login yet.';
 }
