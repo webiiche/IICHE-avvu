@@ -49,8 +49,6 @@ export default function ThanksPopup() {
 
   if (!visible) return null;
 
-  const isVishal = name.trim().toLowerCase() === 'vishal nair';
-
   function dismiss() {
     try {
       window.localStorage.setItem(STORAGE_KEY, 'done');
@@ -88,17 +86,13 @@ export default function ThanksPopup() {
         <div className="thanks-border">
           <div className="thanks-card">
             <span className="thanks-date">Event day · 19 Dec 2026</span>
-            <span className="thanks-emoji">{isVishal ? '💻' : '🎉'}</span>
+            <span className="thanks-emoji">🎉</span>
             <div className="thanks-title">
-              {isVishal
-                ? 'Appreciate the Web Development Wing for their great work,'
-                : 'Great work today,'}
+              Great work today,
               <span className="thanks-name">{name}</span>
             </div>
             <p className="thanks-sub">
-              {isVishal
-                ? 'The portal fixes, the event-day tools, the late-night deploys - all of it.'
-                : 'Sustainability in Tyres is only possible because of the effort you put in. Thank you for making the chapter proud.'}
+              Sustainability in Tyres is only possible because of the effort you put in. Thank you for making the chapter proud.
             </p>
             <button type="button" onClick={dismiss} className="thanks-btn">
               🙏 Thanks
