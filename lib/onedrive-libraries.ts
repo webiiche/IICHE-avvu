@@ -106,35 +106,23 @@ export function seesIicheAvvu(access: OnedriveAccess): boolean {
   return access.executiveRole === 'secretary' || access.executiveRole === 'treasurer';
 }
 
-/** Resolve the OneDrive folders assigned to this login. */
+/** One folder for this login. Parent folders already contain the wings beneath them. */
 export function onedriveOpenTargets(access: OnedriveAccess, libraries = ONEDRIVE_LIBRARIES): OnedriveLibrary[] {
   const ready = (key: string) => libraries.find((folder) => folder.key === key && folder.url);
-  const targets: OnedriveLibrary[] = [];
-
   if (seesStudentChapters(access)) {
     const folder = ready('student-chapters');
-    if (folder) targets.push(folder);
-  } else if (seesIicheAvvu(access)) {
-    const folder = ready('iiche-avvu');
-    if (folder) targets.push(folder);
+    return folder ? [folder] : [];
   }
-
-  targets.push(
-    ...libraries.filter((folder) => folder.audience === 'everyone' && Boolean(folder.url)),
-  );
-
+  if (seesIicheAvvu(access)) {
+    const folder = ready('iiche-avvu');
+    return folder ? [folder] : [];
+  }
   const names = access.committeeNames.map((name) => name.toLowerCase());
-  targets.push(
-    ...libraries.filter((folder) => {
-      if (folder.audience !== 'committee' || !folder.committeeMatch || !folder.url) return false;
-      const match = folder.committeeMatch.toLowerCase();
-      return names.some((name) => name.includes(match));
-    }),
-  );
-
-  return targets.filter(
-    (folder, index) => targets.findIndex((candidate) => candidate.key === folder.key) === index,
-  );
+  return libraries.filter((folder) => {
+    if (folder.audience !== 'committee' || !folder.committeeMatch || !folder.url) return false;
+    const match = folder.committeeMatch.toLowerCase();
+    return names.some((name) => name.includes(match));
+  });
 }
 
 export function onedriveAccessLabel(access: OnedriveAccess): string {
