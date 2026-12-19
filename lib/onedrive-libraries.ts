@@ -15,6 +15,8 @@ export type OnedriveLibrary = {
   audience: OnedriveAudience;
   /** Committee folder is shown when the person's committee name contains this text. */
   committeeMatch?: string;
+  /** Account-level access for a member who needs a library without a matching committee membership. */
+  accountEmails?: string[];
   url: string;
 };
 
@@ -23,6 +25,7 @@ export const ONEDRIVE_LIBRARIES: OnedriveLibrary[] = [
     key: 'documentation',
     name: 'Documentation and Communications',
     audience: 'everyone',
+    accountEmails: ['jayaramaadith3@gmail.com'],
     url: shareFolder('https://amritavishwavidyapeetham-my.sharepoint.com/:f:/g/personal/cemschair_cb_amrita_edu/IgC7RsxFtY2iRaJs7Wo-DtLDAZd5vYWpPHECWGwvjl1akzo?e=BL84yg'),
   },
   {
@@ -93,6 +96,7 @@ export type OnedriveAccess = {
   isAdmin: boolean;
   executiveRole?: string | null;
   committeeNames: string[];
+  email?: string | null;
 };
 
 /** President, vice president, and faculty open the Student Chapters folder. */
@@ -117,12 +121,27 @@ export function onedriveOpenTargets(access: OnedriveAccess, libraries = ONEDRIVE
     const folder = ready('iiche-avvu');
     return folder ? [folder] : [];
   }
+  const email = String(access.email || '').trim().toLowerCase();
+  const accountTargets = libraries.filter(
+    (folder) =>
+      Boolean(folder.url) &&
+      (folder.accountEmails || []).some(
+        (accountEmail) => accountEmail.trim().toLowerCase() === email,
+      ),
+  );
   const names = access.committeeNames.map((name) => name.toLowerCase());
-  return libraries.filter((folder) => {
-    if (folder.audience !== 'committee' || !folder.committeeMatch || !folder.url) return false;
-    const match = folder.committeeMatch.toLowerCase();
-    return names.some((name) => name.includes(match));
-  });
+  const targets = [
+    ...accountTargets,
+    ...libraries.filter((folder) => folder.audience === 'everyone' && Boolean(folder.url)),
+    ...libraries.filter((folder) => {
+      if (folder.audience !== 'committee' || !folder.committeeMatch || !folder.url) return false;
+      const match = folder.committeeMatch.toLowerCase();
+      return names.some((name) => name.includes(match));
+    }),
+  ];
+  return targets.filter(
+    (folder, index) => targets.findIndex((candidate) => candidate.key === folder.key) === index,
+  );
 }
 
 export function onedriveAccessLabel(access: OnedriveAccess): string {

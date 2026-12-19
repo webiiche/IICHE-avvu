@@ -197,7 +197,7 @@ export default function DocumentsPage() {
       const [{ data: userComs }, { data: allComs }, { data: profile }] = await Promise.all([
         supabase.from('committee_members').select('committee_id, committees(name)').eq('user_id', user.id),
         supabase.from('committees').select('id, name, active').eq('type', 'regular').order('name'),
-        supabase.from('profiles').select('executive_role, is_faculty, is_admin').eq('id', user.id).maybeSingle(),
+        supabase.from('profiles').select('executive_role, is_faculty, is_admin, email').eq('id', user.id).maybeSingle(),
       ]);
       const memberships = (userComs || []) as { committee_id: string; committees?: { name?: string | null } | { name?: string | null }[] | null }[];
       setUserCommitteeIds(memberships.map((c) => c.committee_id));
@@ -215,6 +215,7 @@ export default function DocumentsPage() {
         isAdmin: profile?.is_admin === true,
         executiveRole: profile?.executive_role || null,
         committeeNames,
+        email: profile?.email || user.email || null,
       });
 
       setSyncing(true);
@@ -357,6 +358,8 @@ export default function DocumentsPage() {
               key={folder.key}
               href={folder.url}
               target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open ${sharePointFolders.length > 1 ? folder.name : 'OneDrive documents'} in OneDrive`}
               className="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 text-gray-600 hover:bg-white/70 inline-flex items-center gap-1.5"
             >
               {sharePointFolders.length > 1 ? folder.name : 'OneDrive documents'}
