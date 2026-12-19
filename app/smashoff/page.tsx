@@ -22,18 +22,21 @@ export default function SmashoffPublicPage() {
   const [regPhone, setRegPhone] = useState('');
   const [registering, setRegistering] = useState(false);
   const [registered, setRegistered] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(true);
 
   const load = useCallback(async () => {
-    const [{ data: playerRows }, { data: matchRows }] = await Promise.all([
+    const [{ data: playerRows }, { data: matchRows }, { data: settingsRow }] = await Promise.all([
       supabase
         .from('smashoff_players')
         .select('id, name, status')
         .eq('status', 'approved')
         .order('name'),
       supabase.from('smashoff_matches').select('*').order('round').order('created_at'),
+      supabase.from('smashoff_settings').select('registration_open').eq('id', 1).maybeSingle(),
     ]);
     setPlayers((playerRows || []) as SmashoffPlayer[]);
     setMatches(((matchRows || []) as SmashoffMatch[]).map((m) => ({ ...m, games: Array.isArray(m.games) ? m.games : [] })));
+    if (settingsRow) setRegistrationOpen(Boolean((settingsRow as { registration_open?: boolean }).registration_open));
     setLoading(false);
   }, [supabase]);
 
@@ -220,7 +223,11 @@ export default function SmashoffPublicPage() {
             <section className="premium-panel rounded-3xl p-6" id="register">
               <h2 className="text-lg font-bold text-gray-900 mb-1">Register to play</h2>
               <p className="text-xs text-gray-500 mb-4">Women's singles · entries are confirmed by the organizers.</p>
-              {registered ? (
+              {!registrationOpen ? (
+                <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
+                  Registration is closed right now.
+                </div>
+              ) : registered ? (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                   You're in the queue! The organizers will confirm your entry.
                 </div>

@@ -96,6 +96,8 @@ export function computeSmashoffStandings(
   }
   for (const m of matches) {
     if (m.status !== 'completed' || !m.winner_id) continue;
+    // A bye (no games played) advances a player but is not a played match.
+    if (!m.games || m.games.length === 0) continue;
     const s1 = m.player1_id ? table.get(m.player1_id) : undefined;
     const s2 = m.player2_id ? table.get(m.player2_id) : undefined;
     if (!s1 || !s2) continue;
