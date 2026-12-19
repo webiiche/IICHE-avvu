@@ -8,7 +8,6 @@ import { canEditOtherMemberProfiles } from '@/lib/member-profile-edit';
 import { chapterHeaderName, portalRoleBadges } from '@/lib/chapter';
 import { isCurrentOfficePost } from '@/lib/user-approval';
 import { getKickoffSiteUrl } from '@/lib/kickoff';
-import { withTimeout } from '@/lib/with-timeout';
 import DashboardNav from '@/components/dashboard/DashboardNav';
 import AnimatedDashboardCard from '@/components/dashboard/AnimatedDashboardCard';
 import AnimatedSection from '@/components/dashboard/AnimatedSection';
@@ -19,7 +18,6 @@ import GradientMesh from '@/components/react-bits/GradientMesh';
 import EventDayPreviewButton from '@/components/dashboard/EventDayPreviewButton';
 import DashboardEventProgressLoader from '@/components/dashboard/DashboardEventProgressLoader';
 import HiringDashboardCard from '@/components/dashboard/HiringDashboardCard';
-import DashboardBusyRetry from '@/components/dashboard/DashboardBusyRetry';
 
 const ChapterCalendar = nextDynamic(() => import('@/components/dashboard/ChapterCalendar'), {
   loading: () => <div className="h-64 animate-pulse rounded-2xl bg-white/40" />,
@@ -36,7 +34,6 @@ const FacultyApprovals = nextDynamic(() => import('@/components/dashboard/Facult
 export const dynamic = 'force-dynamic';
 
 const OFFICE_BEARERS_COMMITTEE_ID = '00000000-0000-0000-0000-000000000001';
-const DASHBOARD_BUDGET_MS = 6000;
 
 function membershipCommitteeName(membership: {
   committees?: { name?: string | null } | { name?: string | null }[] | null;
@@ -49,20 +46,16 @@ function membershipCommitteeName(membership: {
 export default async function DashboardPage() {
   const supabase = await createClient();
 
-  const sessionRes = await withTimeout(supabase.auth.getSession(), 2500);
-  let user = sessionRes?.data?.session?.user ?? null;
-  if (!user) {
-    const userRes = await withTimeout(supabase.auth.getUser(), 2500);
-    user = userRes?.data?.user ?? null;
-  }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
   void supabase.rpc('ensure_default_chat_memberships').then(({ error }) => {
     if (error) console.warn('ensure_default_chat_memberships:', error.message);
   });
 
-  const core = await withTimeout(
-    (async () => {
+  const core = await (async () => {
       const [
         profileRes,
         userMembershipsRes,
@@ -183,11 +176,8 @@ export default async function DashboardPage() {
         isFaculty,
         isKickoffReferee: Boolean(refereeRes.data?.user_id),
       };
-    })(),
-    DASHBOARD_BUDGET_MS,
-  );
+  })();
 
-  if (!core) return <DashboardBusyRetry />;
   if (core.kind === 'no_profile') {
     await supabase.auth.signOut();
     redirect('/');
