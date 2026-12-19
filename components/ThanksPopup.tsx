@@ -66,8 +66,7 @@ export default function ThanksPopup({ targetName = '' }: { targetName?: string }
             <span className="thanks-date">Dashboard</span>
             <span className="thanks-emoji">👋</span>
             <div className="thanks-title">
-              Hi,
-              <span className="thanks-name">{name}</span>
+              hello there
             </div>
             <p className="thanks-sub">
               Welcome to your dashboard.
