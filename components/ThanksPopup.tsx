@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
  * One-time "Hi" popup for Surya Prakash K.
  * After OK is clicked, it is not shown again on this device.
  */
-const STORAGE_KEY = 'dashboard-hi-popup-surya-prakash-k';
+const STORAGE_KEY = 'dashboard-hi-popup-surya-prakash-k-v2';
 
 type ConfettiPiece = { id: number; color: string; left: number; delay: number };
 
