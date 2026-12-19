@@ -2,14 +2,31 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { istDayKey } from '@/lib/portal-date';
 
 /**
- * One-day "thanks" popup shown across the portal until the viewer taps Thanks.
- * Shows once per device: after Thanks it never appears again that day.
+ * One-time "Hi" popup for Surya Prakash K.
+ * After OK is clicked, it is not shown again on this device.
  */
-const POPUP_DAY = '2026-12-19';
-const STORAGE_KEY = `thanks-popup-${POPUP_DAY}`;
+const TARGET_NAME = 'surya prakash k';
+const STORAGE_KEY = 'dashboard-hi-popup-surya-prakash-k';
+
+function isSuryaPrakash(profileName: string, authMetadata: Record<string, unknown> | undefined) {
+  const normalizedProfileName = profileName.replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+  if (normalizedProfileName === TARGET_NAME) return true;
+  if (normalizedProfileName.includes('surya') && normalizedProfileName.includes('prakash')) return true;
+
+  const metadataName = String(
+    authMetadata?.full_name ||
+      authMetadata?.name ||
+      authMetadata?.display_name ||
+      '',
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLocaleLowerCase();
+  return metadataName === TARGET_NAME ||
+    (metadataName.includes('surya') && metadataName.includes('prakash'));
+}
 
 type ConfettiPiece = { id: number; color: string; left: number; delay: number };
 
@@ -21,12 +38,9 @@ export default function ThanksPopup() {
   const [confetti, setConfetti] = useState<ConfettiPiece[]>([]);
 
   useEffect(() => {
-    if (istDayKey(new Date()) !== POPUP_DAY) return;
     try {
       if (window.localStorage.getItem(STORAGE_KEY) === 'done') return;
-    } catch {
-      return;
-    }
+    } catch {}
     let cancelled = false;
     void (async () => {
       const {
@@ -39,7 +53,9 @@ export default function ThanksPopup() {
         .eq('id', user.id)
         .maybeSingle();
       if (cancelled) return;
-      setName(String((profile as { name?: string } | null)?.name || 'Member'));
+      const profileName = String((profile as { name?: string } | null)?.name || '').trim();
+      if (!isSuryaPrakash(profileName, user.user_metadata)) return;
+      setName(profileName || 'Surya Prakash K');
       setVisible(true);
     })();
     return () => {
@@ -73,7 +89,7 @@ export default function ThanksPopup() {
       className={`thanks-overlay fixed inset-0 z-[200] flex items-center justify-center p-4 ${closing ? 'is-closing' : ''}`}
       role="dialog"
       aria-modal="true"
-      aria-label="Thanks for today"
+      aria-label={`Hi ${name}`}
     >
       <div className={`thanks-wrap ${closing ? 'is-closing' : ''}`}>
         <span className="thanks-orb thanks-orb-left" aria-hidden />
@@ -85,17 +101,17 @@ export default function ThanksPopup() {
         ))}
         <div className="thanks-border">
           <div className="thanks-card">
-            <span className="thanks-date">Event day · 19 Dec 2026</span>
-            <span className="thanks-emoji">🎉</span>
+            <span className="thanks-date">Dashboard</span>
+            <span className="thanks-emoji">👋</span>
             <div className="thanks-title">
-              Great work today,
+              Hi,
               <span className="thanks-name">{name}</span>
             </div>
             <p className="thanks-sub">
-              Sustainability in Tyres is only possible because of the effort you put in. Thank you for making the chapter proud.
+              Welcome to your dashboard.
             </p>
             <button type="button" onClick={dismiss} className="thanks-btn">
-              🙏 Thanks
+              OK
             </button>
             {confetti.map((c) => (
               <span
