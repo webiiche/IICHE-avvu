@@ -130,7 +130,14 @@ export default function LoginPage() {
         email = (profileData as any).email;
       }
 
-      const { data: authData, error } = await supabase.auth.signInWithPassword({ email, password });
+      const signIn = supabase.auth.signInWithPassword({ email, password });
+      const timed = await Promise.race([
+        signIn,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Sign-in is taking too long. Please try again.')), 15000),
+        ),
+      ]);
+      const { data: authData, error } = timed;
       if (error) throw error;
 
       await finishLogin(email, authData);

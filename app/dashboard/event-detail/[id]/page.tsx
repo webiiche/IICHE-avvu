@@ -32,7 +32,7 @@ import { findCommitteeIdByName, indexPortalDocument } from '@/lib/portal-documen
 import { computeEventOverallProgress, eventProgressTasks } from '@/lib/event-progress';
 import WavyEventProgressBar, { buildEventProgressMarks } from '@/components/events/WavyEventProgressBar';
 import { mapProfileDisplayNames, profileDisplayName } from '@/lib/profile-display-names';
-import { isPresidentOrVicePresident } from '@/lib/event-logistics';
+import { isEventLogisticsCommittee, isPresidentOrVicePresident } from '@/lib/event-logistics';
 import { canWriteEventReport, isMultimediaMembership, notifyFaculty, notifyMultimedia, notifyPresidentAndVicePresident } from '@/lib/wing-duties';
 
 function taskSupportingDocHref(fileUrl: string) {
@@ -339,7 +339,17 @@ export default function EventDetailPage() {
       .from('event_attendance_managers')
       .select('user_id, profiles!event_attendance_managers_user_id_fkey(name)')
       .eq('event_id', event.id);
-    if (error) return;
+    if (error) {
+      const fallback = await supabase
+        .from('event_attendance_managers')
+        .select('user_id')
+        .eq('event_id', event.id);
+      if (fallback.error) return;
+      setAttendanceManagers(
+        (fallback.data || []).map((r: any) => ({ user_id: String(r.user_id), name: 'Member' })),
+      );
+      return;
+    }
     setAttendanceManagers(
       (data || []).map((r: any) => ({
         user_id: String(r.user_id),
@@ -533,7 +543,7 @@ export default function EventDetailPage() {
     via: 'manual' | 'qr' = 'manual',
   ): Promise<boolean> {
     if (!canMarkAttendance) {
-      toast.error('Only admins and the Event & Logistics wing can mark attendance');
+      toast.error('Only admins, Event and Logistics, and selected attendance takers can mark attendance');
       return false;
     }
     const attendedAt = status === 'present' ? new Date().toISOString() : null;
@@ -604,7 +614,7 @@ export default function EventDetailPage() {
 
   async function resetAttendance() {
     if (!canMarkAttendance) {
-      toast.error('Only admins and the Event & Logistics wing can reset attendance');
+      toast.error('Only admins, Event and Logistics, and selected attendance takers can reset attendance');
       return;
     }
     const markedCount = participants.filter(
@@ -1419,8 +1429,14 @@ export default function EventDetailPage() {
     event.status !== 'completed' &&
     (isFaculty || isEC || isAdminUser || userCommittees.includes(event.committee_id));
   const canManageParticipants = !!userProfile;
-  // Attendance marking: admins, or people selected for this event.
-  const canMarkAttendance = isAdminUser || attendanceManagers.some((m) => m.user_id === userProfile?.id);
+  const isLogisticsMember = (userProfile?.committee_members || []).some((m: any) => {
+    const committee = m?.committees;
+    const name = Array.isArray(committee) ? committee[0]?.name : committee?.name;
+    return isEventLogisticsCommittee(name);
+  });
+  // Attendance marking: admins, Event and Logistics, or people selected for this event.
+  const canMarkAttendance =
+    isAdminUser || isLogisticsMember || attendanceManagers.some((m) => m.user_id === userProfile?.id);
   const canEmailParticipants = canSendEventParticipantEmail(
     userProfile,
     userProfile?.committee_members,
@@ -2458,7 +2474,7 @@ export default function EventDetailPage() {
               <div className="mb-6 rounded-xl border border-gray-200 bg-white/70 p-4">
                 <p className="text-sm font-semibold text-gray-800">Who can take attendance</p>
                 <p className="mb-3 text-xs text-gray-500">
-                  Admins can always mark attendance. Add anyone else who should be able to mark it for this event.
+                  Admins and Event and Logistics can always mark attendance. Add anyone else who should be able to mark it for this event.
                 </p>
                 <div className="mb-3 flex flex-wrap gap-2">
                   {attendanceManagers.length === 0 && (

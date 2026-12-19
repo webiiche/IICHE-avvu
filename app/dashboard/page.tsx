@@ -7,21 +7,19 @@ import { canManageEcElection, electionCardCopy, formatExecutiveRole } from '@/li
 import { canEditOtherMemberProfiles } from '@/lib/member-profile-edit';
 import { chapterHeaderName, portalRoleBadges } from '@/lib/chapter';
 import { isCurrentOfficePost } from '@/lib/user-approval';
-import { summarizeEventParticipantCounts } from '@/lib/event-participant-groups';
 import { getKickoffSiteUrl } from '@/lib/kickoff';
+import { withTimeout } from '@/lib/with-timeout';
 import DashboardNav from '@/components/dashboard/DashboardNav';
 import AnimatedDashboardCard from '@/components/dashboard/AnimatedDashboardCard';
 import AnimatedSection from '@/components/dashboard/AnimatedSection';
 import AnimatedCommitteeCard from '@/components/dashboard/AnimatedCommitteeCard';
-import AnimatedUpcomingEvents from '@/components/dashboard/AnimatedUpcomingEvents';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import DashboardHero from '@/components/react-bits/DashboardHero';
 import GradientMesh from '@/components/react-bits/GradientMesh';
 import EventDayPreviewButton from '@/components/dashboard/EventDayPreviewButton';
-
-const AnimatedEventProgress = nextDynamic(() => import('@/components/dashboard/AnimatedEventProgress'), {
-  loading: () => <div className="h-24 animate-pulse rounded-xl bg-white/40" />,
-});
+import DashboardEventProgressLoader from '@/components/dashboard/DashboardEventProgressLoader';
+import HiringDashboardCard from '@/components/dashboard/HiringDashboardCard';
+import DashboardBusyRetry from '@/components/dashboard/DashboardBusyRetry';
 
 const ChapterCalendar = nextDynamic(() => import('@/components/dashboard/ChapterCalendar'), {
   loading: () => <div className="h-64 animate-pulse rounded-2xl bg-white/40" />,
@@ -38,6 +36,7 @@ const FacultyApprovals = nextDynamic(() => import('@/components/dashboard/Facult
 export const dynamic = 'force-dynamic';
 
 const OFFICE_BEARERS_COMMITTEE_ID = '00000000-0000-0000-0000-000000000001';
+const DASHBOARD_BUDGET_MS = 6000;
 
 function membershipCommitteeName(membership: {
   committees?: { name?: string | null } | { name?: string | null }[] | null;
@@ -50,256 +49,200 @@ function membershipCommitteeName(membership: {
 export default async function DashboardPage() {
   const supabase = await createClient();
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const sessionRes = await withTimeout(supabase.auth.getSession(), 2500);
+  let user = sessionRes?.data?.session?.user ?? null;
+  if (!user) {
+    const userRes = await withTimeout(supabase.auth.getUser(), 2500);
+    user = userRes?.data?.user ?? null;
+  }
   if (!user) redirect('/login');
 
-  // Do not block first paint on chat membership backfill
   void supabase.rpc('ensure_default_chat_memberships').then(({ error }) => {
     if (error) console.warn('ensure_default_chat_memberships:', error.message);
   });
 
-  const { data: profile, error: profileError } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single();
+  const core = await withTimeout(
+    (async () => {
+      const [
+        profileRes,
+        userMembershipsRes,
+        committeesRes,
+        unreadDmCountRes,
+        ecElectionRes,
+        openProposalsRes,
+        refereeRes,
+      ] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', user!.id).single(),
+        supabase.from('committee_members').select('committee_id, position, committees(name)').eq('user_id', user!.id),
+        supabase.from('committees').select('*').eq('type', 'regular').eq('active', true).order('name'),
+        supabase
+          .from('direct_messages')
+          .select('id', { count: 'exact', head: true })
+          .eq('receiver_id', user!.id)
+          .or('read.is.null,read.eq.false'),
+        supabase
+          .from('ec_elections')
+          .select('tab_visible, status, results_visible, contestants_finalized')
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from('events')
+          .select('id', { count: 'exact', head: true })
+          .in('status', [
+            'review_by_cohead',
+            'pending_head_approval',
+            'pending_ec_approval',
+            'pending_faculty_approval',
+          ]),
+        supabase.from('kickoff_referees').select('user_id').eq('user_id', user!.id).maybeSingle(),
+      ]);
 
-  if (profileError || !profile) {
+      if (profileRes.error || !profileRes.data) {
+        return { kind: 'no_profile' as const };
+      }
+
+      const profile = profileRes.data;
+      if ((profile as { hiring_portal_only?: boolean }).hiring_portal_only) {
+        return { kind: 'hiring_only' as const };
+      }
+
+      const userMemberships = userMembershipsRes.data || [];
+      const wingMemberships = userMemberships.filter((membership: any) => {
+        if (membership.committee_id === OFFICE_BEARERS_COMMITTEE_ID) return false;
+        return Boolean(membershipCommitteeName(membership));
+      });
+      const userCommittee = wingMemberships[0] || null;
+      const userCommitteeIds = userMemberships.map((m: any) => m.committee_id).filter(Boolean);
+      const isHead = userCommittee && ['head', 'co_head'].includes(String((userCommittee as any).position || ''));
+      const committeeIdForHead = (userCommittee as any)?.committee_id || '';
+
+      const isAdmin =
+        ['super_admin', 'secretary'].includes(String((profile as any).role || '')) ||
+        !!(profile as any).is_admin ||
+        !!(profile as any).is_faculty;
+      const isExecutive = (profile as any).executive_role !== null;
+      const isFaculty = (profile as any).is_faculty === true;
+
+      const [pendingTasksRes, headApprovalRes, ecApprovalBundle, facultyApprovalRes] = await Promise.all([
+        userCommitteeIds.length > 0
+          ? supabase
+              .from('task_assignments')
+              .select('id', { count: 'exact', head: true })
+              .in('assigned_to_committee', userCommitteeIds)
+              .in('status', ['approved', 'in_progress'])
+          : Promise.resolve({ count: 0 }),
+        isHead
+          ? supabase
+              .from('events')
+              .select('*', { count: 'exact', head: true })
+              .eq('status', 'pending_head_approval')
+              .eq('committee_id', committeeIdForHead)
+          : Promise.resolve({ count: 0 }),
+        isExecutive
+          ? Promise.all([
+              supabase.from('events').select('id').eq('status', 'pending_ec_approval'),
+              supabase.from('ec_approvals').select('event_id').eq('user_id', user!.id).eq('approved', true),
+            ])
+          : Promise.resolve([{ data: [] as { id: string }[] }, { data: [] as { event_id: string }[] }] as const),
+        isFaculty
+          ? supabase
+              .from('events')
+              .select('*', { count: 'exact', head: true })
+              .eq('status', 'pending_faculty_approval')
+          : Promise.resolve({ count: 0 }),
+      ]);
+
+      let pendingApprovalCount = headApprovalRes.count || 0;
+      if (isExecutive) {
+        const [pendingEcEventsRes, myApprovalsRes] = ecApprovalBundle as [
+          { data: { id: string }[] | null },
+          { data: { event_id: string }[] | null },
+        ];
+        const pendingEcEvents = pendingEcEventsRes.data || [];
+        if (pendingEcEvents.length > 0) {
+          const approvedIds = new Set((myApprovalsRes.data || []).map((a) => a.event_id));
+          pendingApprovalCount += pendingEcEvents.filter((e) => !approvedIds.has(e.id)).length;
+        }
+      }
+      pendingApprovalCount += facultyApprovalRes.count || 0;
+
+      return {
+        kind: 'ok' as const,
+        profile,
+        userMemberships,
+        wingMemberships,
+        userCommittee,
+        committees: committeesRes.data || [],
+        unreadDmCount: unreadDmCountRes.count ?? 0,
+        electionRow: ecElectionRes.data,
+        openProposalCount: openProposalsRes.count || 0,
+        pendingTaskCount: pendingTasksRes.count || 0,
+        pendingApprovalCount,
+        isAdmin,
+        isExecutive,
+        isFaculty,
+        isKickoffReferee: Boolean(refereeRes.data?.user_id),
+      };
+    })(),
+    DASHBOARD_BUDGET_MS,
+  );
+
+  if (!core) return <DashboardBusyRetry />;
+  if (core.kind === 'no_profile') {
     await supabase.auth.signOut();
     redirect('/');
   }
+  if (core.kind === 'hiring_only') redirect('/hiring/portal');
 
-  if ((profile as { hiring_portal_only?: boolean }).hiring_portal_only) {
-    redirect('/hiring/portal');
-  }
-
-  const { data: hiringAccess } = await supabase.rpc('can_access_hiring', { p_uid: user.id });
-  const canAccessHiring = hiringAccess === true;
+  const {
+    profile,
+    userMemberships,
+    wingMemberships,
+    userCommittee,
+    committees,
+    unreadDmCount,
+    electionRow,
+    openProposalCount,
+    pendingTaskCount,
+    pendingApprovalCount,
+    isAdmin,
+    isExecutive,
+    isFaculty,
+    isKickoffReferee,
+  } = core;
 
   const isStudent = (profile as any).role === 'student';
-  const isAdmin = ['super_admin', 'secretary'].includes((profile as any).role) || (profile as any).is_admin || (profile as any).is_faculty;
-  const isExecutive = (profile as any).executive_role !== null;
-  const isFaculty = (profile as any).is_faculty === true;
-
-  const [
-    userCommitteeRes,
-    committeesRes,
-    executiveMembersRes,
-    eventProposalsRes,
-    userMembershipsRes,
-    unreadDmCountRes,
-    ecElectionRes,
-    openProposalsRes,
-  ] = await Promise.all([
-    supabase
-      .from('committee_members')
-      .select('committee_id, position, committees(name)')
-      .eq('user_id', user.id)
-      .neq('committee_id', '00000000-0000-0000-0000-000000000001')
-      .single(),
-    supabase.from('committees').select('*').eq('type', 'regular').eq('active', true).order('name'),
-    supabase
-      .from('committee_members')
-      .select('*, profile:profiles(name, email)')
-      .eq('committee_id', '00000000-0000-0000-0000-000000000001')
-      .order('position'),
-    supabase
-      .from('events')
-      .select('*, committees(name), proposer:profiles!events_proposed_by_fkey(name, is_faculty, is_admin, executive_role, committee_members(committee_id, position))')
-      .in('status', ['active', 'in_progress', 'faculty_approved'])
-      .order('created_at', { ascending: false })
-      .limit(10),
-    supabase.from('committee_members').select('committee_id, position, committees(name)').eq('user_id', user.id),
-    supabase
-      .from('direct_messages')
-      .select('id', { count: 'exact', head: true })
-      .eq('receiver_id', user.id)
-      .or('read.is.null,read.eq.false'),
-    supabase.from('ec_elections').select('tab_visible, status, results_visible, contestants_finalized').limit(1).maybeSingle(),
-    supabase
-      .from('events')
-      .select('id, title, status, committees(name)')
-      .in('status', [
-        'review_by_cohead',
-        'pending_head_approval',
-        'pending_ec_approval',
-        'pending_faculty_approval',
-      ])
-      .order('created_at', { ascending: false })
-      .limit(6),
-  ]);
-
-  const userMemberships = userMembershipsRes.data;
-  const wingMemberships = (userMemberships || []).filter((membership: {
-    committee_id?: string;
-    committees?: { name?: string | null } | { name?: string | null }[] | null;
-  }) => {
-    if (membership.committee_id === OFFICE_BEARERS_COMMITTEE_ID) return false;
-    return Boolean(membershipCommitteeName(membership));
-  });
-  const userCommittee = userCommitteeRes.data || wingMemberships[0] || null;
-  const committeeNames = [...new Set(wingMemberships.map((membership) => membershipCommitteeName(membership)))];
-  const committees = committeesRes.data;
-  const executiveMembers = executiveMembersRes.data;
-  const eventProposals = eventProposalsRes.data;
-  const unreadDmCount = unreadDmCountRes.count ?? 0;
-  const openProposals = (openProposalsRes.data || []) as {
-    id: string;
-    title?: string | null;
-    status?: string | null;
-    committees?: { name?: string | null } | { name?: string | null }[] | null;
-  }[];
-  const electionRow = (ecElectionRes.data || null) as {
+  const committeeNames = [...new Set(wingMemberships.map((membership: any) => membershipCommitteeName(membership)))];
+  const election = (electionRow || null) as {
     tab_visible?: boolean;
     status?: 'nominations' | 'voting' | 'closed';
     results_visible?: boolean;
     contestants_finalized?: boolean;
   } | null;
-  const electionTabVisible = !!electionRow?.tab_visible;
+  const electionTabVisible = !!election?.tab_visible;
   const canManageElection = canManageEcElection(
     profile,
     (userMemberships || []).map((m: any) => ({
-      name: m.committees?.name,
+      name: Array.isArray(m.committees) ? m.committees[0]?.name : m.committees?.name,
       position: m.position,
     })),
   );
   const showElectionCard = electionTabVisible || canManageElection;
   const electionCopy = electionTabVisible
-    ? electionCardCopy(
-        electionRow?.status || null,
-        !!electionRow?.results_visible,
-        !!electionRow?.contestants_finalized,
-      )
+    ? electionCardCopy(election?.status || null, !!election?.results_visible, !!election?.contestants_finalized)
     : { title: 'Office bearers', description: 'Election' };
 
-  // Skip expensive per-group unread counts on dashboard — DMs only keeps first paint fast
-  const chatUnreadBadgeTotal = unreadDmCount;
-
-  // Check if user can manage kickoff (admin OR Social & Environmental Committee head/co-head) or is a Kickoff referee
   const canEditMemberProfiles = canEditOtherMemberProfiles(profile, userMemberships);
-  const canManageKickoff = isAdmin || (
-    userCommittee &&
-    (userCommittee as any).committees?.name === 'Social and Environmental Committee' &&
-    ((userCommittee as any).position === 'head' || (userCommittee as any).position === 'co_head')
-  );
-  const { data: refereeRow } = await (supabase as any)
-    .from('kickoff_referees')
-    .select('user_id')
-    .eq('user_id', user.id)
-    .maybeSingle();
-  const isKickoffReferee = Boolean(refereeRow?.user_id);
+  const userCommitteeName = userCommittee ? membershipCommitteeName(userCommittee as any) : '';
+  const canManageKickoff =
+    isAdmin ||
+    (userCommittee &&
+      userCommitteeName === 'Social and Environmental Committee' &&
+      ((userCommittee as any).position === 'head' || (userCommittee as any).position === 'co_head'));
 
-  const eventIds = (eventProposals || []).map((e: any) => e.id);
-  const approverIds = [...new Set(
-    (eventProposals || []).flatMap((e: any) => [
-      e.associate_approved_by,
-      e.head_approved_by,
-      e.faculty_approved_by,
-    ]).filter(Boolean),
-  )];
-
-  const [tasksRes, approversRes, ecApprovalsRes, participantsRes, participantGroupsRes] = await Promise.all([
-    eventIds.length > 0
-      ? supabase
-          .from('task_assignments')
-          .select('id, title, status, progress, completed_at, assigned_to_committee, assigned_committee:assigned_to_committee(name), event_id')
-          .in('event_id', eventIds)
-          .not('status', 'in', '(pending_ec_approval,rejected)')
-      : Promise.resolve({ data: [] as any[] }),
-    approverIds.length > 0
-      ? supabase.from('profiles').select('id, name').in('id', approverIds)
-      : Promise.resolve({ data: [] as any[] }),
-    eventIds.length > 0
-      ? supabase
-          .from('ec_approvals')
-          .select('event_id, user_id, approved, approved_at, profiles(name)')
-          .in('event_id', eventIds)
-          .eq('approved', true)
-      : Promise.resolve({ data: [] as any[] }),
-    eventIds.length > 0
-      ? supabase.from('event_participants').select('event_id, participant_group').in('event_id', eventIds).limit(10000)
-      : Promise.resolve({ data: [] as { event_id: string; participant_group: string | null }[] }),
-    eventIds.length > 0
-      ? supabase.from('event_participant_groups').select('event_id, name, sort_order').in('event_id', eventIds)
-      : Promise.resolve({ data: [] as { event_id: string; name: string; sort_order: number | null }[] }),
-  ]);
-
-  const allTasksForEvents = tasksRes.data;
-  const participantCounts = summarizeEventParticipantCounts(
-    participantsRes.data || [],
-    participantGroupsRes.data || [],
-  );
-  const approverById = Object.fromEntries((approversRes.data || []).map((p: any) => [p.id, p]));
-  const ecByEvent = (ecApprovalsRes.data || []).reduce((acc: Record<string, any[]>, row: any) => {
-    if (!acc[row.event_id]) acc[row.event_id] = [];
-    acc[row.event_id].push(row);
-    return acc;
-  }, {});
-
-  const tasksByEvent = (allTasksForEvents || []).reduce((acc: Record<string, any[]>, task: any) => {
-    if (!acc[task.event_id]) acc[task.event_id] = [];
-    acc[task.event_id].push(task);
-    return acc;
-  }, {});
-
-  const eventsWithTasks = (eventProposals || []).map((event: any) => ({
-    ...event,
-    associate_approver: approverById[event.associate_approved_by] || null,
-    head_approver: approverById[event.head_approved_by] || null,
-    faculty_approver: approverById[event.faculty_approved_by] || null,
-    ec_approvals: ecByEvent[event.id] || [],
-    tasks: tasksByEvent[event.id] || [],
-    participants: participantCounts[event.id] || { total: 0, slots: [] },
-  }));
-
-  const userCommitteeIds = userMemberships?.map(m => m.committee_id) || [];
-  const isHead = userCommittee && ['head', 'co_head'].includes((userCommittee as any).position);
-  const committeeIdForHead = (userCommittee as any)?.committee_id || '';
-
-  const [pendingTasksResult, headApprovalRes, ecApprovalBundle, facultyApprovalRes] = await Promise.all([
-    userCommitteeIds.length > 0
-      ? supabase
-          .from('task_assignments')
-          .select('id, title, status, deadline, event:event_id(title), assigned_committee:assigned_to_committee(name)')
-          .in('assigned_to_committee', userCommitteeIds)
-          .in('status', ['approved', 'in_progress'])
-          .order('created_at', { ascending: false })
-          .limit(10)
-      : Promise.resolve({ data: [] as any[] }),
-    isHead
-      ? supabase
-          .from('events')
-          .select('*', { count: 'exact', head: true })
-          .eq('status', 'pending_head_approval')
-          .eq('committee_id', committeeIdForHead)
-      : Promise.resolve({ count: 0 }),
-    isExecutive
-      ? Promise.all([
-          supabase.from('events').select('id').eq('status', 'pending_ec_approval'),
-          supabase.from('ec_approvals').select('event_id').eq('user_id', user.id).eq('approved', true),
-        ])
-      : Promise.resolve([{ data: [] as { id: string }[] }, { data: [] as { event_id: string }[] }] as const),
-    isFaculty
-      ? supabase
-          .from('events')
-          .select('*', { count: 'exact', head: true })
-          .eq('status', 'pending_faculty_approval')
-      : Promise.resolve({ count: 0 }),
-  ]);
-
-  const pendingTasks = pendingTasksResult.data || [];
-
-  let pendingApprovalCount = headApprovalRes.count || 0;
-  if (isExecutive) {
-    const [pendingEcEventsRes, myApprovalsRes] = ecApprovalBundle;
-    const pendingEcEvents = pendingEcEventsRes.data || [];
-    if (pendingEcEvents.length > 0) {
-      const approvedIds = new Set((myApprovalsRes.data || []).map((a) => a.event_id));
-      pendingApprovalCount += pendingEcEvents.filter((e) => !approvedIds.has(e.id)).length;
-    }
-  }
-  pendingApprovalCount += facultyApprovalRes.count || 0;
-
+  const chatUnreadBadgeTotal = unreadDmCount;
+  const hasOpenProposals = openProposalCount > 0;
+  const hasPendingTasks = pendingTaskCount > 0;
   const profileName = String((profile as any).name ?? '').trim();
   const greetingFirst = profileName.split(/\s+/).filter(Boolean)[0] || 'there';
 
@@ -319,8 +262,8 @@ export default async function DashboardPage() {
             welcome={committeeNames.length > 0 ? `Welcome to ${committeeNames.join(' · ')}` : 'Welcome to your dashboard'}
             actions={
               <>
-                <Link href="/dashboard/proposals" className={`relative premium-panel rounded-2xl px-3 py-2 hover:shadow-xl transition-all border h-full ${openProposals.length > 0 ? 'border-indigo-400' : 'border-transparent hover:border-indigo-200'}`}>
-                  {openProposals.length > 0 && (
+                <Link href="/dashboard/proposals" className={`relative premium-panel rounded-2xl px-3 py-2 hover:shadow-xl transition-all border h-full ${hasOpenProposals ? 'border-indigo-400' : 'border-transparent hover:border-indigo-200'}`}>
+                  {hasOpenProposals && (
                     <span className="absolute -top-1 -right-1 flex h-3 w-3">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
                       <span className="relative inline-flex h-3 w-3 rounded-full bg-indigo-500" />
@@ -338,8 +281,8 @@ export default async function DashboardPage() {
                     </span>
                   </span>
                 </Link>
-                <Link href="/dashboard/tasks" className={`relative premium-panel rounded-2xl px-3 py-2 hover:shadow-xl transition-all border h-full ${pendingTasks.length > 0 ? 'border-orange-400' : 'border-transparent hover:border-orange-200'}`}>
-                  {pendingTasks.length > 0 && (
+                <Link href="/dashboard/tasks" className={`relative premium-panel rounded-2xl px-3 py-2 hover:shadow-xl transition-all border h-full ${hasPendingTasks ? 'border-orange-400' : 'border-transparent hover:border-orange-200'}`}>
+                  {hasPendingTasks && (
                     <span className="absolute -top-1 -right-1 flex h-3 w-3">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
                       <span className="relative inline-flex h-3 w-3 rounded-full bg-orange-500" />
@@ -352,7 +295,7 @@ export default async function DashboardPage() {
                     <span>
                       <span className="block text-sm font-bold text-gray-900">Tasks</span>
                       <span className="block text-[11px] text-gray-500">
-                        {pendingTasks.length > 0 ? `${pendingTasks.length} for your wing` : 'Your wing tasks'}
+                        {hasPendingTasks ? `${pendingTaskCount} for your wing` : 'Your wing tasks'}
                       </span>
                     </span>
                   </span>
@@ -396,16 +339,7 @@ export default async function DashboardPage() {
           </div>
         </AnimatedSection>
 
-        {eventsWithTasks.length > 0 && (
-          <AnimatedSection delay={0.12}>
-            <div className="mb-6 sm:mb-8">
-              <h3 className="text-xl sm:text-2xl font-bold dashboard-section-title mb-3 sm:mb-4">Event Progress</h3>
-              <div className="premium-card rounded-2xl shadow-lg p-4 sm:p-6">
-                <AnimatedEventProgress events={eventsWithTasks} />
-              </div>
-            </div>
-          </AnimatedSection>
-        )}
+        <DashboardEventProgressLoader />
 
         {showElectionCard && (
         <AnimatedSection delay={0.15}>
@@ -503,18 +437,7 @@ export default async function DashboardPage() {
               iconColor="yellow-600"
               index={5}
             />
-            {canAccessHiring && (
-              <AnimatedDashboardCard
-                href="/dashboard/hiring"
-                iconName="Users"
-                title="Hiring"
-                description="2nd years and AIChE executives"
-                gradient
-                gradientFrom="amber-500"
-                gradientTo="orange-600"
-                index={0}
-              />
-            )}
+            <HiringDashboardCard index={0} />
             <AnimatedDashboardCard
               href="/chat"
               iconName="MessageSquare"
@@ -529,7 +452,6 @@ export default async function DashboardPage() {
           </div>
         </AnimatedSection>
 
-        {/* Committees Section */}
         <AnimatedSection delay={0.6}>
           <div className="mt-6 sm:mt-8">
             <h3 className="text-xl sm:text-2xl font-bold dashboard-section-title mb-3 sm:mb-4">Wings</h3>
