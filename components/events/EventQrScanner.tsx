@@ -29,6 +29,18 @@ interface EventQrScannerProps {
 const SAME_CODE_COOLDOWN_MS = 900;
 const FLASH_MS = 420;
 
+type Html5QrcodeLike = {
+  start: (
+    cameraIdOrConfig: string | { facingMode: string },
+    config: Record<string, unknown>,
+    onSuccess: (decodedText: string) => void,
+    onError: () => void,
+  ) => Promise<unknown>;
+  stop?: () => unknown;
+  clear?: () => void;
+  scanFile: (file: File, showImage?: boolean) => Promise<string>;
+};
+
 async function safelyStopScanner(scanner: { stop?: () => unknown; clear?: () => void } | null) {
   if (!scanner) return;
   try {
@@ -46,6 +58,36 @@ async function safelyStopScanner(scanner: { stop?: () => unknown; clear?: () => 
   }
 }
 
+/** Ask for camera access during the tap so iOS still treats it as a user gesture. */
+export async function primeQrCamera(): Promise<void> {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return;
+  const attempts: MediaStreamConstraints[] = [
+    { audio: false, video: { facingMode: { ideal: 'environment' } } },
+    { audio: false, video: true },
+  ];
+  for (const constraints of attempts) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      stream.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch {
+          /* ignore */
+        }
+      });
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      return;
+    } catch {
+      /* try a simpler constraint set */
+    }
+  }
+}
+
+function pickRearCameraId(cameras: { id: string; label: string }[]): string | null {
+  const rear = cameras.find((camera) => /back|rear|environment|world/i.test(camera.label || ''));
+  return rear?.id || cameras[0]?.id || null;
+}
+
 export default function EventQrScanner({
   open,
   onClose,
@@ -61,9 +103,14 @@ export default function EventQrScanner({
   const lastScanAtRef = useRef(0);
   const inflightRef = useRef(new Set<string>());
   const flashTimerRef = useRef<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const scannerRef = useRef<Html5QrcodeLike | null>(null);
   const [scanCount, setScanCount] = useState(0);
   const [lastResult, setLastResult] = useState<QrScanResult | null>(null);
   const [flash, setFlash] = useState<'ok' | 'bad' | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   onCloseRef.current = onClose;
   onScannedRef.current = onScanned;
@@ -79,11 +126,42 @@ export default function EventQrScanner({
     flashTimerRef.current = window.setTimeout(() => setFlash(null), FLASH_MS);
   }
 
+  async function handleDecoded(decodedText: string) {
+    const now = Date.now();
+    if (inflightRef.current.has(decodedText)) return;
+    if (
+      decodedText === lastPayloadRef.current &&
+      now - lastScanAtRef.current < SAME_CODE_COOLDOWN_MS
+    ) {
+      return;
+    }
+
+    lastPayloadRef.current = decodedText;
+    lastScanAtRef.current = now;
+    inflightRef.current.add(decodedText);
+
+    try {
+      const result = await onScannedRef.current(decodedText);
+      const feedback: QrScanResult = result || {
+        ok: true,
+        message: 'Scan processed',
+      };
+      showFlash(feedback.ok ? 'ok' : 'bad', feedback);
+    } catch (err) {
+      console.error('QR scan callback failed:', err);
+      showFlash('bad', { ok: false, message: 'Failed to process QR' });
+    } finally {
+      inflightRef.current.delete(decodedText);
+      if (!continuous) onCloseRef.current();
+    }
+  }
+
   useEffect(() => {
     if (!open) {
       setScanCount(0);
       setLastResult(null);
       setFlash(null);
+      setCameraError(null);
       lastPayloadRef.current = '';
       lastScanAtRef.current = 0;
       inflightRef.current.clear();
@@ -97,20 +175,20 @@ export default function EventQrScanner({
     if (!open) return;
 
     let mounted = true;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let scanner: any = null;
+    let scanner: Html5QrcodeLike | null = null;
 
     const start = async () => {
+      setStarting(true);
+      setCameraError(null);
       try {
         const { Html5Qrcode } = await import('html5-qrcode');
         if (!mounted) return;
 
-        scanner = new Html5Qrcode(readerId);
         const config = {
-          fps: 24,
+          fps: 15,
           qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
             const edge = Math.min(viewfinderWidth, viewfinderHeight);
-            const size = Math.max(200, Math.floor(edge * 0.72));
+            const size = Math.max(180, Math.floor(edge * 0.72));
             return { width: size, height: size };
           },
           aspectRatio: 1,
@@ -118,56 +196,70 @@ export default function EventQrScanner({
         };
 
         const onSuccess = (decodedText: string) => {
-          const now = Date.now();
-          if (inflightRef.current.has(decodedText)) return;
-          if (
-            decodedText === lastPayloadRef.current &&
-            now - lastScanAtRef.current < SAME_CODE_COOLDOWN_MS
-          ) {
-            return;
-          }
-
-          lastPayloadRef.current = decodedText;
-          lastScanAtRef.current = now;
-          inflightRef.current.add(decodedText);
-
-          if (!continuous) {
-            void safelyStopScanner(scanner);
-          }
-
-          void (async () => {
-            try {
-              const result = await onScannedRef.current(decodedText);
-              if (!mounted) return;
-              const feedback: QrScanResult = result || {
-                ok: true,
-                message: 'Scan processed',
-              };
-              showFlash(feedback.ok ? 'ok' : 'bad', feedback);
-            } catch (err) {
-              console.error('QR scan callback failed:', err);
-              if (!mounted) return;
-              showFlash('bad', { ok: false, message: 'Failed to process QR' });
-            } finally {
-              inflightRef.current.delete(decodedText);
-              if (!continuous) onCloseRef.current();
-            }
-          })();
+          void handleDecoded(decodedText);
         };
         const onError = () => {};
 
-        try {
-          await scanner.start({ facingMode: { exact: 'environment' } }, config, onSuccess, onError);
-        } catch {
-          const cameras = await Html5Qrcode.getCameras();
-          if (!mounted) return;
-          if (!cameras || cameras.length === 0) throw new Error('No camera found');
-          await scanner.start(cameras[0].id, config, onSuccess, onError);
+        const tryStart = async (cameraIdOrConfig: string | { facingMode: string }) => {
+          await safelyStopScanner(scanner);
+          scanner = new Html5Qrcode(readerId) as unknown as Html5QrcodeLike;
+          scannerRef.current = scanner;
+          await scanner.start(cameraIdOrConfig, config, onSuccess, onError);
+        };
+
+        const attempts: Array<string | { facingMode: string }> = [
+          { facingMode: 'environment' },
+          { facingMode: 'user' },
+        ];
+
+        let started = false;
+        let lastError: unknown = null;
+        for (const attempt of attempts) {
+          try {
+            await tryStart(attempt);
+            started = true;
+            break;
+          } catch (err) {
+            lastError = err;
+          }
+        }
+
+        if (!started) {
+          const cameras = await Html5Qrcode.getCameras().catch(() => []);
+          const preferredId = pickRearCameraId(cameras || []);
+          const ids = [
+            preferredId,
+            ...(cameras || []).map((camera) => camera.id),
+          ].filter((id, index, all): id is string => Boolean(id) && all.indexOf(id) === index);
+
+          for (const id of ids) {
+            try {
+              await tryStart(id);
+              started = true;
+              break;
+            } catch (err) {
+              lastError = err;
+            }
+          }
+        }
+
+        if (!started) {
+          throw lastError || new Error('No camera found');
         }
       } catch (err) {
         console.error('Failed to start QR scanner:', err);
+        if (!mounted) return;
+        const denied =
+          err instanceof DOMException &&
+          (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
+        setCameraError(
+          denied
+            ? 'Camera permission is blocked. Allow camera access for this site, then tap Retry.'
+            : 'Unable to open the live camera. Retry, or scan a photo of the QR.',
+        );
         toast.error('Unable to open camera for QR scanning');
-        onCloseRef.current();
+      } finally {
+        if (mounted) setStarting(false);
       }
     };
 
@@ -175,11 +267,30 @@ export default function EventQrScanner({
 
     return () => {
       mounted = false;
+      scannerRef.current = null;
       void safelyStopScanner(scanner);
     };
-    // showFlash is stable enough for this mount cycle
+    // handleDecoded closes over latest callbacks via refs
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, readerId, continuous]);
+  }, [open, readerId, continuous, retryKey]);
+
+  async function scanFromFile(file: File | undefined) {
+    if (!file) return;
+    try {
+      const { Html5Qrcode } = await import('html5-qrcode');
+      await safelyStopScanner(scannerRef.current);
+      const fileScanner = new Html5Qrcode(readerId) as unknown as Html5QrcodeLike;
+      scannerRef.current = fileScanner;
+      const decoded = await fileScanner.scanFile(file, true);
+      await handleDecoded(decoded);
+    } catch (err) {
+      console.error('QR photo scan failed:', err);
+      showFlash('bad', { ok: false, message: 'Could not read a QR from that photo' });
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      if (continuous) setRetryKey((key) => key + 1);
+    }
+  }
 
   if (!open) return null;
 
@@ -202,6 +313,11 @@ export default function EventQrScanner({
 
         <div className="relative w-full overflow-hidden rounded-xl border border-gray-200 bg-black min-h-[240px]">
           <div id={readerId} className="w-full min-h-[240px]" />
+          {starting && !cameraError && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-white text-sm font-semibold">
+              Opening camera…
+            </div>
+          )}
           {flash && (
             <div
               className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 ${
@@ -218,6 +334,40 @@ export default function EventQrScanner({
               </p>
             </div>
           )}
+        </div>
+
+        {cameraError && (
+          <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+            {cameraError}
+          </div>
+        )}
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              unlockScanAudio();
+              void primeQrCamera().finally(() => setRetryKey((key) => key + 1));
+            }}
+            className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
+          >
+            Retry camera
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-800 text-xs font-semibold hover:bg-gray-200"
+          >
+            Scan from photo
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={(e) => void scanFromFile(e.target.files?.[0])}
+          />
         </div>
 
         <div className="mt-3 space-y-2">

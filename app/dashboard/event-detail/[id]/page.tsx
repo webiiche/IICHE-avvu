@@ -15,7 +15,7 @@ import StatusIndicator from '@/components/StatusIndicator';
 import EventReport from '@/components/EventReport';
 import { canUjwalaUploadIdpReport } from '@/lib/idp-event-report-access';
 import QRCode from 'qrcode';
-import EventQrScanner, { type QrScanResult } from '@/components/events/EventQrScanner';
+import EventQrScanner, { primeQrCamera, type QrScanResult } from '@/components/events/EventQrScanner';
 import { unlockScanAudio } from '@/lib/scan-feedback-audio';
 import EventParticipantManager from '@/components/events/EventParticipantManager';
 import EventParticipantEmailPanel from '@/components/events/EventParticipantEmailPanel';
@@ -2582,7 +2582,7 @@ export default function EventDetailPage() {
                   type="button"
                   onClick={() => {
                     unlockScanAudio();
-                    setScannerOpen(true);
+                    void primeQrCamera().finally(() => setScannerOpen(true));
                   }}
                   className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
                 >
