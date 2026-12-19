@@ -395,6 +395,18 @@ export default async function DashboardPage() {
                 index={0}
               />
             )}
+            {canManageKickoff && (
+              <AnimatedDashboardCard
+                href="/dashboard/smashoff"
+                iconName="Trophy"
+                title="Smash Off"
+                description="Badminton tournament · scores, standings and live board"
+                gradient
+                gradientFrom="rose-600"
+                gradientTo="rose-700"
+                index={0}
+              />
+            )}
             <AnimatedDashboardCard
               href="/dashboard/documents"
               iconName="Users"
