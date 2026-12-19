@@ -1,37 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { useEffect, useState } from 'react';
 
 /**
  * One-time "Hi" popup for Surya Prakash K.
  * After OK is clicked, it is not shown again on this device.
  */
-const TARGET_NAME = 'surya prakash k';
 const STORAGE_KEY = 'dashboard-hi-popup-surya-prakash-k';
-
-function isSuryaPrakash(profileName: string, authMetadata: Record<string, unknown> | undefined) {
-  const normalizedProfileName = profileName.replace(/\s+/g, ' ').trim().toLocaleLowerCase();
-  if (normalizedProfileName === TARGET_NAME) return true;
-  if (normalizedProfileName.includes('surya') && normalizedProfileName.includes('prakash')) return true;
-
-  const metadataName = String(
-    authMetadata?.full_name ||
-      authMetadata?.name ||
-      authMetadata?.display_name ||
-      '',
-  )
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLocaleLowerCase();
-  return metadataName === TARGET_NAME ||
-    (metadataName.includes('surya') && metadataName.includes('prakash'));
-}
 
 type ConfettiPiece = { id: number; color: string; left: number; delay: number };
 
-export default function ThanksPopup() {
-  const supabase = useMemo(() => createClient(), []);
+export default function ThanksPopup({ targetName = '' }: { targetName?: string }) {
   const [name, setName] = useState('');
   const [visible, setVisible] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -41,27 +20,10 @@ export default function ThanksPopup() {
     try {
       if (window.localStorage.getItem(STORAGE_KEY) === 'done') return;
     } catch {}
-    let cancelled = false;
-    void (async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user || cancelled) return;
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('name')
-        .eq('id', user.id)
-        .maybeSingle();
-      if (cancelled) return;
-      const profileName = String((profile as { name?: string } | null)?.name || '').trim();
-      if (!isSuryaPrakash(profileName, user.user_metadata)) return;
-      setName(profileName || 'Surya Prakash K');
-      setVisible(true);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [supabase]);
+    if (!targetName) return;
+    setName(targetName);
+    setVisible(true);
+  }, [targetName]);
 
   if (!visible) return null;
 
