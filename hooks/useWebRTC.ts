@@ -54,6 +54,34 @@ function senderForKind(pc: RTCPeerConnection, kind: 'audio' | 'video') {
     return tr?.sender ?? null;
 }
 
+/**
+ * Cap the outgoing video bitrate per peer. In a mesh call every phone uploads
+ * one copy of its video per participant, so 10 people means 9 uploads each.
+ */
+async function capVideoSenderBitrate(pc: RTCPeerConnection, maxBitrate: number) {
+    const sender = senderForKind(pc, 'video');
+    if (!sender || !sender.track) return;
+    try {
+        const params = sender.getParameters();
+        if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
+        let changed = false;
+        for (const enc of params.encodings) {
+            if (enc.maxBitrate !== maxBitrate) {
+                enc.maxBitrate = maxBitrate;
+                changed = true;
+            }
+        }
+        if (changed) await sender.setParameters(params);
+    } catch {
+        /* Not negotiated yet or unsupported - retried when the connection is up. */
+    }
+}
+
+/** Smaller video when the room is crowded: 150 kbps above 4 people, else 500 kbps. */
+function videoBitrateForRoomSize(roomSize: number) {
+    return roomSize > 4 ? 150_000 : 500_000;
+}
+
 async function syncLocalTracks(
     pc: RTCPeerConnection,
     local: MediaStream | null,
@@ -341,6 +369,9 @@ export function useWebRTC({
                     ex.connectionState = pc.connectionState;
                     peersRef.current.set(peerId, { ...ex });
                     syncPeers();
+                }
+                if (pc.connectionState === 'connected') {
+                    void capVideoSenderBitrate(pc, videoBitrateForRoomSize(peersRef.current.size + 1));
                 }
                 const existingTimer = disconnectTimersRef.current.get(peerId);
                 if (existingTimer && (pc.connectionState === 'connected' || pc.connectionState === 'connecting')) {
