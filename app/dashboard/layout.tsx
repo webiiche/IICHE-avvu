@@ -4,7 +4,6 @@ import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 import InstallAppPrompt from '@/components/InstallAppPrompt';
 import DemoModeBanner from '@/components/DemoModeBanner';
 import WinnerCelebration from '@/components/election/WinnerCelebration';
-import EventDayCelebration from '@/components/dashboard/EventDayCelebration';
 import IicheAiLauncher from '@/components/iiche-ai/IicheAiLauncher';
 import DashboardShell from '@/components/dashboard/DashboardShell';
 import ThanksPopup from '@/components/ThanksPopup';
@@ -43,7 +42,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <PortalPresenceProvider>
         <DemoModeBanner />
         <DashboardShell>{children}</DashboardShell>
-        <EventDayCelebration />
         <ThanksPopup targetName={targetName} />
         <WinnerCelebration />
         <IicheAiLauncher />
