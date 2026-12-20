@@ -408,7 +408,7 @@ export default function EventDetailPage() {
     if (activeTab !== 'attendance' || !event?.id) return;
     const id = window.setInterval(() => {
       if (!document.hidden) void loadParticipants(true);
-    }, 20000);
+    }, 30000);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, event?.id]);
@@ -427,12 +427,31 @@ export default function EventDetailPage() {
     }
   }, [event?.id, activeTab]);
 
+  async function selectParticipant(p: any) {
+    setSelectedParticipant(p);
+    if (!p?.id) return;
+    // Load the heavy fields (form answers, QR) only for the selected row.
+    const { data } = await supabase
+      .from('event_participants')
+      .select('id, qr_data, form_data, participant_email, registration_source')
+      .eq('id', p.id)
+      .maybeSingle();
+    if (data) {
+      setSelectedParticipant((prev: any) => (prev && prev.id === p.id ? { ...prev, ...data } : prev));
+    }
+  }
+
   async function loadParticipants(silent = false) {
     if (!event?.id) return;
     if (!silent) setParticipantsLoading(true);
+    // Only the columns the list needs. form_data / qr_data are loaded on demand
+    // when a participant is selected - they can be large and multiply fast
+    // when many people open attendance at once.
     const { data, error } = await supabase
       .from('event_participants')
-      .select('*')
+      .select(
+        'id, participant_name, participant_email, participant_group, registration_source, attendance_status, attended_at, created_at, form_response_id',
+      )
       .eq('event_id', event.id)
       .order('created_at', { ascending: false });
     if (error) toast.error('Failed to load participants');
@@ -2386,7 +2405,7 @@ export default function EventDetailPage() {
                     canManage={canManageParticipants}
                     onRefresh={loadParticipants}
                     selectedParticipantId={selectedParticipant?.id}
-                    onSelectParticipant={setSelectedParticipant}
+                    onSelectParticipant={(p: any) => void selectParticipant(p)}
                   />
                 </div>
                 <div className="rounded-xl border border-gray-200 bg-white/70 p-4 min-h-[240px]">
