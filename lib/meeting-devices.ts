@@ -328,12 +328,20 @@ export async function acquireCameraTrack(): Promise<MediaStreamTrack | null> {
     const devices = await listDevices();
     const preferred = pickPreferredVideoInput(devices);
     const tries: MediaStreamConstraints[] = [];
+    // 720p at 24fps is plenty for a call; full-resolution video multiplies
+    // by the number of peers in a mesh call.
+    const capped = {
+        width: { ideal: 1280, max: 1280 },
+        height: { ideal: 720, max: 720 },
+        frameRate: { ideal: 24, max: 24 },
+    };
     if (preferred?.deviceId && !isPhoneOrContinuityCamera(preferred.label)) {
-        tries.push({ video: { deviceId: { exact: preferred.deviceId } }, audio: false });
+        tries.push({ video: { deviceId: { exact: preferred.deviceId }, ...capped }, audio: false });
     }
     if (isMobileMeetingClient()) {
-        tries.push({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+        tries.push({ video: { facingMode: 'user', ...capped }, audio: false });
     }
+    tries.push({ video: capped, audio: false });
     tries.push({ video: true, audio: false });
     for (const constraints of tries) {
         try {

@@ -55,6 +55,25 @@ function isRetryableEmailError(error?: string) {
   );
 }
 
+/** Plain-text fallback for HTML-only mails (spam filters prefer a text part). */
+export function htmlToPlainText(html: string): string {
+  return html
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h[1-6]|li|tr|table)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*\n\s*\n+/g, '\n\n')
+    .trim();
+}
+
 export async function sendEmailWithRetry(
   to: string,
   subject: string,
@@ -109,7 +128,7 @@ async function sendEmailViaSmtp(to: string, subject: string, html: string, optio
       replyTo,
       subject,
       html,
-      text: options?.text,
+      text: options?.text || htmlToPlainText(html),
       headers: {
         ...(options?.transactional ? {} : { 'List-Unsubscribe': `<mailto:${replyTo}>` }),
         ...options?.headers,
@@ -148,7 +167,7 @@ export async function sendEmail(to: string, subject: string, html: string, optio
       replyTo: options?.replyTo || process.env.RESEND_REPLY_TO || 'admin@iicheavvu.in',
       subject,
       html,
-      text: options?.text,
+      text: options?.text || htmlToPlainText(html),
       attachments: options?.attachments?.map((file) => ({
         filename: file.filename,
         content: file.content,
