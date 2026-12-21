@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 
 /**
- * One-time "Hi" popup for Surya Prakash K.
- * After OK is clicked, it is not shown again on this device.
+ * One-time popup for Abhinav S.
+ * After the button is clicked, it is not shown again on this device.
  */
-const STORAGE_KEY = 'dashboard-hi-popup-surya-prakash-k-v2';
+const STORAGE_KEY = 'dashboard-hi-popup-abhinav-s-v1';
 
 type ConfettiPiece = { id: number; color: string; left: number; delay: number };
 
@@ -51,7 +51,7 @@ export default function ThanksPopup({ targetName = '' }: { targetName?: string }
       className={`thanks-overlay fixed inset-0 z-[200] flex items-center justify-center p-4 ${closing ? 'is-closing' : ''}`}
       role="dialog"
       aria-modal="true"
-      aria-label={`Hi ${name}`}
+      aria-label={`Popup for ${name}`}
     >
       <div className={`thanks-wrap ${closing ? 'is-closing' : ''}`}>
         <span className="thanks-orb thanks-orb-left" aria-hidden />
@@ -66,13 +66,10 @@ export default function ThanksPopup({ targetName = '' }: { targetName?: string }
             <span className="thanks-date">Dashboard</span>
             <span className="thanks-emoji">👋</span>
             <div className="thanks-title">
-              hello there
+              mitta soooooh
             </div>
-            <p className="thanks-sub">
-              Welcome to your dashboard.
-            </p>
             <button type="button" onClick={dismiss} className="thanks-btn">
-              OK
+              mame sooh
             </button>
             {confetti.map((c) => (
               <span

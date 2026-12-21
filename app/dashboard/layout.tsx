@@ -29,11 +29,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       .maybeSingle();
     const name = String((profile as { name?: string } | null)?.name || '').trim();
     const normalizedName = name.replace(/\s+/g, ' ').trim().toLocaleLowerCase();
-    if (
-      normalizedName === 'surya prakash k' ||
-      (normalizedName.includes('surya') && normalizedName.includes('prakash'))
-    ) {
-      targetName = name || 'Surya Prakash K';
+    if (normalizedName === 'abhinav s') {
+      targetName = name;
     }
   }
 
