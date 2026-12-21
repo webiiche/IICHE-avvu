@@ -2,34 +2,33 @@
 
 import { useEffect, useState } from 'react';
 
-/**
- * One-time popup for Abhinav S.
- * After the button is clicked, it is not shown again on this device.
- */
-const STORAGE_KEY = 'dashboard-hi-popup-abhinav-s-v1';
+type DashboardPopup = {
+  recipient: string;
+  message: string;
+  dismissText: string;
+  storageKey: string;
+};
 
 type ConfettiPiece = { id: number; color: string; left: number; delay: number };
 
-export default function ThanksPopup({ targetName = '' }: { targetName?: string }) {
-  const [name, setName] = useState('');
+export default function ThanksPopup({ popup }: { popup: DashboardPopup | null }) {
   const [visible, setVisible] = useState(false);
   const [closing, setClosing] = useState(false);
   const [confetti, setConfetti] = useState<ConfettiPiece[]>([]);
 
   useEffect(() => {
+    if (!popup) return;
     try {
-      if (window.localStorage.getItem(STORAGE_KEY) === 'done') return;
+      if (window.localStorage.getItem(popup.storageKey) === 'done') return;
     } catch {}
-    if (!targetName) return;
-    setName(targetName);
     setVisible(true);
-  }, [targetName]);
+  }, [popup]);
 
   if (!visible) return null;
 
   function dismiss() {
     try {
-      window.localStorage.setItem(STORAGE_KEY, 'done');
+      if (popup) window.localStorage.setItem(popup.storageKey, 'done');
     } catch {
       /* storage blocked: still let them through */
     }
@@ -51,7 +50,7 @@ export default function ThanksPopup({ targetName = '' }: { targetName?: string }
       className={`thanks-overlay fixed inset-0 z-[200] flex items-center justify-center p-4 ${closing ? 'is-closing' : ''}`}
       role="dialog"
       aria-modal="true"
-      aria-label={`Popup for ${name}`}
+      aria-label={`Popup for ${popup?.recipient || 'dashboard user'}`}
     >
       <div className={`thanks-wrap ${closing ? 'is-closing' : ''}`}>
         <span className="thanks-orb thanks-orb-left" aria-hidden />
@@ -66,10 +65,10 @@ export default function ThanksPopup({ targetName = '' }: { targetName?: string }
             <span className="thanks-date">Dashboard</span>
             <span className="thanks-emoji">👋</span>
             <div className="thanks-title">
-              mitta soooooh
+              {popup?.message}
             </div>
             <button type="button" onClick={dismiss} className="thanks-btn">
-              mame sooh
+              {popup?.dismissText}
             </button>
             {confetti.map((c) => (
               <span

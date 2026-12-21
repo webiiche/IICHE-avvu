@@ -10,6 +10,27 @@ import DashboardShell from '@/components/dashboard/DashboardShell';
 import ThanksPopup from '@/components/ThanksPopup';
 import { createClient } from '@/lib/supabase/server';
 
+const DASHBOARD_POPUPS = [
+  {
+    recipient: 'abhinav s',
+    message: 'mitta soooooh',
+    dismissText: 'mame sooh',
+    storageKey: 'dashboard-hi-popup-abhinav-s-v1',
+  },
+  {
+    recipient: 'sriram sureshkumar',
+    message: 'HELLO MR.KFC',
+    dismissText: 'SURYA IS GREAT',
+    storageKey: 'dashboard-popup-sriram-sureshkumar-v1',
+  },
+  {
+    recipient: 'aadith jayaram',
+    message: 'Sooooh mame',
+    dismissText: 'mame soooh',
+    storageKey: 'dashboard-popup-aadith-jayaram-v1',
+  },
+] as const;
+
 /**
  * Sync layout — no per-navigation server logo fetch (was a major delay with force-dynamic).
  * Logo resolves client-side via PortalLogoProvider + session cache.
@@ -20,7 +41,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     data: { user },
   } = await supabase.auth.getUser();
 
-  let targetName = '';
+  let popup: (typeof DASHBOARD_POPUPS)[number] | null = null;
   if (user) {
     const { data: profile } = await supabase
       .from('profiles')
@@ -29,9 +50,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       .maybeSingle();
     const name = String((profile as { name?: string } | null)?.name || '').trim();
     const normalizedName = name.replace(/\s+/g, ' ').trim().toLocaleLowerCase();
-    if (normalizedName === 'abhinav s') {
-      targetName = name;
-    }
+    popup = DASHBOARD_POPUPS.find((entry) => entry.recipient === normalizedName) || null;
   }
 
   return (
@@ -41,7 +60,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <DemoModeBanner />
         <DashboardShell>{children}</DashboardShell>
         <EventDayCelebration />
-        <ThanksPopup targetName={targetName} />
+        <ThanksPopup popup={popup} />
         <WinnerCelebration />
         <IicheAiLauncher />
         <InstallAppPrompt />
