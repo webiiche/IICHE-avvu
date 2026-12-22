@@ -14,7 +14,8 @@ type AudienceType =
     | 'heads_only'
     | 'coheads_only'
     | 'specific_committee'
-    | 'general';
+    | 'general'
+    | 'custom';
 
 interface CreateMeetingRequest {
     title: string;
@@ -26,6 +27,8 @@ interface CreateMeetingRequest {
     agenda?: string;
     audience_type: AudienceType;
     committee_id?: string;
+    /** Explicit invitee list for audience_type 'custom'. */
+    participant_ids?: string[];
     access_type?: 'invite_only' | 'general';
     require_approval?: boolean;
     /** When true, faculty coordinators are added as invitees and emailed. */
@@ -145,6 +148,21 @@ export async function POST(request: Request) {
         } else if (body.audience_type === 'specific_committee' && body.committee_id) {
             const { data } = await directory.from('committee_members').select('user_id').eq('committee_id', body.committee_id);
             participantIds = data?.map((m: any) => m.user_id) || [];
+        } else if (body.audience_type === 'custom') {
+            const wanted = uniqueIds(
+                (Array.isArray(body.participant_ids) ? body.participant_ids : []).filter(
+                    (id): id is string => typeof id === 'string' && id.length > 0,
+                ),
+            );
+            if (wanted.length === 0) {
+                return NextResponse.json({ error: 'Choose at least one participant' }, { status: 400 });
+            }
+            // Keep only ids that are real profiles.
+            const { data } = await directory.from('profiles').select('id').in('id', wanted);
+            participantIds = (data || []).map((p: any) => p.id);
+            if (participantIds.length === 0) {
+                return NextResponse.json({ error: 'None of the chosen participants exist' }, { status: 400 });
+            }
         }
 
         const inviteFaculty = body.invite_faculty === true;

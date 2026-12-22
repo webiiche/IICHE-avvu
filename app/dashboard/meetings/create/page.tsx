@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createClient } from '@/lib/supabase/client';
-import { ArrowLeft, Video, MapPin, Copy, Calendar, Link as LinkIcon } from 'lucide-react';
+import { ArrowLeft, Video, MapPin, Copy, Calendar, Link as LinkIcon, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
@@ -19,11 +19,18 @@ export default function CreateMeetingPage() {
   const [committees, setCommittees] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [meetingType, setMeetingType] = useState('online');
-  const [audienceType, setAudienceType] = useState<'all_members' | 'executive_committee' | 'heads_only' | 'coheads_only' | 'specific_committee' | 'general'>('all_members');
+  const [audienceType, setAudienceType] = useState<'all_members' | 'executive_committee' | 'heads_only' | 'coheads_only' | 'specific_committee' | 'general' | 'custom'>('all_members');
   const [requireApproval, setRequireApproval] = useState(false);
   const [inviteFaculty, setInviteFaculty] = useState(false);
   const [createdLink, setCreatedLink] = useState('');
   const [minMeetingDateTime, setMinMeetingDateTime] = useState('');
+  const [directory, setDirectory] = useState<
+    { id: string; name: string; wing: string | null; position: string | null; executiveRole: string | null }[]
+  >([]);
+  const [canPickCustom, setCanPickCustom] = useState(false);
+  const [memberSearch, setMemberSearch] = useState('');
+  const [memberCategory, setMemberCategory] = useState('all');
+  const [pickedIds, setPickedIds] = useState<Set<string>>(new Set());
   const router = useRouter();
 
   // Stable room slug for this form — sent to API so this URL is exactly what gets saved and shared.
@@ -34,7 +41,7 @@ export default function CreateMeetingPage() {
       : '';
   const supabase = createClient();
 
-  useEffect(() => { fetchCommittees(); }, []);
+  useEffect(() => { fetchCommittees(); void fetchDirectory(); }, []);
   useEffect(() => {
     setMinMeetingDateTime(toDatetimeLocalValue(new Date()));
   }, []);
@@ -42,6 +49,78 @@ export default function CreateMeetingPage() {
   async function fetchCommittees() {
     const { data } = await supabase.from('committees').select('id, name').eq('active', true).order('name');
     setCommittees(data || []);
+  }
+
+  async function fetchDirectory() {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const [{ data: profiles }, { data: memberships }, { data: me }] = await Promise.all([
+      supabase.from('profiles').select('id, name, executive_role').order('name'),
+      supabase.from('committee_members').select('user_id, position, committees(name)'),
+      supabase.from('profiles').select('is_admin, role').eq('id', user.id).single(),
+    ]);
+    const byUser = new Map<string, { wing: string | null; position: string | null }>();
+    for (const m of (memberships || []) as any[]) {
+      const c = Array.isArray(m.committees) ? m.committees[0] : m.committees;
+      if (!byUser.has(m.user_id)) byUser.set(m.user_id, { wing: c?.name || null, position: m.position || null });
+    }
+    setDirectory(
+      ((profiles || []) as any[]).map((p) => ({
+        id: String(p.id),
+        name: String(p.name || 'Member'),
+        wing: byUser.get(p.id)?.wing || null,
+        position: byUser.get(p.id)?.position || null,
+        executiveRole: p.executive_role || null,
+      })),
+    );
+    setCanPickCustom(!!me?.is_admin || me?.role === 'super_admin' || me?.role === 'secretary');
+  }
+
+  function isWingExecutive(m: { position: string | null }) {
+    return m.position === 'head' || m.position === 'co_head';
+  }
+
+  function isExecutive(m: { executiveRole: string | null; position: string | null }) {
+    return !!m.executiveRole || isWingExecutive(m);
+  }
+
+  function matchesCategory(
+    m: { wing: string | null; position: string | null; executiveRole: string | null },
+    category: string,
+  ) {
+    if (category === 'all') return true;
+    if (category === 'office_bearers') return !!m.executiveRole;
+    if (category === 'all_executives') return isExecutive(m);
+    if (category === 'all_associates') return !isExecutive(m);
+    if (category.startsWith('wing_exec:')) return m.wing === category.slice('wing_exec:'.length) && isWingExecutive(m);
+    if (category.startsWith('wing:')) return m.wing === category.slice('wing:'.length);
+    return true;
+  }
+
+  const visibleDirectory = useMemo(() => {
+    const q = memberSearch.trim().toLowerCase();
+    return directory.filter((m) => {
+      if (!matchesCategory(m, memberCategory)) return false;
+      if (!q) return true;
+      return `${m.name} ${m.wing || ''} ${m.position || ''} ${m.executiveRole || ''}`.toLowerCase().includes(q);
+    });
+  }, [directory, memberSearch, memberCategory]);
+
+  function togglePicked(id: string, checked: boolean) {
+    setPickedIds((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  function selectAllVisible() {
+    setPickedIds((prev) => {
+      const next = new Set(prev);
+      visibleDirectory.forEach((m) => next.add(m.id));
+      return next;
+    });
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -91,6 +170,15 @@ export default function CreateMeetingPage() {
 
     if (audienceType === 'specific_committee') {
       requestBody.committee_id = formData.get('committee_id') as string;
+    }
+
+    if (audienceType === 'custom') {
+      if (pickedIds.size === 0) {
+        toast.error('Select at least one participant');
+        setLoading(false);
+        return;
+      }
+      requestBody.participant_ids = [...pickedIds];
     }
 
     if (meetingType === 'online') {
@@ -279,12 +367,89 @@ export default function CreateMeetingPage() {
                 <option value="heads_only">Only Heads</option>
                 <option value="coheads_only">Only Co-Heads</option>
                 <option value="specific_committee">Specific Committee</option>
+                {canPickCustom && <option value="custom">Choose participants…</option>}
                 <option value="general">General (Anyone with link)</option>
               </select>
               <p className="text-xs text-gray-500 mt-1.5">
                 Invitees receive an email with the date, time{meetingType === 'offline' ? ', and place' : ', and join link'}.
               </p>
             </div>
+
+            {audienceType === 'custom' && canPickCustom && (
+              <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 space-y-3">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                  <input
+                    value={memberSearch}
+                    onChange={(e) => setMemberSearch(e.target.value)}
+                    placeholder="Search by name, wing or role..."
+                    className={`${inputClass} pl-9`}
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <select
+                    value={memberCategory}
+                    onChange={(e) => setMemberCategory(e.target.value)}
+                    className={`${inputClass} flex-1 min-w-0`}
+                  >
+                    <option value="all">All members</option>
+                    <optgroup label="Presets">
+                      <option value="office_bearers">Office bearers</option>
+                      <option value="all_executives">All executives</option>
+                      <option value="all_associates">All associates</option>
+                    </optgroup>
+                    <optgroup label="Wings">
+                      {committees.flatMap((c) => [
+                        <option key={`${c.id}-all`} value={`wing:${c.name}`}>{c.name} - all members</option>,
+                        <option key={`${c.id}-exec`} value={`wing_exec:${c.name}`}>{c.name} - only executives</option>,
+                      ])}
+                    </optgroup>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={selectAllVisible}
+                    className="px-3 py-2 rounded-xl border border-gray-300 text-xs font-semibold text-gray-700 bg-white hover:bg-gray-50 whitespace-nowrap"
+                  >
+                    Select all shown
+                  </button>
+                </div>
+                <div className="max-h-64 overflow-y-auto rounded-lg bg-white/80 border border-gray-100">
+                  {visibleDirectory.length === 0 ? (
+                    <p className="text-center text-xs text-gray-400 py-6">No members match.</p>
+                  ) : (
+                    visibleDirectory.map((m) => (
+                      <label
+                        key={m.id}
+                        className="flex items-center gap-3 px-3 py-2 border-b border-gray-100 last:border-0 cursor-pointer hover:bg-indigo-50/60"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={pickedIds.has(m.id)}
+                          onChange={(e) => togglePicked(m.id, e.target.checked)}
+                          className="w-4 h-4 rounded border-gray-300 text-indigo-600"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium text-gray-900 truncate">{m.name}</span>
+                          <span className="block text-[11px] text-gray-500 truncate">
+                            {[m.wing, m.position?.replace('_', '-'), m.executiveRole?.replace('_', ' ')]
+                              .filter(Boolean)
+                              .join(' · ') || 'Member'}
+                          </span>
+                        </span>
+                      </label>
+                    ))
+                  )}
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-indigo-700">{pickedIds.size} selected</span>
+                  {pickedIds.size > 0 && (
+                    <button type="button" onClick={() => setPickedIds(new Set())} className="text-gray-500 underline">
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div>
               <label className={labelClass}>Send invite to faculties</label>
