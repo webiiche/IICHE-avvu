@@ -25,7 +25,7 @@ export default function CreateMeetingPage() {
   const [createdLink, setCreatedLink] = useState('');
   const [minMeetingDateTime, setMinMeetingDateTime] = useState('');
   const [directory, setDirectory] = useState<
-    { id: string; name: string; wing: string | null; position: string | null; executiveRole: string | null }[]
+    { id: string; name: string; wing: string | null; position: string | null; executiveRole: string | null; society: string | null }[]
   >([]);
   const [canPickCustom, setCanPickCustom] = useState(false);
   const [memberSearch, setMemberSearch] = useState('');
@@ -55,7 +55,7 @@ export default function CreateMeetingPage() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
     const [{ data: profiles }, { data: memberships }, { data: me }] = await Promise.all([
-      supabase.from('profiles').select('id, name, executive_role').order('name'),
+      supabase.from('profiles').select('id, name, executive_role, society').order('name'),
       supabase.from('committee_members').select('user_id, position, committees(name)'),
       supabase.from('profiles').select('is_admin, role').eq('id', user.id).single(),
     ]);
@@ -71,6 +71,7 @@ export default function CreateMeetingPage() {
         wing: byUser.get(p.id)?.wing || null,
         position: byUser.get(p.id)?.position || null,
         executiveRole: p.executive_role || null,
+        society: p.society || null,
       })),
     );
     const isAdmin = !!me?.is_admin || me?.role === 'super_admin' || me?.role === 'secretary';
@@ -78,23 +79,20 @@ export default function CreateMeetingPage() {
     if (!isAdmin) setAudienceType((prev) => (prev === 'custom' ? 'general' : prev));
   }
 
-  function isWingExecutive(m: { position: string | null }) {
-    return m.position === 'head' || m.position === 'co_head';
-  }
-
-  function isExecutive(m: { executiveRole: string | null; position: string | null }) {
-    return !!m.executiveRole || isWingExecutive(m);
+  /** Society decides Executive (AIChE) vs Associate (IIChE) - see lib/chapter.ts. */
+  function isExecutive(m: { society: string | null }) {
+    return m.society === 'aiche';
   }
 
   function matchesCategory(
-    m: { wing: string | null; position: string | null; executiveRole: string | null },
+    m: { wing: string | null; society: string | null; executiveRole: string | null },
     category: string,
   ) {
     if (category === 'all') return true;
     if (category === 'office_bearers') return !!m.executiveRole;
     if (category === 'all_executives') return isExecutive(m);
     if (category === 'all_associates') return !isExecutive(m);
-    if (category.startsWith('wing_exec:')) return m.wing === category.slice('wing_exec:'.length) && isWingExecutive(m);
+    if (category.startsWith('wing_exec:')) return m.wing === category.slice('wing_exec:'.length) && isExecutive(m);
     if (category.startsWith('wing:')) return m.wing === category.slice('wing:'.length);
     return true;
   }
@@ -104,7 +102,8 @@ export default function CreateMeetingPage() {
     return directory.filter((m) => {
       if (!matchesCategory(m, memberCategory)) return false;
       if (!q) return true;
-      return `${m.name} ${m.wing || ''} ${m.position || ''} ${m.executiveRole || ''}`.toLowerCase().includes(q);
+      const societyWord = m.society === 'aiche' ? 'executive' : 'associate';
+      return `${m.name} ${m.wing || ''} ${m.position || ''} ${m.executiveRole || ''} ${societyWord}`.toLowerCase().includes(q);
     });
   }, [directory, memberSearch, memberCategory]);
 
@@ -428,7 +427,7 @@ export default function CreateMeetingPage() {
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-medium text-gray-900 truncate">{m.name}</span>
                           <span className="block text-[11px] text-gray-500 truncate">
-                            {[m.wing, m.position?.replace('_', '-'), m.executiveRole?.replace('_', ' ')]
+                            {[m.wing, m.society === 'aiche' ? 'Executive' : 'Associate', m.executiveRole?.replace('_', ' ')]
                               .filter(Boolean)
                               .join(' · ') || 'Member'}
                           </span>
