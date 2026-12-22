@@ -22,7 +22,8 @@ export const ONEDRIVE_LIBRARIES: OnedriveLibrary[] = [
   {
     key: 'documentation',
     name: 'Documentation and Communications',
-    audience: 'everyone',
+    audience: 'committee',
+    committeeMatch: 'Documentation and Communications',
     url: shareFolder('https://amritavishwavidyapeetham-my.sharepoint.com/:f:/g/personal/cemschair_cb_amrita_edu/IgC7RsxFtY2iRaJs7Wo-DtLDAZd5vYWpPHECWGwvjl1akzo?e=BL84yg'),
   },
   {
