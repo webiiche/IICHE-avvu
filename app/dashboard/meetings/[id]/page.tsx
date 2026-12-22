@@ -12,6 +12,7 @@ import toast from 'react-hot-toast';
 import PageHeader from '@/components/PageHeader';
 import { isAttendanceManager } from '@/lib/attendance-helpers';
 import AttendanceSection from '@/components/attendance/AttendanceSection';
+import MeetingFeedback from '@/components/meetings/MeetingFeedback';
 import MeetingMinutes from '@/components/MeetingMinutes';
 import { formatPortalDate, formatPortalDateTime } from '@/lib/portal-date';
 
@@ -554,6 +555,15 @@ export default function MeetingDetailPage() {
                     participants={participants}
                     isManager={isManager}
                     onRefresh={loadData}
+                />
+
+                {/* Attendee feedback + mail */}
+                <MeetingFeedback
+                    meetingId={meeting.id}
+                    meetingTitle={meeting.title}
+                    currentUser={currentUser}
+                    attendance={attendance}
+                    isManager={isManager}
                 />
 
                 {/* Minutes of Meeting */}
