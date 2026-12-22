@@ -26,15 +26,12 @@ export default async function AdminDashboard() {
     redirect('/dashboard');
   }
 
-  const { data: committees } = await supabase
-    .from('committees')
-    .select('*')
-    .eq('type', 'regular')
-    .eq('active', true)
-    .order('name');
-  const { data: events } = await supabase.from('events').select('*, committee:committees(name)').order('created_at', { ascending: false });
-  const { data: users } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
-  const { data: pendingUsers } = await supabase.from('profiles').select('*').eq('approved', false);
+  const [{ data: committees }, { data: events }, { data: users }, { data: pendingUsers }] = await Promise.all([
+    supabase.from('committees').select('*').eq('type', 'regular').eq('active', true).order('name'),
+    supabase.from('events').select('*, committee:committees(name)').order('created_at', { ascending: false }),
+    supabase.from('profiles').select('*').order('created_at', { ascending: false }),
+    supabase.from('profiles').select('*').eq('approved', false),
+  ]);
 
   return (
     <div className="min-h-screen bg-mesh relative overflow-hidden">

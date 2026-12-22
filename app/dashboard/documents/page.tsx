@@ -137,22 +137,20 @@ export default function DocumentsPage() {
   }, [documents]);
 
   const loadLibrary = useCallback(async () => {
-    const [docsRes, folderRes, eventRes] = await Promise.all([
+    const [docsRes, folderRes, eventRes, { data: extra }] = await Promise.all([
       supabase
         .from('documents')
         .select('id, title, file_url, file_type, committee_id, event_id, folder_id, document_type, created_at, metadata')
         .order('created_at', { ascending: false }),
       supabase.from('document_folders').select('id, committee_id, parent_id, name').order('name'),
       supabase.from('events').select('id, title, committee_id').order('created_at', { ascending: false }),
+      supabase.from('committee_documents').select('id, title, document_url, committee_id, created_at, description'),
     ]);
     if (docsRes.error) console.error('Load docs error:', docsRes.error);
     setEvents(eventRes.data || []);
     setFolders(folderRes.data || []);
     const data = docsRes.data;
 
-    const { data: extra } = await supabase
-      .from('committee_documents')
-      .select('id, title, document_url, committee_id, created_at, description');
     const seen = new Set((data || []).map((d: DocRow) => d.id));
     const extras = (extra || [])
       .filter((d: { id: string; committee_id?: string | null }) => d.committee_id && !seen.has(d.id))
@@ -217,23 +215,28 @@ export default function DocumentsPage() {
         committeeNames,
       });
 
+      // Show the library first; filing missing uploads is slow and rarely finds anything.
+      await loadLibrary();
+      setPageLoading(false);
+
       setSyncing(true);
       try {
+        let added = 0;
         const editorial = (allComs || []).find((c: CommitteeRow) => /editorial/i.test(c.name || ''));
         if (editorial?.id) {
           const n = await syncMissingEditorialEventReports(supabase, user.id);
+          added += n;
           if (n > 0) toast.success(`Added ${n} event report${n === 1 ? '' : 's'} to Editorial`);
         }
         const indexed = await syncPortalDocumentLibrary(supabase);
+        added += indexed;
         if (indexed > 0) toast.success(`Filed ${indexed} portal upload${indexed === 1 ? '' : 's'} into committee folders`);
+        if (added > 0) await loadLibrary();
       } catch (e) {
         console.warn('Document sync failed', e);
       } finally {
         setSyncing(false);
       }
-
-      await loadLibrary();
-      setPageLoading(false);
     })();
   }, [loadLibrary, router, supabase]);
 

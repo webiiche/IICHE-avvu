@@ -20,23 +20,14 @@ export default async function UserManagementPage() {
     redirect('/dashboard');
   }
 
-  const { data: users } = await supabase
-    .from('profiles')
-    .select('*')
-    .order('created_at', { ascending: false });
+  const [{ data: users }, { data: committees }, { data: committeeMemberships }] = await Promise.all([
+    supabase.from('profiles').select('*').order('created_at', { ascending: false }),
+    supabase.from('committees').select('id, name').eq('active', true).order('name'),
+    supabase.from('committee_members').select('user_id, committee_id, position'),
+  ]);
 
   const pendingUsers = (users as any)?.filter((u: any) => !u.approved) || [];
   const approvedUsers = (users as any)?.filter((u: any) => u.approved) || [];
-
-  const { data: committees } = await supabase
-    .from('committees')
-    .select('id, name')
-    .eq('active', true)
-    .order('name');
-
-  const { data: committeeMemberships } = await supabase
-    .from('committee_members')
-    .select('user_id, committee_id, position');
 
   const usersWithCommittees = approvedUsers.map((u: any) => ({
     ...u,

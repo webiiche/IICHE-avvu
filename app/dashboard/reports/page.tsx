@@ -31,24 +31,19 @@ export default function ReportsPage() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return router.push('/login');
 
-    const { data: membership } = await supabase
-      .from('committee_members')
-      .select('committees(name)')
-      .eq('user_id', user.id)
-      .single();
+    const [{ data: membership }, { data: reportsData }, { data: eventsData }] = await Promise.all([
+      supabase.from('committee_members').select('committees(name)').eq('user_id', user.id).single(),
+      supabase
+        .from('event_reports')
+        .select('*, proposals:event_proposals(title), uploader:profiles(name)')
+        .order('created_at', { ascending: false }),
+      supabase.from('event_proposals').select('id, title').eq('status', 'approved'),
+    ]);
 
     setCanUpload(isDocumentationWing((membership as any)?.committees?.name));
 
-    const { data: reportsData } = await supabase
-      .from('event_reports')
-      .select('*, proposals:event_proposals(title), uploader:profiles(name)')
-      .order('created_at', { ascending: false });
     setReports(reportsData || []);
 
-    const { data: eventsData } = await supabase
-      .from('event_proposals')
-      .select('id, title')
-      .eq('status', 'approved');
     setEvents(eventsData || []);
   }
 

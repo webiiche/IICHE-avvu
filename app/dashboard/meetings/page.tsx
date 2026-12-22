@@ -20,6 +20,9 @@ import { formatPortalDate } from '@/lib/portal-date';
 const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' as const } } };
 
+/** Last list this member saw, shown at once when they come back while a fresh copy loads. */
+let lastMeetings: { userId: string; rows: any[] } | null = null;
+
 export default function MeetingsPage() {
   const [upcoming, setUpcoming] = useState<any[]>([]);
   const [past, setPast] = useState<any[]>([]);
@@ -44,10 +47,22 @@ export default function MeetingsPage() {
     if (!user) { router.push('/login'); return; }
     setCurrentUserId(user.id);
 
-    const { data: docWings } = await supabase
-      .from('committees')
-      .select('id, name, active')
-      .or('name.ilike.%editorial%,name.ilike.%documentation%');
+    // Only when the page opens; after a delete or upload the remembered list is out of date.
+    if (loading && lastMeetings?.userId === user.id) showMeetings(lastMeetings.rows);
+
+    const [{ data: docWings }, { data: profile }, { data: myMemberships }, { data: allMeetings, error: meetingsError }] = await Promise.all([
+      supabase
+        .from('committees')
+        .select('id, name, active')
+        .or('name.ilike.%editorial%,name.ilike.%documentation%'),
+      supabase.from('profiles').select('is_admin, is_faculty, executive_role').eq('id', user.id).single(),
+      supabase.from('committee_members').select('committee_id').eq('user_id', user.id),
+      supabase
+        .from('meetings')
+        .select('*, creator:created_by(name, avatar_url), committee:committee_id(name)')
+        .order('meeting_date', { ascending: true }),
+    ]);
+
     const documentationWing = (docWings || []).find(
       (wing) => wing.active && String(wing.name).toLowerCase().includes('documentation'),
     );
@@ -55,28 +70,26 @@ export default function MeetingsPage() {
     if (documentationWing || editorialWing) {
       setEditorialCommitteeId((documentationWing || editorialWing)!.id);
     }
-    if (docWings?.length) {
-      const { data: memberships } = await supabase
-        .from('committee_members')
-        .select('id')
-        .eq('user_id', user.id)
-        .in('committee_id', docWings.map((wing) => wing.id));
-      if (memberships?.length) setIsEditorial(true);
-    }
+    const committeeIds = (myMemberships || []).map((row) => row.committee_id).filter(Boolean);
+    setMyCommitteeIds(committeeIds);
+    if ((docWings || []).some((wing) => committeeIds.includes(wing.id))) setIsEditorial(true);
     // Admins/faculty can also upload minutes
-    const { data: profile } = await supabase.from('profiles').select('is_admin, is_faculty, executive_role').eq('id', user.id).single();
     if (profile?.is_admin || profile?.is_faculty || profile?.executive_role) {
       setIsEditorial(true);
       setCanManageMeetings(true);
     }
-    const { data: myMemberships } = await supabase.from('committee_members').select('committee_id').eq('user_id', user.id);
-    setMyCommitteeIds((myMemberships || []).map((row) => row.committee_id).filter(Boolean));
 
+    if (meetingsError) {
+      toast.error('Could not load meetings. Check your connection and try again.');
+      setLoading(false);
+      return;
+    }
+    lastMeetings = { userId: user.id, rows: allMeetings || [] };
+    showMeetings(lastMeetings.rows);
+  }
+
+  function showMeetings(meetings: any[]) {
     const now = new Date();
-    const { data: allMeetings } = await supabase.from('meetings')
-      .select('*, creator:created_by(name, avatar_url), committee:committee_id(name)')
-      .order('meeting_date', { ascending: true });
-    const meetings = allMeetings || [];
     const upcomingMeetings = meetings.filter((meeting: any) => {
       const status = String(meeting.status || '').toLowerCase();
       const meetingTime = new Date(meeting.meeting_date);

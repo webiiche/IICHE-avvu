@@ -37,16 +37,10 @@ export default function PostersPage() {
       return;
     }
 
-    const { data: memberships } = await supabase
-      .from('committee_members')
-      .select('committee_id, committees(name)')
-      .eq('user_id', user.id);
-
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('is_admin, role')
-      .eq('id', user.id)
-      .maybeSingle();
+    const [{ data: memberships }, { data: profile }] = await Promise.all([
+      supabase.from('committee_members').select('committee_id, committees(name)').eq('user_id', user.id),
+      supabase.from('profiles').select('is_admin, role').eq('id', user.id).maybeSingle(),
+    ]);
 
     const graphics = isMultimediaMembership(memberships as any);
     const admin = isPortalAdmin(profile);

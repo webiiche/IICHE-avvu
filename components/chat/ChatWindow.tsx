@@ -355,21 +355,18 @@ export default function ChatWindow({
     async function loadMessages(silent = false) {
         if (!silent) setLoading(true);
         if (isDirect) {
-            const { data: sent, error: e1 } = await supabase
-                .from('direct_messages')
-                .select('*')
-                .eq('sender_id', currentUser.id)
-                .eq('receiver_id', chat.id)
-                .order('created_at', { ascending: false })
-                .limit(100);
-
-            const { data: received, error: e2 } = await supabase
-                .from('direct_messages')
-                .select('*')
-                .eq('sender_id', chat.id)
-                .eq('receiver_id', currentUser.id)
-                .order('created_at', { ascending: false })
-                .limit(100);
+            const directMessages = (from: string, to: string) =>
+                supabase
+                    .from('direct_messages')
+                    .select('*')
+                    .eq('sender_id', from)
+                    .eq('receiver_id', to)
+                    .order('created_at', { ascending: false })
+                    .limit(100);
+            const [{ data: sent, error: e1 }, { data: received, error: e2 }] = await Promise.all([
+                directMessages(currentUser.id, chat.id),
+                directMessages(chat.id, currentUser.id),
+            ]);
 
             if (e1) console.error('DM sent load error:', e1);
             if (e2) console.error('DM received load error:', e2);
@@ -408,7 +405,7 @@ export default function ChatWindow({
                 sender: senderMap[m.sender_id] || { name: 'Unknown', avatar_url: null }
             }));
             setMessages((prev) => mergeLoadedMessages(prev, enriched));
-            if (groupId) await loadGroupMemberReads();
+            if (groupId) void loadGroupMemberReads();
         }
         setLoading(false);
     }

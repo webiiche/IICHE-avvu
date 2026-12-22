@@ -175,9 +175,7 @@ export default function EventProgressPage() {
     setFocusCommittee(null);
     setShowTaskDetail(false);
     setSelectedTask(null);
-    await loadTasks(event.id);
-    await loadPhotos(event.id);
-    await loadReport(event.id);
+    await Promise.all([loadTasks(event.id), loadPhotos(event.id), loadReport(event.id)]);
   }
 
   function committeeNameOf(task: any) {

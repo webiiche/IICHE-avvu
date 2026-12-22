@@ -288,12 +288,15 @@ function ChatAppInner({ basePath = DEFAULT_BASE, chatOnly = true }: { basePath?:
     if (chatReloadInFlightRef.current) return;
     chatReloadInFlightRef.current = true;
     try {
-    const { data: dms, error: dmErr } = await supabase
-      .from('direct_messages')
-      .select('*')
-      .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
-      .order('created_at', { ascending: false })
-      .limit(500);
+    const [{ data: dms, error: dmErr }, participantsRes] = await Promise.all([
+      supabase
+        .from('direct_messages')
+        .select('*')
+        .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
+        .order('created_at', { ascending: false })
+        .limit(500),
+      supabase.from('chat_participants').select('group_id, last_read_at').eq('user_id', userId),
+    ]);
 
     if (dmErr) console.error('DM load error:', dmErr);
 
@@ -338,10 +341,7 @@ function ChatAppInner({ basePath = DEFAULT_BASE, chatOnly = true }: { basePath?:
       .filter((c) => Boolean(profileMap[c.id]))
       .map((c) => ({ ...c, unreadCount: unread[c.id] || 0 }));
 
-    let { data: partRows, error: partErr } = await supabase
-      .from('chat_participants')
-      .select('group_id, last_read_at')
-      .eq('user_id', userId);
+    let { data: partRows, error: partErr } = participantsRes;
 
     if (partErr) console.error('chat_participants load error:', partErr);
 

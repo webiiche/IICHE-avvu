@@ -908,14 +908,50 @@ export default function EventDetailPage() {
 
   async function loadEventDetails() {
     try {
-      // First, try to load the event with a simpler query
-      const { data: eventData, error: eventError } = await supabase
-        .from('events')
-        .select('*, committees(name), proposer:profiles!events_proposed_by_fkey(name, is_faculty, is_admin, executive_role, committee_members(committee_id, position))')
-        .eq('id', params.id)
-        .single();
-
-      console.log('Event query result:', { eventData, eventError, eventId: params.id });
+      // Ask for everything that only needs the event id at once.
+      const loadTaskRows = async () => {
+        const full = await supabase
+          .from('task_assignments')
+          .select(`
+            *,
+            assigned_committee:assigned_to_committee(name),
+            task_documents(id, file_name, file_url, file_type, created_at)
+          `)
+          .eq('event_id', params.id)
+          .order('created_at', { ascending: true });
+        if (!full.error) return full;
+        return supabase
+          .from('task_assignments')
+          .select('*')
+          .eq('event_id', params.id)
+          .order('created_at', { ascending: true });
+      };
+      const [
+        { data: eventData, error: eventError },
+        { data: ecApprovals },
+        { data: tasksData, error: tasksError },
+        { data: photos },
+        { data: share },
+      ] = await Promise.all([
+        supabase
+          .from('events')
+          .select('*, committees(name), proposer:profiles!events_proposed_by_fkey(name, is_faculty, is_admin, executive_role, committee_members(committee_id, position))')
+          .eq('id', params.id)
+          .single(),
+        supabase
+          .from('ec_approvals')
+          .select('user_id, approved, approved_at, profiles(name, executive_role)')
+          .eq('event_id', params.id)
+          .eq('approved', true)
+          .order('approved_at', { ascending: true }),
+        loadTaskRows(),
+        supabase
+          .from('event_photos')
+          .select('*, uploader:uploaded_by(name)')
+          .eq('event_id', params.id)
+          .order('created_at', { ascending: false }),
+        supabase.from('event_photo_shares').select('token').eq('event_id', params.id).maybeSingle(),
+      ]);
 
       if (eventError) {
         console.error('Event query error:', eventError);
@@ -924,68 +960,27 @@ export default function EventDetailPage() {
         return;
       }
 
-      // If event found, get the creator's profile separately
-      if (eventData && eventData.created_by) {
-        const { data: creatorProfile } = await supabase
-          .from('profiles')
-          .select('name')
-          .eq('id', eventData.created_by)
-          .single();
-
-        if (creatorProfile) {
-          eventData.created_by_profile = creatorProfile;
-        }
-      }
-
       if (eventData) {
-        const approverIds = [
+        const peopleIds = [
+          eventData.created_by,
           eventData.associate_approved_by,
           eventData.head_approved_by,
           eventData.faculty_approved_by,
         ].filter(Boolean);
-        if (approverIds.length > 0) {
-          const { data: approvers } = await supabase
-            .from('profiles')
-            .select('id, name')
-            .in('id', approverIds);
-          const byId = Object.fromEntries((approvers || []).map((p: any) => [p.id, p]));
+        if (peopleIds.length > 0) {
+          const { data: people } = await supabase.from('profiles').select('id, name').in('id', peopleIds);
+          const byId = Object.fromEntries((people || []).map((p: any) => [p.id, p]));
+          if (byId[eventData.created_by]) eventData.created_by_profile = byId[eventData.created_by];
           eventData.associate_approver = byId[eventData.associate_approved_by] || null;
           eventData.head_approver = byId[eventData.head_approved_by] || null;
           eventData.faculty_approver = byId[eventData.faculty_approved_by] || null;
         }
-        const { data: ecApprovals } = await supabase
-          .from('ec_approvals')
-          .select('user_id, approved, approved_at, profiles(name, executive_role)')
-          .eq('event_id', eventData.id)
-          .eq('approved', true)
-          .order('approved_at', { ascending: true });
         eventData.ec_approvals = ecApprovals || [];
       }
 
       setEvent(eventData);
 
       if (eventData) {
-        const eventId = eventData.id;
-        let { data: tasksData, error: tasksError } = await supabase
-          .from('task_assignments')
-          .select(`
-            *,
-            assigned_committee:assigned_to_committee(name),
-            task_documents(id, file_name, file_url, file_type, created_at)
-          `)
-          .eq('event_id', eventId)
-          .order('created_at', { ascending: true });
-
-        if (tasksError) {
-          const fallback = await supabase
-            .from('task_assignments')
-            .select('*')
-            .eq('event_id', eventId)
-            .order('created_at', { ascending: true });
-          tasksData = fallback.data;
-          tasksError = fallback.error;
-        }
-
         const rows = tasksData || [];
         if (rows.length > 0) {
           const ids = rows.map((t: any) => t.id);
@@ -1043,21 +1038,11 @@ export default function EventDetailPage() {
         setTasks(rows);
 
         // Load event photos
-        const { data: photos } = await supabase
-          .from('event_photos')
-          .select('*, uploader:uploaded_by(name)')
-          .eq('event_id', params.id)
-          .order('created_at', { ascending: false });
         const photosWithUrls = (photos || []).map((p: any) => {
           const { data: urlData } = supabase.storage.from('event-photos').getPublicUrl(p.photo_url);
           return { ...p, photo_url: urlData.publicUrl };
         });
         setEventPhotos(photosWithUrls);
-        const { data: share } = await supabase
-          .from('event_photo_shares')
-          .select('token')
-          .eq('event_id', params.id)
-          .maybeSingle();
         setPhotoShareToken(share?.token || null);
       }
     } catch (err) {

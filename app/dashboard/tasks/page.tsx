@@ -52,12 +52,24 @@ export default function TasksPage() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return router.push('/login');
 
-    // Get user profile with committee memberships
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('*, committee_members(committee_id, position, committees(name))')
-      .eq('id', user.id)
-      .single();
+    const [{ data: profile }, { data: committeesData }, { data: allUsersData }] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select('*, committee_members(committee_id, position, committees(name))')
+        .eq('id', user.id)
+        .single(),
+      supabase
+        .from('committees')
+        .select('id, name')
+        .eq('type', 'regular')
+        .eq('active', true)
+        .neq('id', '00000000-0000-0000-0000-000000000001'), // Exclude EC
+      // For general tasks assigned to an individual, allow assigning to any user.
+      supabase
+        .from('profiles')
+        .select('id, name, committee_members(committee_id, committees(name))')
+        .order('name', { ascending: true }),
+    ]);
 
     let committeeIds: string[] = [];
     let nonEcCommitteeIds: string[] = [];
@@ -108,14 +120,6 @@ export default function TasksPage() {
       tasksQuery = tasksQuery.or(`assigned_to_user.eq.${user.id},and(send_to_all.eq.true,status.not.in.(pending_ec_approval,rejected))`);
     }
 
-    const { data: tasksData, error: tasksError } = await tasksQuery;
-
-    if (tasksError) {
-      console.error('Tasks query error:', tasksError);
-    }
-
-    setTasks(tasksData || []);
-
     const logisticsCommitteeId = eventLogisticsCommitteeId((profile as any)?.committee_members);
     let eventsQuery = supabase
       .from('events')
@@ -126,23 +130,17 @@ export default function TasksPage() {
         ? eventsQuery.in('committee_id', nonEcCommitteeIds)
         : eventsQuery.eq('id', '00000000-0000-0000-0000-000000000000');
     }
-    const { data: eventsData } = await eventsQuery;
+    const [{ data: tasksData, error: tasksError }, { data: eventsData }] = await Promise.all([tasksQuery, eventsQuery]);
+
+    if (tasksError) {
+      console.error('Tasks query error:', tasksError);
+    }
+
+    setTasks(tasksData || []);
     setEvents(eventsData || []);
 
-    // Load committees
-    const { data: committeesData } = await supabase
-      .from('committees')
-      .select('id, name')
-      .eq('type', 'regular')
-      .eq('active', true)
-      .neq('id', '00000000-0000-0000-0000-000000000001'); // Exclude EC
     setCommittees(committeesData || []);
 
-    // For general tasks assigned to an individual, allow assigning to any user.
-    const { data: allUsersData } = await supabase
-      .from('profiles')
-      .select('id, name, committee_members(committee_id, committees(name))')
-      .order('name', { ascending: true });
     setAllUsers((allUsersData || []).filter((u: any) => u?.id && u?.name));
     setPageLoading(false);
   }

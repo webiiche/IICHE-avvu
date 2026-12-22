@@ -81,8 +81,15 @@ export default function NoticeApprovalFeed({ onCount }: { onCount?: (count: numb
       profile?.is_faculty || profile?.is_admin || profile?.executive_role ||
       (memberships || []).some((row) => ['head', 'co_head'].includes(String(row.position || '').toLowerCase()));
     if (!approvesSomething) return;
-    const { data: config } = await supabase
-      .from('workflow_config').select('config').eq('workflow_type', 'approval_thresholds').maybeSingle();
+    const [{ data: config }, { data: rows }] = await Promise.all([
+      supabase.from('workflow_config').select('config').eq('workflow_type', 'approval_thresholds').maybeSingle(),
+      supabase
+        .from('events')
+        .select('id, title, status, committee_id, head_approved_by, committees(name)')
+        .in('status', PENDING)
+        .order('created_at', { ascending: false })
+        .limit(8),
+    ]);
     const rules = normalizeProposalThresholds((config?.config || null) as Record<string, unknown> | null);
     setThresholds(rules);
     const isFaculty = profile?.is_faculty === true;
@@ -98,13 +105,6 @@ export default function NoticeApprovalFeed({ onCount }: { onCount?: (count: numb
         .filter((row) => String(row.position || '').toLowerCase() === 'co_head')
         .map((row) => row.committee_id),
     );
-
-    const { data: rows } = await supabase
-      .from('events')
-      .select('id, title, status, committee_id, head_approved_by, committees(name)')
-      .in('status', PENDING)
-      .order('created_at', { ascending: false })
-      .limit(8);
 
     const visible = ((rows || []) as ProposalRow[]).filter((row) => {
       if (row.status === 'pending_ec_approval') {

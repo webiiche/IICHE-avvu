@@ -106,6 +106,17 @@ export default function FormsPage() {
         creator?: { name?: string | null } | { name?: string | null }[] | null;
       };
 
+      const profileRequest = withTimeout(
+        Promise.resolve(
+          supabase
+            .from('profiles')
+            .select('is_admin, is_faculty, executive_role')
+            .eq('id', user.id)
+            .maybeSingle(),
+        ),
+        12000,
+      );
+
       let formsData: FormRow[] | null = null;
       let formsError: { message?: string } | null = null;
 
@@ -157,16 +168,7 @@ export default function FormsPage() {
       setForms(baseRows);
       setLoading(false);
 
-      const profileResult = await withTimeout(
-        Promise.resolve(
-          supabase
-            .from('profiles')
-            .select('is_admin, is_faculty, executive_role')
-            .eq('id', user.id)
-            .maybeSingle(),
-        ),
-        4000,
-      );
+      const profileResult = await profileRequest;
       const userProfile = profileResult?.data ?? null;
       setProfile(userProfile);
 

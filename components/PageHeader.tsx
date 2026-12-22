@@ -8,9 +8,7 @@ import { motion } from 'framer-motion';
 import { motionTokens } from '@/lib/ui/motion';
 import AdminOnlinePresenceControls from '@/components/dashboard/AdminOnlinePresenceControls';
 import GradientText from '@/components/react-bits/GradientText';
-import { chapterHeaderName } from '@/lib/chapter';
-import { createClient } from '@/lib/supabase/client';
-import { useEffect, useState } from 'react';
+import { usePortalName } from '@/components/PortalName';
 import { SidebarMenuButton } from '@/components/dashboard/DashboardShell';
 
 interface PageHeaderProps {
@@ -23,17 +21,7 @@ interface PageHeaderProps {
 
 export default function PageHeader({ title, showBack = true, rightContent, gradientTitle = false }: PageHeaderProps) {
     const router = useRouter();
-    const [headerName, setHeaderName] = useState('IIChE AVVU SC');
-
-    useEffect(() => {
-        const supabase = createClient();
-        supabase.auth.getUser().then(async ({ data }) => {
-            const userId = data.user?.id;
-            if (!userId) return;
-            const { data: profile } = await supabase.from('profiles').select('society').eq('id', userId).maybeSingle();
-            setHeaderName(chapterHeaderName(profile?.society));
-        });
-    }, []);
+    const headerName = usePortalName();
 
     return (
         <motion.nav

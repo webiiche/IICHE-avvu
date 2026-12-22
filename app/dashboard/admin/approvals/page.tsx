@@ -19,17 +19,10 @@ export default async function UserApprovalsPage() {
     redirect('/dashboard');
   }
 
-  const { data: pendingUsers } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('approved', false)
-    .order('created_at', { ascending: false });
-
-  const { data: committees } = await supabase
-    .from('committees')
-    .select('*')
-    .eq('active', true)
-    .order('name');
+  const [{ data: pendingUsers }, { data: committees }] = await Promise.all([
+    supabase.from('profiles').select('*').eq('approved', false).order('created_at', { ascending: false }),
+    supabase.from('committees').select('*').eq('active', true).order('name'),
+  ]);
 
   return (
     <div className="min-h-screen bg-mesh">

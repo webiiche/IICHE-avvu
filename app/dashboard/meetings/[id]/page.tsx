@@ -126,34 +126,43 @@ export default function MeetingDetailPage() {
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) { router.push('/login'); return; }
 
-            // Fetch current user profile
-            const { data: profile } = await (supabase as any)
-                .from('profiles')
-                .select('id, name, email, role, executive_role, is_faculty, is_admin, avatar_url')
-                .eq('id', user.id)
-                .single();
+            // Ask for everything that does not depend on another answer at once.
+            const db = supabase as any;
+            const [
+                { data: profile },
+                { data: myMemberships },
+                { data: meetingData, error: meetingError },
+                { data: mpRows },
+                { data: attendanceData },
+            ] = await Promise.all([
+                db.from('profiles')
+                    .select('id, name, email, role, executive_role, is_faculty, is_admin, avatar_url')
+                    .eq('id', user.id)
+                    .single(),
+                db.from('committee_members').select('committee_id, committees:committee_id(name)').eq('user_id', user.id),
+                db.from('meetings')
+                    .select('*, creator:created_by(name, avatar_url), committee:committee_id(name)')
+                    .eq('id', params.id)
+                    .single(),
+                db.from('meeting_participants')
+                    .select(
+                        'user_id, live_total_seconds, live_last_seen_at, profiles:user_id(id, name, email, role, executive_role, is_faculty, is_admin)',
+                    )
+                    .eq('meeting_id', params.id),
+                db.from('meeting_attendance').select('*').eq('meeting_id', params.id),
+            ]);
             setCurrentUser(profile);
             const manager = profile ? isAttendanceManager(profile) : false;
             setIsManager(manager);
 
             // Check if user is in editorial committee or is EC/faculty/admin
             const isEcFacultyAdmin = profile?.executive_role != null || profile?.is_faculty === true || profile?.is_admin === true;
-            if (isEcFacultyAdmin) {
+            if (
+                isEcFacultyAdmin ||
+                (myMemberships || []).some((m: any) => String(m.committees?.name || '').toLowerCase().includes('editorial'))
+            ) {
                 setIsEditorial(true);
-            } else {
-                const { data: editComm } = await (supabase as any).from('committees').select('id').ilike('name', '%editorial%').limit(1).maybeSingle();
-                if (editComm) {
-                    const { data: membership } = await (supabase as any).from('committee_members').select('id').eq('user_id', user.id).eq('committee_id', editComm.id).limit(1).maybeSingle();
-                    if (membership) setIsEditorial(true);
-                }
             }
-
-            // Fetch meeting with creator profile and committee name
-            const { data: meetingData, error: meetingError } = await (supabase as any)
-                .from('meetings')
-                .select('*, creator:created_by(name, avatar_url), committee:committee_id(name)')
-                .eq('id', params.id)
-                .single();
 
             if (meetingError || !meetingData) {
                 toast.error('Meeting not found');
@@ -162,16 +171,9 @@ export default function MeetingDetailPage() {
             }
             setMeeting(meetingData);
 
-            let onMeetingCommittee = false;
-            if (meetingData.committee_id) {
-                const { data: membership } = await (supabase as any)
-                    .from('committee_members')
-                    .select('id')
-                    .eq('user_id', user.id)
-                    .eq('committee_id', meetingData.committee_id)
-                    .maybeSingle();
-                onMeetingCommittee = !!membership;
-            }
+            const onMeetingCommittee =
+                !!meetingData.committee_id &&
+                (myMemberships || []).some((m: any) => m.committee_id === meetingData.committee_id);
             const mayEdit = manager || meetingData.created_by === user.id || onMeetingCommittee;
             setCanEditMeeting(mayEdit);
 
@@ -202,13 +204,6 @@ export default function MeetingDetailPage() {
                 baseProfiles = fallbackProfiles || [];
             }
 
-            const { data: mpRows } = await (supabase as any)
-                .from('meeting_participants')
-                .select(
-                    'user_id, live_total_seconds, live_last_seen_at, profiles:user_id(id, name, email, role, executive_role, is_faculty, is_admin)',
-                )
-                .eq('meeting_id', params.id);
-
             const byId = new Map<string, any>();
             for (const p of baseProfiles) {
                 if (p?.id) byId.set(p.id, { ...p });
@@ -235,11 +230,6 @@ export default function MeetingDetailPage() {
 
             let participantProfiles = Array.from(byId.values());
 
-            // Fetch attendance records
-            const { data: attendanceData } = await (supabase as any)
-                .from('meeting_attendance')
-                .select('*')
-                .eq('meeting_id', params.id);
             setAttendance(attendanceData || []);
 
             // Ensure all attendance users are represented in participants list

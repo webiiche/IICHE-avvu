@@ -123,9 +123,18 @@ function ProposalsPageClient() {
     setPageLoading(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return router.push('/login');
-    const { data: configData } = await supabase.from('workflow_config').select('*').eq('workflow_type', 'approval_thresholds').maybeSingle();
+    const [{ data: configData }, { data: profile }, { data }, { data: profiles }] = await Promise.all([
+      supabase.from('workflow_config').select('*').eq('workflow_type', 'approval_thresholds').maybeSingle(),
+      supabase.from('profiles').select('*, committee_members(position, committee_id)').eq('id', user.id).single(),
+      supabase
+        .from('events')
+        .select(
+          `*, committee:committees(name), proposer:profiles!events_proposed_by_fkey(name, is_faculty, is_admin, executive_role, committee_members(committee_id, position)), associate_approver:profiles!events_associate_approved_by_fkey(name), head_approver:profiles!events_head_approved_by_fkey(name), faculty_approver:profiles!events_faculty_approved_by_fkey(name)`,
+        )
+        .order('created_at', { ascending: false }),
+      supabase.from('profiles').select('id, name'),
+    ]);
     setWorkflowConfig(normalizeProposalThresholds((configData as any)?.config));
-    const { data: profile } = await supabase.from('profiles').select('*, committee_members(position, committee_id)').eq('id', user.id).single();
     if (!profile) { toast.error('Failed to load profile'); return; }
     setUserProfile(profile);
     setUserCommittees((profile as any)?.committee_members?.map((m: any) => m.committee_id) || []);
@@ -133,12 +142,6 @@ function ProposalsPageClient() {
       defaultFilterApplied.current = true;
       if (!searchParams.get('status')) setStatusFilter(defaultStatusFilter(profile));
     }
-    const { data } = await supabase
-      .from('events')
-      .select(
-        `*, committee:committees(name), proposer:profiles!events_proposed_by_fkey(name, is_faculty, is_admin, executive_role, committee_members(committee_id, position)), associate_approver:profiles!events_associate_approved_by_fkey(name), head_approver:profiles!events_head_approved_by_fkey(name), faculty_approver:profiles!events_faculty_approved_by_fkey(name)`,
-      )
-      .order('created_at', { ascending: false });
     setProposals(data || []);
     if (data && data.length > 0) {
       const eventIds = data.map((e: { id: string }) => e.id);
@@ -146,7 +149,6 @@ function ProposalsPageClient() {
       const approvalsMap: any = {};
       approvals?.forEach((a: { event_id: string }) => { if (!approvalsMap[a.event_id]) approvalsMap[a.event_id] = []; approvalsMap[a.event_id].push(a); });
       setEcApprovals(approvalsMap);
-      const { data: profiles } = await supabase.from('profiles').select('id, name');
       const pMap: any = {};
       profiles?.forEach((p: { id: string }) => { pMap[p.id] = p; });
       setProfilesMap(pMap);

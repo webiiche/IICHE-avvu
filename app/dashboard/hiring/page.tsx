@@ -40,14 +40,16 @@ export default function DashboardHiringPage() {
       return;
     }
 
-    const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+    const [{ data: profile }, { data: allowed }] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', user.id).single(),
+      supabase.rpc('can_access_hiring', { p_uid: user.id }),
+    ]);
     if (!profile || (profile as { hiring_portal_only?: boolean }).hiring_portal_only) {
       router.push('/hiring/portal');
       return;
     }
 
     const admin = isPortalAdmin(profile);
-    const { data: allowed } = await supabase.rpc('can_access_hiring', { p_uid: user.id });
     if (allowed !== true) {
       toast.error('Hiring is limited to the people an admin selected.');
       router.push('/dashboard');
@@ -56,29 +58,38 @@ export default function DashboardHiringPage() {
 
     setCanToggle(admin);
 
-    const { data: settings } = await supabase.from('hiring_settings').select('is_active, rubric').single();
+    const fetchApplications = () =>
+      supabase
+        .from('hiring_applications')
+        .select('*')
+        .is('removed_at', null)
+        .order('created_at', { ascending: false });
+    const [{ data: settings }, { data: com }, { data: apps }] = await Promise.all([
+      supabase.from('hiring_settings').select('is_active, rubric').single(),
+      supabase.from('committees').select('id, name').eq('type', 'regular').eq('active', true).order('name'),
+      fetchApplications(),
+    ]);
     const settingsRow = settings as { is_active?: boolean; rubric?: unknown } | null;
     setIsActive(!!settingsRow?.is_active);
     setRubric(normalizeRubric(settingsRow?.rubric));
 
-    if (admin) {
-      await supabase.rpc('sync_second_year_hiring_applications');
-      await supabase.rpc('sync_aiche_executive_hiring_applications');
-    }
-
-    const { data: com } = await supabase.from('committees').select('id, name').eq('type', 'regular').eq('active', true).order('name');
     const clist = (com as CommitteeOpt[]) || [];
     setCommitteeNames(Object.fromEntries(clist.map((c) => [c.id, c.name])));
 
-    const { data: apps } = await supabase
-      .from('hiring_applications')
-      .select('*')
-      .is('removed_at', null)
-      .order('created_at', { ascending: false });
-
-    const list = (apps as AppRow[]) || [];
+    let list = (apps as AppRow[]) || [];
     setApplications(list);
     setLoading(false);
+
+    // Slow, and rarely changes anything: show the list first, then refresh it.
+    if (admin) {
+      await supabase.rpc('sync_second_year_hiring_applications');
+      await supabase.rpc('sync_aiche_executive_hiring_applications');
+      const { data: synced } = await fetchApplications();
+      if (synced) {
+        list = synced as AppRow[];
+        setApplications(list);
+      }
+    }
 
     if (list.some((app) => !isApplicationEmail(app.email))) {
       void fetch('/api/hiring/extract-emails', { method: 'POST' })

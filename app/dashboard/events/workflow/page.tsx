@@ -64,34 +64,35 @@ export default function EventWorkflowPage() {
   async function fetchData() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    const { data: wfRow } = await supabase.from('workflow_config').select('config').eq('workflow_type', 'approval_thresholds').maybeSingle();
+    const [{ data: wfRow }, { data: profile }, { data: memberships }, { data: eventsData, error: eventsError }] = await Promise.all([
+      supabase.from('workflow_config').select('config').eq('workflow_type', 'approval_thresholds').maybeSingle(),
+      supabase.from('profiles').select('*').eq('id', user.id).single(),
+      supabase
+        .from('committee_members')
+        .select('committee_id, position')
+        .eq('user_id', user.id)
+        .in('position', ['head', 'co_head']),
+      supabase
+        .from('events')
+        .select(
+          `*, committee:committees(name), proposer:profiles!events_proposed_by_fkey(name), associate_approver:profiles!events_associate_approved_by_fkey(name), head_approver:profiles!events_head_approved_by_fkey(name), ec_approvals(user_id, approved, approved_at, profiles(name, executive_role))`,
+        )
+        .in('status', [
+          'review_by_cohead',
+          'pending_head_approval',
+          'pending_ec_approval',
+          'rejected_by_head',
+          'pending_faculty_approval',
+        ])
+        .order('created_at', { ascending: false }),
+    ]);
     setWorkflowConfig(normalizeProposalThresholds((wfRow as any)?.config) as any);
 
-    const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
     setCurrentUser(profile);
     setIsEC(profile?.executive_role != null);
     setIsFaculty(!!(profile?.is_faculty || profile?.is_admin));
-    const { data: memberships } = await supabase
-      .from('committee_members')
-      .select('committee_id, position')
-      .eq('user_id', user.id)
-      .in('position', ['head', 'co_head']);
     setCommitteeMemberships(memberships || []);
     const committeeIds = new Set((memberships || []).map((m: { committee_id: string }) => m.committee_id));
-
-    const { data: eventsData, error: eventsError } = await supabase
-      .from('events')
-      .select(
-        `*, committee:committees(name), proposer:profiles!events_proposed_by_fkey(name), associate_approver:profiles!events_associate_approved_by_fkey(name), head_approver:profiles!events_head_approved_by_fkey(name), ec_approvals(user_id, approved, approved_at, profiles(name, executive_role))`,
-      )
-      .in('status', [
-        'review_by_cohead',
-        'pending_head_approval',
-        'pending_ec_approval',
-        'rejected_by_head',
-        'pending_faculty_approval',
-      ])
-      .order('created_at', { ascending: false });
 
     if (eventsError) {
       console.error('Workflow events load error:', eventsError);

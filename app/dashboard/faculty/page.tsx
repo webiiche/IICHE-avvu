@@ -76,50 +76,29 @@ export default function FacultyDashboard() {
     }
 
     async function loadStats() {
-        // Pending events
-        const { count: pendingEvents } = await supabase
-            .from('events')
-            .select('*', { count: 'exact', head: true })
-            .eq('status', 'pending_faculty_approval');
-
-        // Pending tasks (EC approved, waiting for faculty review)
-        const { count: pendingTasks } = await supabase
-            .from('task_assignments')
-            .select('*', { count: 'exact', head: true })
-            .eq('status', 'pending_ec_approval');
-
-        // Pending PR emails
-        const { count: pendingEmails } = await supabase
-            .from('pr_emails')
-            .select('*', { count: 'exact', head: true })
-            .eq('status', 'pending_faculty');
-
-        // Pending posters
-        const { count: pendingPosters } = await supabase
-            .from('events')
-            .select('*', { count: 'exact', head: true })
-            .eq('poster_status', 'pending_faculty_approval');
-
-        // Pending finance
-        const { count: pendingFinance } = await supabase
-            .from('finance_transactions')
-            .select('*', { count: 'exact', head: true })
-            .eq('approval_status', 'pending');
-
-        // Total budget
-        const { data: budgetData } = await supabase
-            .from('events')
-            .select('budget')
-            .eq('status', 'active');
+        const [
+            { count: pendingEvents },
+            { count: pendingTasks },
+            { count: pendingEmails },
+            { count: pendingPosters },
+            { count: pendingFinance },
+            { data: budgetData },
+            { count: upcomingEvents },
+        ] = await Promise.all([
+            supabase.from('events').select('*', { count: 'exact', head: true }).eq('status', 'pending_faculty_approval'),
+            supabase.from('task_assignments').select('*', { count: 'exact', head: true }).eq('status', 'pending_ec_approval'),
+            supabase.from('pr_emails').select('*', { count: 'exact', head: true }).eq('status', 'pending_faculty'),
+            supabase.from('events').select('*', { count: 'exact', head: true }).eq('poster_status', 'pending_faculty_approval'),
+            supabase.from('finance_transactions').select('*', { count: 'exact', head: true }).eq('approval_status', 'pending'),
+            supabase.from('events').select('budget').eq('status', 'active'),
+            supabase
+                .from('events')
+                .select('*', { count: 'exact', head: true })
+                .eq('status', 'active')
+                .gte('date', new Date().toISOString()),
+        ]);
 
         const totalBudget = budgetData?.reduce((sum: number, e: { budget?: number }) => sum + (e.budget || 0), 0) || 0;
-
-        // Upcoming events
-        const { count: upcomingEvents } = await supabase
-            .from('events')
-            .select('*', { count: 'exact', head: true })
-            .eq('status', 'active')
-            .gte('date', new Date().toISOString());
 
         setStats({
             pendingEvents: pendingEvents || 0,
