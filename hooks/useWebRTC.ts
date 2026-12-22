@@ -53,31 +53,35 @@ function senderForKind(pc: RTCPeerConnection, kind: 'audio' | 'video') {
 }
 
 /**
- * Cap the outgoing video bitrate per peer. In a mesh call every phone uploads
- * one copy of its video per participant, so 10 people means 9 uploads each.
+ * In a mesh call everyone uploads one copy of their video per participant, so the camera gets
+ * smaller as the room fills up. A shared screen keeps its full size, or its text turns unreadable.
  */
-async function capVideoSenderBitrate(pc: RTCPeerConnection, maxBitrate: number) {
-    const sender = senderForKind(pc, 'video');
-    if (!sender || !sender.track) return;
-    try {
-        const params = sender.getParameters();
-        if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
-        let changed = false;
-        for (const enc of params.encodings) {
-            if (enc.maxBitrate !== maxBitrate) {
-                enc.maxBitrate = maxBitrate;
-                changed = true;
-            }
-        }
-        if (changed) await sender.setParameters(params);
-    } catch {
-        /* Not negotiated yet or unsupported - retried when the connection is up. */
+export function videoSendLimits(roomSize: number, isScreen: boolean) {
+    if (isScreen) {
+        return { maxBitrate: roomSize <= 4 ? 2_500_000 : roomSize <= 6 ? 1_200_000 : 700_000, scaleResolutionDownBy: 1 };
     }
+    if (roomSize <= 2) return { maxBitrate: 1_500_000, scaleResolutionDownBy: 1 };
+    if (roomSize <= 4) return { maxBitrate: 700_000, scaleResolutionDownBy: 1 };
+    return { maxBitrate: roomSize <= 6 ? 250_000 : 150_000, scaleResolutionDownBy: 2 };
 }
 
-/** Smaller video when the room is crowded: 150 kbps above 4 people, else 500 kbps. */
-function videoBitrateForRoomSize(roomSize: number) {
-    return roomSize > 4 ? 150_000 : 500_000;
+async function tuneVideoSender(pc: RTCPeerConnection, roomSize: number) {
+    const sender = senderForKind(pc, 'video');
+    if (!sender?.track) return;
+    const isScreen = sender.track.contentHint === 'detail' || 'displaySurface' in sender.track.getSettings();
+    const limits = videoSendLimits(roomSize, isScreen);
+    try {
+        const params = sender.getParameters();
+        if (!params.encodings?.length) params.encodings = [{}];
+        if (params.encodings.every((e) => e.maxBitrate === limits.maxBitrate && (e.scaleResolutionDownBy ?? 1) === limits.scaleResolutionDownBy)) return;
+        params.encodings.forEach((e) => Object.assign(e, limits));
+        // For cameras the browser's own choice keeps movement smoother.
+        if (isScreen) params.degradationPreference = 'maintain-resolution';
+        else delete params.degradationPreference;
+        await sender.setParameters(params);
+    } catch {
+        /* Not negotiated yet or unsupported - applied again when the connection is up. */
+    }
 }
 
 /**
@@ -453,7 +457,6 @@ export function useWebRTC({
                 clearDisconnectTimer(peerId);
                 if (pc.connectionState === 'connected') {
                     recoveryAttemptsRef.current.delete(peerId);
-                    void capVideoSenderBitrate(pc, videoBitrateForRoomSize(peersRef.current.size + 1));
                 } else if (pc.connectionState === 'failed') {
                     recoverConnection(peerId, pc);
                 } else if (pc.connectionState === 'disconnected') {
@@ -758,11 +761,21 @@ export function useWebRTC({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [enabled, roomId, userId]);
 
+    const tuneAllVideo = useCallback(() => {
+        const roomSize = peersRef.current.size + 1;
+        peersRef.current.forEach((peer) => void tuneVideoSender(peer.connection, roomSize));
+    }, []);
+
     useEffect(() => {
-        peersRef.current.forEach((peer) => {
-            void syncLocalTracks(peer.connection, localStream, outboundVideoRef.current).catch(console.error);
-        });
-    }, [localStream]);
+        void Promise.all(
+            Array.from(peersRef.current.values()).map((peer) =>
+                syncLocalTracks(peer.connection, localStream, outboundVideoRef.current).catch(console.error),
+            ),
+        ).then(tuneAllVideo);
+    }, [localStream, tuneAllVideo]);
+
+    // `peers` changes when someone joins, leaves or finishes connecting.
+    useEffect(() => { tuneAllVideo(); }, [peers, tuneAllVideo]);
 
     const replaceVideoTrack = useCallback(async (newTrack: MediaStreamTrack | null) => {
         outboundVideoRef.current = newTrack;
@@ -771,7 +784,8 @@ export function useWebRTC({
                 syncLocalTracks(peer.connection, localStreamRef.current, newTrack),
             ),
         );
-    }, []);
+        tuneAllVideo();
+    }, [tuneAllVideo]);
 
     const replaceAudioTrack = useCallback(async (newTrack: MediaStreamTrack | null) => {
         await Promise.all(
