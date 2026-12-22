@@ -19,7 +19,7 @@ export default function CreateMeetingPage() {
   const [committees, setCommittees] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [meetingType, setMeetingType] = useState('online');
-  const [audienceType, setAudienceType] = useState<'all_members' | 'executive_committee' | 'heads_only' | 'coheads_only' | 'specific_committee' | 'general' | 'custom'>('all_members');
+  const [audienceType, setAudienceType] = useState<'all_members' | 'executive_committee' | 'heads_only' | 'coheads_only' | 'specific_committee' | 'general' | 'custom'>('custom');
   const [requireApproval, setRequireApproval] = useState(false);
   const [inviteFaculty, setInviteFaculty] = useState(false);
   const [createdLink, setCreatedLink] = useState('');
@@ -73,7 +73,9 @@ export default function CreateMeetingPage() {
         executiveRole: p.executive_role || null,
       })),
     );
-    setCanPickCustom(!!me?.is_admin || me?.role === 'super_admin' || me?.role === 'secretary');
+    const isAdmin = !!me?.is_admin || me?.role === 'super_admin' || me?.role === 'secretary';
+    setCanPickCustom(isAdmin);
+    if (!isAdmin) setAudienceType((prev) => (prev === 'custom' ? 'general' : prev));
   }
 
   function isWingExecutive(m: { position: string | null }) {
@@ -362,11 +364,6 @@ export default function CreateMeetingPage() {
             <div>
               <label className={labelClass}>Invite</label>
               <select value={audienceType} onChange={e => setAudienceType(e.target.value as any)} className={inputClass}>
-                <option value="all_members">All Members</option>
-                <option value="executive_committee">Office bearers</option>
-                <option value="heads_only">Only Heads</option>
-                <option value="coheads_only">Only Co-Heads</option>
-                <option value="specific_committee">Specific Committee</option>
                 {canPickCustom && <option value="custom">Choose participants…</option>}
                 <option value="general">General (Anyone with link)</option>
               </select>
