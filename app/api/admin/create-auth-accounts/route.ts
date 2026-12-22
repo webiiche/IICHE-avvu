@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
+import { generateTempPassword } from '@/lib/member-password';
 
 export async function POST() {
   const supabase = await createClient();
@@ -33,6 +34,7 @@ export async function POST() {
 
     for (const p of profiles) {
       try {
+        const tempPassword = generateTempPassword();
         const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/admin/users`, {
           method: 'POST',
           headers: {
@@ -42,7 +44,7 @@ export async function POST() {
           },
           body: JSON.stringify({
             email: p.email,
-            password: 'iichelogin',
+            password: tempPassword,
             email_confirm: true,
             user_metadata: { name: p.name }
           })
@@ -51,7 +53,7 @@ export async function POST() {
         const data = await response.json();
         
         if (response.ok) {
-          results.push(`✅ ${p.name}: Auth account created`);
+          results.push(`✅ ${p.name}: Auth account created. Temporary password: ${tempPassword}`);
         } else if (data.msg?.includes('already registered')) {
           results.push(`⚠️ ${p.name}: Already has auth account`);
         } else {

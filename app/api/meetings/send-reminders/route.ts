@@ -2,9 +2,18 @@ import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import { formatPortalDateTime } from '@/lib/portal-date';
 import { sendEmail } from '@/lib/notifications';
+import { requirePortalAdmin } from '@/lib/require-admin';
 
+/** Callers must be a scheduled job holding CRON_SECRET, or a signed-in admin or faculty member. */
 export async function POST(request: Request) {
   try {
+    const secret = process.env.CRON_SECRET;
+    const isCron = Boolean(secret) && request.headers.get('authorization') === `Bearer ${secret}`;
+    if (!isCron) {
+      const denied = await requirePortalAdmin({ allowFaculty: true });
+      if (denied) return denied;
+    }
+
     const supabase = await createClient();
     const now = new Date();
     const twentyFourHoursLater = new Date(now.getTime() + 24 * 60 * 60 * 1000);
@@ -108,6 +117,6 @@ async function sendReminder(meeting: any, timeframe: string) {
 }
 
 // This can be called by a cron job
-export async function GET() {
-  return POST(new Request('http://localhost'));
+export async function GET(request: Request) {
+  return POST(request);
 }

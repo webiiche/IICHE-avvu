@@ -1,50 +1,79 @@
-import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { tryCreateAdminClient } from '@/lib/supabase/admin';
+import { requirePortalAdmin } from '@/lib/require-admin';
+import { generateTempPassword } from '@/lib/member-password';
+
+/** Portal roles this form may assign. Admin and faculty access is granted separately. */
+const ASSIGNABLE_ROLES = new Set(['student', 'committee_member', 'committee_cohead', 'committee_head']);
+const ASSIGNABLE_POSITIONS = new Set(['head', 'co_head', 'member']);
 
 export async function POST(request: Request) {
   try {
-    const { name, email, username, role, committee_id, position, society } = await request.json();
+    const denied = await requirePortalAdmin({ allowFaculty: true });
+    if (denied) return denied;
 
-    const supabaseAdmin = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    );
+    const body = await request.json().catch(() => ({}));
+    const name = String(body?.name || '').trim();
+    const email = String(body?.email || '').trim().toLowerCase();
+    const username = String(body?.username || '').trim();
+    const role = String(body?.role || '');
+    const committeeId = body?.committee_id ? String(body.committee_id) : null;
+    const position = String(body?.position || 'member');
+    const society =
+      body?.society === 'aiche' || body?.society === 'iiche'
+        ? body.society
+        : role === 'committee_head'
+          ? 'aiche'
+          : 'iiche';
 
-    const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
-      email,
-      password: 'iichelogin',
-      email_confirm: true,
-    });
-
-    if (authError) throw authError;
-
-    const { error: profileError } = await supabaseAdmin
-      .from('profiles')
-      .insert({
-        id: authData.user.id,
-        name,
-        email,
-        username,
-        role,
-        society: society === 'aiche' || society === 'iiche' ? society : (role === 'committee_head' ? 'aiche' : 'iiche'),
-        approved: true,
-      });
-
-    if (profileError) throw profileError;
-
-    if (committee_id) {
-      await supabaseAdmin
-        .from('committee_members')
-        .insert({
-          user_id: authData.user.id,
-          committee_id,
-          position,
-        });
+    if (!name || !email || !username) {
+      return NextResponse.json({ error: 'Name, email and username are required' }, { status: 400 });
+    }
+    if (!ASSIGNABLE_ROLES.has(role)) {
+      return NextResponse.json({ error: 'This role cannot be assigned here' }, { status: 400 });
+    }
+    if (committeeId && !ASSIGNABLE_POSITIONS.has(position)) {
+      return NextResponse.json({ error: 'Invalid committee position' }, { status: 400 });
     }
 
-    return NextResponse.json({ success: true });
+    const admin = tryCreateAdminClient();
+    if (!admin) {
+      return NextResponse.json({ error: 'Server is missing Supabase admin configuration' }, { status: 500 });
+    }
+
+    const tempPassword = generateTempPassword();
+    const { data: authData, error: authError } = await admin.auth.admin.createUser({
+      email,
+      password: tempPassword,
+      email_confirm: true,
+      user_metadata: { name, username },
+    });
+    if (authError) throw authError;
+    const userId = authData.user.id;
+
+    try {
+      // A database trigger may already have added the profile row, so this must be an upsert.
+      const { error: profileError } = await admin.from('profiles').upsert(
+        { id: userId, name, email, username, role, society, approved: true, must_change_password: true },
+        { onConflict: 'id' },
+      );
+      if (profileError) throw profileError;
+
+      if (committeeId) {
+        const { error: memberError } = await admin
+          .from('committee_members')
+          .insert({ user_id: userId, committee_id: committeeId, position });
+        if (memberError) throw memberError;
+      }
+    } catch (error) {
+      // Do not leave a half-created login that blocks trying again with the same email.
+      const { error: cleanupError } = await admin.auth.admin.deleteUser(userId);
+      if (cleanupError) console.error('[create-user] cleanup', cleanupError.message);
+      throw error;
+    }
+
+    return NextResponse.json({ success: true, tempPassword });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ error: error?.message || 'Could not create the user' }, { status: 400 });
   }
 }

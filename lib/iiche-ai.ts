@@ -35,7 +35,7 @@ EC election (do not invent results or winners):
 - Page: /dashboard/election
 - Start contesting: manage_election action "start"
 - Faculty finalize contestants: "finalize" (names stay hidden until then)
-- Faculty or Social & Environmental open voting: "open"
+- Faculty or Public Relations & HR open voting: "open"
 - Stop: "stop"
 - AIChE executives can contest the shared office bearer posts for both AIChE and IIChE
 - AIChE executives and IIChE associates vote
@@ -103,7 +103,7 @@ const GUIDE: { keys: string[]; reply: string }[] = [
   {
     keys: ['election', 'elections', 'voting', 'contest secretary', 'joint secretary'],
     reply:
-      'NAVIGATE:/dashboard/election Opening the office bearers election page: /dashboard/election.\n\n## How it works\n\n- AIChE executives can contest the office bearer posts. Those posts serve both AIChE and IIChE.\n- Contest names stay hidden until faculty finalizes.\n- Faculty or Social & Environmental then open voting.\n- AIChE executives and IIChE associates vote.\n- Results publish when voting is stopped, time is up, or every eligible member has voted.',
+      'NAVIGATE:/dashboard/election Opening the office bearers election page: /dashboard/election.\n\n## How it works\n\n- AIChE executives can contest the office bearer posts. Those posts serve both AIChE and IIChE.\n- Contest names stay hidden until faculty finalizes.\n- Faculty or Public Relations & HR then open voting.\n- AIChE executives and IIChE associates vote.\n- Results publish when voting is stopped, time is up, or every eligible member has voted.',
   },
   {
     keys: ['kickoff', 'tournament', 'football'],

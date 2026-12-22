@@ -216,7 +216,7 @@ export default function EventProgressPage() {
       .eq('event_id', eventId)
       .order('created_at', { ascending: false })
       .limit(1)
-      .single();
+      .maybeSingle();
     setExistingReport(data || null);
   }
 
@@ -506,15 +506,7 @@ ${reportAdditionalDetails ? `## Additional Details\n${reportAdditionalDetails}` 
 
     setLoading(true);
     try {
-      // Delete all tasks associated with the event first
-      const { error: tasksError } = await supabase
-        .from('tasks')
-        .delete()
-        .eq('event_id', eventToDelete.id);
-
-      if (tasksError) throw tasksError;
-
-      // Delete the event
+      // The database removes the event's tasks, participants and photos with it.
       const { error: eventError } = await supabase
         .from('events')
         .delete()

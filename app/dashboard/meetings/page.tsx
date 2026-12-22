@@ -3,6 +3,7 @@
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
+import { memberAvatarSrc } from '@/lib/member-profile-edit';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { Plus, Calendar, MapPin, Video, Users, Clock, Search, Copy, ExternalLink, Link2, Upload, Trash2, Pencil } from 'lucide-react';
@@ -400,7 +401,7 @@ export default function MeetingsPage() {
                       <div className="flex items-center justify-between mb-4">
                         <div className="flex items-center gap-2">
                           {meeting.creator?.avatar_url ? (
-                            <img src={meeting.creator.avatar_url} alt="" className="w-6 h-6 rounded-full object-cover" />
+                            <img src={memberAvatarSrc(supabase, meeting.creator.avatar_url) || ''} alt="" className="w-6 h-6 rounded-full object-cover" />
                           ) : (
                             <div className="w-6 h-6 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-white text-[10px] font-bold">
                               {meeting.creator?.name?.[0]?.toUpperCase()}

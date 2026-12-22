@@ -49,8 +49,6 @@ export default function SignupPage() {
               name,
               email,
               username,
-              role: 'student',
-              approved: false,
             })
             .eq('id', authData.user.id);
           if (updErr) throw updErr;

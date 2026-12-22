@@ -2,9 +2,10 @@ import crypto from 'crypto';
 
 const DEFAULT_VAPID_SUBJECT = 'mailto:admin@iicheavvu.in';
 
-/** Normalize common VAPID_SUBJECT mistakes (missing mailto:, quotes, spaces). */
+/** Normalize common VAPID_SUBJECT mistakes (missing or repeated mailto:, quotes, spaces). Apple rejects a malformed subject. */
 export function resolveVapidSubject(raw?: string | null): string {
   let subject = (raw || DEFAULT_VAPID_SUBJECT).trim().replace(/^["']|["']$/g, '');
+  subject = subject.replace(/^(?:mailto:\s*)+/i, '');
   if (!subject) return DEFAULT_VAPID_SUBJECT;
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(subject)) {
     subject = `mailto:${subject}`;

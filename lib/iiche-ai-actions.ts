@@ -1423,7 +1423,7 @@ export async function manageElection(ctx: IicheAiToolCtx, args: Record<string, u
   };
   const go = 'NAVIGATE:/dashboard/election';
   if (!s?.can_manage) {
-    return `${go} You do not have rights to ${action} the election. Only faculty or Social & Environmental members can. Opening the election page.`;
+    return `${go} You do not have rights to ${action} the election. Only faculty or Public Relations & HR members can. Opening the election page.`;
   }
   const fn: Record<string, string> = {
     start: 'ec_election_start',
@@ -1759,7 +1759,7 @@ const PORTAL_PAGES: { keys: string[]; path: string; label: string; note: string 
     keys: ['election', 'elections', 'voting', 'vote', 'contest'],
     path: '/dashboard/election',
     label: 'EC election',
-    note: 'After start, heads and co-heads contest. Names stay hidden until faculty finalizes. Faculty or Social & Environmental then open voting. Results publish when voting stops, time ends, or everyone has voted.',
+    note: 'After start, heads and co-heads contest. Names stay hidden until faculty finalizes. Faculty or Public Relations & HR then open voting. Results publish when voting stops, time ends, or everyone has voted.',
   },
   { keys: ['propose-event', 'propose event', 'propose'], path: '/dashboard/propose-event', label: 'Propose event', note: 'Submit a new event proposal.' },
   { keys: ['proposal'], path: '/dashboard/proposals', label: 'Proposals', note: 'Track submitted event proposals.' },

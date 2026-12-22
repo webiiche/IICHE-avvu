@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { CHAPTER_NAME, chapterHeaderName } from '@/lib/chapter';
-import { createClient } from '@/lib/supabase/client';
+import { loadPortalShell } from '@/lib/portal-shell';
 
 const SOCIETY_KEY = 'portal-chapter-society';
 
@@ -23,14 +23,10 @@ export function usePortalName() {
 
   useEffect(() => {
     setName(nameFromCache());
-    const supabase = createClient();
     let cancelled = false;
-    supabase.auth.getUser().then(async ({ data }) => {
-      const userId = data.user?.id;
-      if (!userId || cancelled) return;
-      const { data: profile } = await supabase.from('profiles').select('society').eq('id', userId).maybeSingle();
-      if (cancelled) return;
-      const society = String(profile?.society || '').toLowerCase() === 'aiche' ? 'aiche' : 'iiche';
+    void loadPortalShell().then((shell) => {
+      if (!shell || cancelled) return;
+      const society = String(shell.profile?.society || '').toLowerCase() === 'aiche' ? 'aiche' : 'iiche';
       try {
         sessionStorage.setItem(SOCIETY_KEY, society);
       } catch {

@@ -9,6 +9,9 @@ import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import { eventDayKeys, formatPortalDate, istDayKey } from '@/lib/portal-date';
 
+/** Rows already loaded with the dashboard, so the calendar need not ask again. */
+export type CalendarSource = { events: any[]; meetings: any[] };
+
 type CalendarItem = {
   id: string;
   kind: 'event' | 'meeting';
@@ -52,7 +55,7 @@ function shiftMonth(year: number, month: number, delta: number): { year: number;
   return { year: next.getFullYear(), month: next.getMonth() + 1 };
 }
 
-export default function ChapterCalendar({ embedded = false }: { embedded?: boolean }) {
+export default function ChapterCalendar({ embedded = false, initial }: { embedded?: boolean; initial?: CalendarSource }) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const today = istDayKey(new Date());
@@ -72,7 +75,7 @@ export default function ChapterCalendar({ embedded = false }: { embedded?: boole
         router.push('/login');
         return;
       }
-      const [{ data: events }, { data: meetings }] = await Promise.all([
+      const [{ data: events }, { data: meetings }] = initial ? [{ data: initial.events }, { data: initial.meetings }] : await Promise.all([
         supabase
           .from('events')
           .select('id, title, date, event_date, end_date, location, status, committees(name)')

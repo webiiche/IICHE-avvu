@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 export interface AccessCheckResult {
     granted: boolean;
-    reason: 'unauthenticated' | 'meeting_not_found' | 'not_participant' | 'pending_approval' | 'granted' | 'guest_allowed';
+    reason: 'unauthenticated' | 'meeting_not_found' | 'not_participant' | 'granted' | 'guest_allowed';
     meeting?: any;
     userId?: string;
     userRole?: string | null;
@@ -90,12 +90,12 @@ export async function checkMeetingAccess(
     // 8. Check meeting_participants table
     const { data: participant } = await supabase
         .from('meeting_participants')
-        .select('id, rsvp_status')
+        .select('id')
         .eq('meeting_id', meetingData.id)
         .eq('user_id', user.id)
-        .single();
+        .maybeSingle();
 
-    if (participant && (meetingData.access_type !== 'general' || !meetingData.require_approval || participant.rsvp_status === 'approved')) {
+    if (participant && meetingData.access_type !== 'general') {
         return { granted: true, reason: 'granted', meeting: meetingData, userId: user.id, userRole };
     }
 
@@ -110,9 +110,9 @@ export async function checkMeetingAccess(
         return { granted: true, reason: 'granted', meeting: meetingData, userId: user.id, userRole };
     }
 
-    // 10. If general meeting requires approval and user has no profile row, treat as needing approval (edge case)
+    // 10. Signed in but no portal profile: ask to join like any other guest
     if (meetingData.access_type === 'general' && meetingData.require_approval) {
-        return { granted: false, reason: 'pending_approval', meeting: meetingData, userId: user.id };
+        return { granted: false, reason: 'guest_allowed', meeting: meetingData };
     }
 
     return { granted: false, reason: 'not_participant' };

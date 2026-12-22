@@ -380,7 +380,7 @@ export default function ElectionPage() {
 
         {state.tab_visible && state.status === 'nominations' && state.contestants_finalized && (
           <div className="premium-panel rounded-2xl px-4 py-3 text-sm text-gray-600">
-            Contestants are finalized. Faculty or Social & Environmental members can open the election to start voting.
+            Contestants are finalized. Faculty or Public Relations & HR members can open the election to start voting.
           </div>
         )}
 

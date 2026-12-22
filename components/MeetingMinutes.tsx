@@ -36,7 +36,7 @@ export default function MeetingMinutes({ meeting, participants, canEdit }: Props
       .eq('meeting_id', meeting.id)
       .order('created_at', { ascending: false })
       .limit(1)
-      .single();
+      .maybeSingle();
     setMinutes(data);
     if (data) setContent(data.content || '');
     setLoading(false);

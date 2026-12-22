@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { loadPortalShell } from '@/lib/portal-shell';
 import PageHeader from '@/components/PageHeader';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import { formatPortalDate } from '@/lib/portal-date';
 import NoticeApprovalFeed from '@/components/dashboard/NoticeApprovalFeed';
 
-type Notice = {
+export type Notice = {
   id: string;
   title: string;
   body: string;
@@ -24,44 +25,42 @@ function authorName(notice: Notice): string {
   return author?.name || 'Member';
 }
 
-export default function NoticeBoard({ embedded = false }: { embedded?: boolean }) {
+export default function NoticeBoard({ embedded = false, initialNotices }: { embedded?: boolean; initialNotices?: Notice[] }) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialNotices);
   const [canPost, setCanPost] = useState(false);
   const [canRemoveAny, setCanRemoveAny] = useState(false);
   const [userId, setUserId] = useState('');
-  const [notices, setNotices] = useState<Notice[]>([]);
+  const [notices, setNotices] = useState<Notice[]>(initialNotices ?? []);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [posting, setPosting] = useState(false);
   const [message, setMessage] = useState('');
   const [queueCount, setQueueCount] = useState(0);
 
-  async function load() {
+  async function load(known?: Notice[]) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       router.push('/login');
       return;
     }
     setUserId(user.id);
-    const [{ data: profile }, { data: allowed }, { data: rows }] = await Promise.all([
-      supabase.from('profiles').select('is_faculty, is_admin').eq('id', user.id).maybeSingle(),
-      supabase.rpc('can_post_chapter_notice', { p_uid: user.id }),
-      supabase
+    const [shell, { data: rows }] = await Promise.all([
+      loadPortalShell(),
+      known ? { data: known } : supabase
         .from('chapter_notices')
         .select('id, title, body, author_id, author_role, created_at, author:profiles!chapter_notices_author_id_fkey(name)')
         .order('created_at', { ascending: false }),
     ]);
-    const person = profile as { is_faculty?: boolean; is_admin?: boolean } | null;
-    setCanPost(allowed === true);
-    setCanRemoveAny(!!person?.is_faculty || !!person?.is_admin);
+    setCanPost(shell?.can_post_notice === true);
+    setCanRemoveAny(!!shell?.profile?.is_faculty || !!shell?.profile?.is_admin);
     setNotices((rows || []) as Notice[]);
     setLoading(false);
   }
 
   useEffect(() => {
-    void load();
+    void load(initialNotices);
   }, []);
 
   async function postNotice() {

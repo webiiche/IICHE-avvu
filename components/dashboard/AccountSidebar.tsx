@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { Briefcase, Calendar, ChevronLeft, ClipboardList, LogOut, Megaphone, Moon, Sun, User } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { loadPortalShell } from '@/lib/portal-shell';
 
 const NotificationBell = dynamic(() => import('@/components/dashboard/NotificationBell'), {
   ssr: false,
@@ -22,13 +22,7 @@ export default function AccountSidebar({
   const [showHiring, setShowHiring] = useState(false);
 
   useEffect(() => {
-    const supabase = createClient();
-    supabase.auth.getUser().then(async ({ data }) => {
-      const userId = data.user?.id;
-      if (!userId) return;
-      const { data: allowed } = await supabase.rpc('can_access_hiring', { p_uid: userId });
-      setShowHiring(allowed === true);
-    });
+    void loadPortalShell().then((shell) => setShowHiring(shell?.can_access_hiring === true));
   }, []);
 
   useEffect(() => {

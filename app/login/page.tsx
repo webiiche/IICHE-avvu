@@ -111,6 +111,24 @@ export default function LoginPage() {
     window.location.href = dest;
   };
 
+  /**
+   * Supabase allows about 30 sign-ins at once from one network. On shared campus Wi-Fi the
+   * rest are refused for a moment, so wait and try again instead of showing an error.
+   */
+  const signInWithRetry = async (email: string, password: string) => {
+    for (let attempt = 0; ; attempt++) {
+      const result = await Promise.race([
+        supabase.auth.signInWithPassword({ email, password }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Sign-in is taking too long. Please try again.')), 15000),
+        ),
+      ]);
+      if (result.error?.status !== 429 || attempt >= 7) return result;
+      if (attempt === 0) toast('Many members are signing in. Please wait, this will continue by itself.', { duration: 8000 });
+      await new Promise((resolve) => setTimeout(resolve, 2000 + Math.random() * 6000));
+    }
+  };
+
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -130,14 +148,7 @@ export default function LoginPage() {
         email = (profileData as any).email;
       }
 
-      const signIn = supabase.auth.signInWithPassword({ email, password });
-      const timed = await Promise.race([
-        signIn,
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Sign-in is taking too long. Please try again.')), 15000),
-        ),
-      ]);
-      const { data: authData, error } = timed;
+      const { data: authData, error } = await signInWithRetry(email, password);
       if (error) throw error;
 
       await finishLogin(email, authData);

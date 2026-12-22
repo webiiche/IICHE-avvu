@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { clearPortalShell, loadPortalShell } from '@/lib/portal-shell';
 import { formatExecutiveRole } from '@/lib/ec-election';
 import PartyPoppers from '@/components/election/PartyPoppers';
 
@@ -11,22 +12,15 @@ export default function WinnerCelebration() {
   const ack = useCallback(async () => {
     const supabase = createClient();
     await supabase.rpc('ec_election_ack_celebration');
+    clearPortalShell();
     setRoleLabel(null);
   }, []);
 
   useEffect(() => {
     let cancelled = false;
-    const supabase = createClient();
 
     void (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user || cancelled) return;
-      const { data } = await supabase
-        .from('profiles')
-        .select('election_celebrate, executive_role')
-        .eq('id', user.id)
-        .maybeSingle();
-      const row = data as { election_celebrate?: boolean; executive_role?: string | null } | null;
+      const row = (await loadPortalShell())?.profile as { election_celebrate?: boolean; executive_role?: string | null } | null;
       if (!cancelled && row?.election_celebrate && row.executive_role) {
         setRoleLabel(formatExecutiveRole(row.executive_role));
       }

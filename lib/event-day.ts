@@ -1,8 +1,5 @@
 import { eventDayKeys, istDayKey } from '@/lib/portal-date';
 
-/** Dispatched from the dashboard to preview the event-day celebration. */
-export const EVENT_DAY_PREVIEW_EVENT = 'iiche-preview-event-day';
-
 export type EventDayItem = {
   id: string;
   title: string;

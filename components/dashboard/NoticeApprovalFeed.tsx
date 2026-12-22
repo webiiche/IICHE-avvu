@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { loadPortalShell } from '@/lib/portal-shell';
 import toast from 'react-hot-toast';
 import {
   executiveRoleCountsForProposalEc,
@@ -73,13 +74,15 @@ export default function NoticeApprovalFeed({ onCount }: { onCount?: (count: numb
   });
 
   const load = useCallback(async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    const [{ data: profile }, { data: memberships }, { data: config }] = await Promise.all([
-      supabase.from('profiles').select('is_faculty, is_admin, executive_role').eq('id', user.id).maybeSingle(),
-      supabase.from('committee_members').select('committee_id, position').eq('user_id', user.id),
-      supabase.from('workflow_config').select('config').eq('workflow_type', 'approval_thresholds').maybeSingle(),
-    ]);
+    const shell = await loadPortalShell();
+    const profile = shell?.profile;
+    const memberships = shell?.memberships;
+    const approvesSomething =
+      profile?.is_faculty || profile?.is_admin || profile?.executive_role ||
+      (memberships || []).some((row) => ['head', 'co_head'].includes(String(row.position || '').toLowerCase()));
+    if (!approvesSomething) return;
+    const { data: config } = await supabase
+      .from('workflow_config').select('config').eq('workflow_type', 'approval_thresholds').maybeSingle();
     const rules = normalizeProposalThresholds((config?.config || null) as Record<string, unknown> | null);
     setThresholds(rules);
     const isFaculty = profile?.is_faculty === true;

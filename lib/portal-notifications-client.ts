@@ -23,10 +23,13 @@ export async function dispatchPushForNotifications(rows: PortalNotificationInser
   }));
 
   try {
+    const body = JSON.stringify({ items });
     await fetch('/api/push/dispatch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items }),
+      body,
+      // Still delivered if the sender leaves the page straight away. Browsers cap these at 64 KB.
+      keepalive: new Blob([body]).size < 60_000,
     });
   } catch (err) {
     console.warn('[Push] dispatch failed:', err);

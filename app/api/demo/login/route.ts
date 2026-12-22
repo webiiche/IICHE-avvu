@@ -61,16 +61,16 @@ export async function POST() {
       if (pwErr) throw pwErr;
     }
 
-    // Approved student/secretary so most portal chrome is visible; data layer still empties lists.
+    // Plain member with no admin rights: these credentials are public, and the read-only limit is only in app code.
     const { error: profileErr } = await admin.from('profiles').upsert(
       {
         id: demoUserId,
         email: DEMO_EMAIL,
         name: DEMO_NAME,
         username: DEMO_USERNAME,
-        role: 'secretary',
+        role: 'student',
         approved: true,
-        is_admin: true,
+        is_admin: false,
         is_faculty: false,
         hiring_portal_only: false,
         executive_role: null,
@@ -78,21 +78,8 @@ export async function POST() {
       { onConflict: 'id' },
     );
 
-    if (profileErr) {
-      // Retry with fewer columns if schema differs
-      const { error: retryErr } = await admin.from('profiles').upsert(
-        {
-          id: demoUserId,
-          email: DEMO_EMAIL,
-          name: DEMO_NAME,
-          username: DEMO_USERNAME,
-          role: 'student',
-          approved: true,
-        } as Record<string, unknown>,
-        { onConflict: 'id' },
-      );
-      if (retryErr) throw retryErr;
-    }
+    // Never fall back to a partial update: it could leave admin rights on a public account.
+    if (profileErr) throw profileErr;
 
     // Strip any committee memberships so demo never inherits real org links
     await admin.from('committee_members').delete().eq('user_id', demoUserId);

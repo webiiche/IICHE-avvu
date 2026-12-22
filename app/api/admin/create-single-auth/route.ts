@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { createClient as createAdminClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { generateTempPassword } from '@/lib/member-password';
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -49,9 +50,10 @@ export async function POST(request: Request) {
       }, { status: 400 });
     }
 
+    const tempPassword = generateTempPassword();
     const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
       email,
-      password: 'iichelogin',
+      password: tempPassword,
       email_confirm: true,
       phone_confirm: true,
       user_metadata: { name }
@@ -64,7 +66,7 @@ export async function POST(request: Request) {
       }, { status: 400 });
     }
 
-    return NextResponse.json({ success: true, message: 'Auth account created' });
+    return NextResponse.json({ success: true, message: 'Auth account created', tempPassword });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

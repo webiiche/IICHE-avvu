@@ -47,15 +47,17 @@ export async function POST(request: Request) {
     grouped.set(`${item.userId}:${item.title}:${item.body}`, item);
   }
 
-  for (const item of grouped.values()) {
-    const result = await sendWebPushToUsers([item.userId], {
-      title: item.title,
-      body: item.body,
-      url: item.url,
-      tag: item.tag,
-    });
-    sent += result.sent;
-    failed += result.failed;
+  const queue = [...grouped.values()];
+  for (let i = 0; i < queue.length; i += 10) {
+    const results = await Promise.all(
+      queue.slice(i, i + 10).map((item) =>
+        sendWebPushToUsers([item.userId], { title: item.title, body: item.body, url: item.url, tag: item.tag }),
+      ),
+    );
+    for (const result of results) {
+      sent += result.sent;
+      failed += result.failed;
+    }
   }
 
   return NextResponse.json({ ok: true, sent, failed });

@@ -131,9 +131,9 @@ export default function MeetingDetailPage() {
             if (isEcFacultyAdmin) {
                 setIsEditorial(true);
             } else {
-                const { data: editComm } = await (supabase as any).from('committees').select('id').ilike('name', '%editorial%').single();
+                const { data: editComm } = await (supabase as any).from('committees').select('id').ilike('name', '%editorial%').limit(1).maybeSingle();
                 if (editComm) {
-                    const { data: membership } = await (supabase as any).from('committee_members').select('id').eq('user_id', user.id).eq('committee_id', editComm.id).single();
+                    const { data: membership } = await (supabase as any).from('committee_members').select('id').eq('user_id', user.id).eq('committee_id', editComm.id).limit(1).maybeSingle();
                     if (membership) setIsEditorial(true);
                 }
             }
@@ -243,22 +243,20 @@ export default function MeetingDetailPage() {
                 participantProfiles = [...participantProfiles, ...(attProfiles || [])];
             }
 
-            // Enrich with committee names
-            const enriched = await Promise.all(
-                participantProfiles.map(async (prof: any) => {
-                    if (!prof) return null;
-                    const { data: cm } = await (supabase as any)
-                        .from('committee_members')
-                        .select('committees:committee_id(name)')
-                        .eq('user_id', prof.id)
-                        .limit(1);
-                    return {
-                        ...prof,
-                        committeeName: cm?.[0]?.committees?.name || null,
-                    };
-                })
-            );
-            setParticipants(enriched.filter(Boolean));
+            // Committee names for everyone in one request
+            const people = participantProfiles.filter(Boolean);
+            const { data: cmRows } = people.length
+                ? await (supabase as any)
+                    .from('committee_members')
+                    .select('user_id, committees:committee_id(name)')
+                    .in('user_id', people.map((prof: any) => prof.id))
+                : { data: [] };
+            const committeeNames = new Map<string, string>();
+            for (const row of cmRows || []) {
+                const name = row.committees?.name;
+                if (name && !committeeNames.has(row.user_id)) committeeNames.set(row.user_id, name);
+            }
+            setParticipants(people.map((prof: any) => ({ ...prof, committeeName: committeeNames.get(prof.id) || null })));
         } catch (err: any) {
             console.error('Error loading meeting detail:', err);
             toast.error('Failed to load meeting details');

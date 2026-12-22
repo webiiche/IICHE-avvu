@@ -30,6 +30,7 @@ import {
   Timer,
 } from 'lucide-react';
 import { formatPortalDate, formatPortalDateTime } from '@/lib/portal-date';
+import { isEventLogisticsCommittee } from '@/lib/event-logistics';
 import {
   computeKickoffStandings,
   computeMatchElapsedSeconds,
@@ -294,7 +295,7 @@ export default function KickoffControlPage() {
         rawResponses = Array.isArray(rpcData.responses) ? rpcData.responses : [];
       } else {
         const [{ data: formFieldsData }, { data: respData }] = await Promise.all([
-          supabase.from('form_fields').select('id, label, field_type').eq('form_id', linkedFormId),
+          (supabase as any).from('forms').select('fields').eq('id', linkedFormId).maybeSingle(),
           supabase
             .from('form_responses')
             .select('id, responses, created_at')
@@ -302,7 +303,7 @@ export default function KickoffControlPage() {
             .eq('is_test', false)
             .order('created_at', { ascending: true }),
         ]);
-        fields = (formFieldsData as any[]) || [];
+        fields = Array.isArray(formFieldsData?.fields) ? formFieldsData.fields : [];
         rawResponses = (respData as any[]) || [];
       }
 
@@ -354,7 +355,7 @@ export default function KickoffControlPage() {
 
         managerAllowed = (memberships || []).some(
           (m: any) =>
-            String(m.committees?.name || '').toLowerCase().includes('social') &&
+            isEventLogisticsCommittee(m.committees?.name) &&
             (m.position === 'head' || m.position === 'co_head'),
         );
       }
@@ -505,7 +506,7 @@ export default function KickoffControlPage() {
         responses = Array.isArray(rpcData.responses) ? rpcData.responses : [];
       } else {
         const [{ data: formFieldsData }, { data: respData, error: respErr }] = await Promise.all([
-          supabase.from('form_fields').select('id, label, field_type').eq('form_id', formIdToUse),
+          (supabase as any).from('forms').select('fields').eq('id', formIdToUse).maybeSingle(),
           supabase
             .from('form_responses')
             .select('id, responses, created_at')
@@ -514,7 +515,7 @@ export default function KickoffControlPage() {
             .order('created_at', { ascending: true }),
         ]);
         if (respErr) throw respErr;
-        fields = (formFieldsData as any[]) || [];
+        fields = Array.isArray(formFieldsData?.fields) ? formFieldsData.fields : [];
         responses = (respData as any[]) || [];
       }
 
@@ -1390,7 +1391,7 @@ export default function KickoffControlPage() {
                 </div>
               ))}
               {referees.length === 0 && (
-                <p className="text-sm text-gray-400">No dedicated referees added yet (admins &amp; Social/Env heads can always officiate).</p>
+                <p className="text-sm text-gray-400">No dedicated referees added yet (admins &amp; Event &amp; Logistics executives and associates can always officiate).</p>
               )}
             </div>
           </div>

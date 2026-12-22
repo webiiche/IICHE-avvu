@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { loadPortalShell } from '@/lib/portal-shell';
 import { Bell, X, Check, CheckCheck, MessageCircle, FileText, Calendar, ClipboardList, CheckCircle2, XCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
@@ -59,41 +60,31 @@ export default function NotificationBell() {
     const router = useRouter();
 
     useEffect(() => {
-        loadNotifications();
-
         let cancelled = false;
-        let channel: ReturnType<typeof supabase.channel> | null = null;
+        let lastLoad = Date.now();
+        void loadPortalShell().then((shell) => {
+            if (!cancelled && shell) showNotifications(shell.notifications);
+        });
 
-        void (async () => {
-            const { data: { user } } = await supabase.auth.getUser();
-            if (!user || cancelled) return;
-            const ch = supabase
-                .channel(`notifications-${user.id}`)
-                .on(
-                    'postgres_changes',
-                    {
-                        event: '*',
-                        schema: 'public',
-                        table: 'notifications',
-                        filter: `user_id=eq.${user.id}`,
-                    },
-                    () => {
-                        loadNotifications();
-                    },
-                )
-                .subscribe();
-            if (cancelled) {
-                supabase.removeChannel(ch);
-                return;
-            }
-            channel = ch;
-        })();
-
+        // The notifications table does not send live updates, so refresh when the member comes back.
+        const refresh = () => {
+            if (document.hidden || Date.now() - lastLoad < 60_000) return;
+            lastLoad = Date.now();
+            void loadNotifications();
+        };
+        document.addEventListener('visibilitychange', refresh);
+        window.addEventListener('focus', refresh);
         return () => {
             cancelled = true;
-            if (channel) supabase.removeChannel(channel);
+            document.removeEventListener('visibilitychange', refresh);
+            window.removeEventListener('focus', refresh);
         };
     }, []);
+
+    function showNotifications(list: Notification[]) {
+        setNotifications(list);
+        setUnreadCount(list.filter((n) => n.read !== true).length);
+    }
 
     async function loadNotifications() {
         const { data: { user } } = await supabase.auth.getUser();
@@ -111,8 +102,7 @@ export default function NotificationBell() {
             return;
         }
 
-        setNotifications(data || []);
-        setUnreadCount(data?.filter((n: { read?: boolean | null }) => n.read !== true).length || 0);
+        showNotifications(data || []);
     }
 
     async function markAsRead(notificationId: string): Promise<boolean> {

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { clearPortalShell, loadPortalShell } from '@/lib/portal-shell';
 import toast from 'react-hot-toast';
 
 export default function MustChangePasswordGate() {
@@ -14,21 +15,13 @@ export default function MustChangePasswordGate() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user || cancelled) return;
-      const { data } = await supabase
-        .from('profiles')
-        .select('must_change_password')
-        .eq('id', user.id)
-        .maybeSingle();
-      if (!cancelled && data?.must_change_password === true) setOpen(true);
+      const shell = await loadPortalShell();
+      if (!cancelled && shell?.profile?.must_change_password === true) setOpen(true);
     })();
     return () => {
       cancelled = true;
     };
-  }, [supabase]);
+  }, []);
 
   if (!open) return null;
 
@@ -56,6 +49,7 @@ export default function MustChangePasswordGate() {
           .eq('id', user.id);
         if (flagError) throw flagError;
       }
+      clearPortalShell();
       toast.success('Password updated');
       setOpen(false);
     } catch (error: any) {

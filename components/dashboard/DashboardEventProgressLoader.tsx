@@ -13,9 +13,17 @@ export default function DashboardEventProgressLoader() {
 
   const load = () => {
     setState('loading');
-    fetch('/api/dashboard/event-progress', { credentials: 'same-origin' })
-      .then(async (res) => {
+    const request = () =>
+      fetch('/api/dashboard/event-progress', { credentials: 'same-origin' }).then((res) => {
         if (!res.ok) throw new Error('busy');
+        return res;
+      });
+    request()
+      .catch(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 2000 + Math.random() * 3000));
+        return request();
+      })
+      .then(async (res) => {
         const body = await res.json();
         const list = Array.isArray(body?.events) ? body.events : [];
         setEvents(list);

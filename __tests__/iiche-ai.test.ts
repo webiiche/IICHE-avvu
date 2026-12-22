@@ -16,8 +16,8 @@ describe('IIChE AI guide', () => {
 
   it('explains election roles without inventing results', () => {
     const reply = fallbackIicheAiReply('Can I contest secretary?');
-    expect(reply.toLowerCase()).toContain('heads contest');
-    expect(reply.toLowerCase()).toContain('secretary');
+    expect(reply).toContain('AIChE executives can contest');
+    expect(reply).toContain('IIChE associates vote');
     expect(reply).toContain('/dashboard/election');
   });
 

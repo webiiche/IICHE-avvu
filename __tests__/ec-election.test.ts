@@ -16,13 +16,15 @@ import {
 } from '@/lib/ec-election';
 
 describe('ec-election access', () => {
-  it('lets faculty, admin, and social & environmental members manage', () => {
+  it('lets faculty, admin, and Public Relations wing members manage', () => {
     expect(canManageEcElection({ is_faculty: true }, [])).toBe(true);
     expect(canManageEcElection({ is_admin: true }, [])).toBe(true);
     expect(
-      canManageEcElection({ role: 'student' }, [{ name: 'Social and Environmental Committee' }]),
+      canManageEcElection({ role: 'student' }, [{ name: 'Public Relations and Human Resources Wing' }]),
     ).toBe(true);
-    expect(canManageEcElection({ role: 'student' }, [{ name: 'Program Committee' }])).toBe(false);
+    for (const name of ['Program Committee', 'PR Committee', 'Social and Environmental Committee']) {
+      expect(canManageEcElection({ role: 'student' }, [{ name }])).toBe(false);
+    }
   });
 
   it('lets only admins see live tallies', () => {

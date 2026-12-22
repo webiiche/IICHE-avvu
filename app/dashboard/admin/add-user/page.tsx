@@ -14,6 +14,7 @@ export default function AddUserPage() {
   const [committees, setCommittees] = useState<any[]>([]);
   const [selectedCommittee, setSelectedCommittee] = useState('');
   const [loading, setLoading] = useState(false);
+  const [created, setCreated] = useState<{ email: string; tempPassword: string } | null>(null);
   const supabase = createClient();
   const router = useRouter();
 
@@ -49,7 +50,10 @@ export default function AddUserPage() {
       if (!response.ok) throw new Error(data.error);
 
       toast.success('User added successfully!');
-      router.push('/dashboard/admin/users');
+      setCreated({ email, tempPassword: data.tempPassword });
+      setName('');
+      setEmail('');
+      setUsername('');
     } catch (error: any) {
       toast.error(error.message);
     } finally {
@@ -70,6 +74,13 @@ export default function AddUserPage() {
 
       <div className="max-w-2xl mx-auto px-4 py-8">
         <div className="bg-white rounded-xl shadow-lg p-8">
+          {created && (
+            <div className="mb-6 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-900">
+              <p>Login created for <strong>{created.email}</strong>. Temporary password:</p>
+              <p className="my-2 select-all font-mono text-lg font-bold">{created.tempPassword}</p>
+              <p>Share it privately. It is shown only once, and they choose a new password at first sign-in.</p>
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Full Name *</label>

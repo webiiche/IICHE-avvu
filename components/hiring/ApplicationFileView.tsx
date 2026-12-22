@@ -53,10 +53,11 @@ export default function ApplicationFileView({ path }: { path?: string | null }) 
           return;
         }
         if (lower.endsWith('.docx') || type.includes('wordprocessingml')) {
-          const mammoth = await import('mammoth');
+          const [mammoth, { default: DOMPurify }] = await Promise.all([import('mammoth'), import('dompurify')]);
           const result = await mammoth.convertToHtml({ arrayBuffer: await blob.arrayBuffer() });
           if (cancelled) return;
-          setHtml(result.value || '<p>This document has no readable text.</p>');
+          // Applicants upload these files, so strip scripts and javascript: links before showing them to reviewers.
+          setHtml(DOMPurify.sanitize(result.value) || '<p>This document has no readable text.</p>');
           setKind('doc');
           return;
         }

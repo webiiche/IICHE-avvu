@@ -11,6 +11,7 @@ function createQueryBuilder(resolvedData: any = null, resolvedError: any = null)
         eq: function (...args: any[]) { this._calls.push({ method: 'eq', args }); return this; },
         ilike: function (...args: any[]) { this._calls.push({ method: 'ilike', args }); return this; },
         single: function () { this._calls.push({ method: 'single', args: [] }); return { data: resolvedData, error: resolvedError }; },
+        maybeSingle: function () { return this.single(); },
     };
     builder.then = (resolve: any) => resolve({ data: resolvedData, error: resolvedError });
     return builder;
@@ -152,7 +153,7 @@ describe('Meeting room access control', () => {
 
         mockFromHandlers = {
             meetings: () => createQueryBuilder([MEETING], null),
-            meeting_participants: () => createQueryBuilder({ id: 'mp-1', rsvp_status: 'accepted' }, null),
+            meeting_participants: () => createQueryBuilder({ id: 'mp-1' }, null),
             profiles: () => createQueryBuilder({ executive_role: null, is_faculty: false, is_admin: false, name: 'P' }, null),
         };
 

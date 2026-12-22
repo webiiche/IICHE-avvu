@@ -85,7 +85,7 @@ export default function EventReport({ event, tasks, eventPhotos = [], canEdit }:
             .eq('event_id', event.id)
             .order('created_at', { ascending: false })
             .limit(1)
-            .single();
+            .maybeSingle();
         setReport(data);
         if (data) setAdditionalNotes(data.additional_notes || '');
         const parsed = data?.report_content && (typeof data.report_content === 'string' ? JSON.parse(data.report_content) : data.report_content);

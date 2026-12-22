@@ -66,7 +66,6 @@ export default function AdminEventsPage() {
         setLoading(true);
         try {
             // Delete associated tasks first
-            await supabase.from('tasks').delete().eq('event_id', selectedEvent.id);
 
             // Delete EC approvals
             await supabase.from('ec_approvals').delete().eq('event_id', selectedEvent.id);

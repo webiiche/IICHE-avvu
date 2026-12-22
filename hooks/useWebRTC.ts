@@ -44,14 +44,12 @@ function sdpJson(desc: RTCSessionDescription | RTCSessionDescriptionInit | null 
     return { type: desc.type, sdp: desc.sdp };
 }
 
+function transceiverKind(t: RTCRtpTransceiver) {
+    return t.receiver.track?.kind || t.sender.track?.kind;
+}
+
 function senderForKind(pc: RTCPeerConnection, kind: 'audio' | 'video') {
-    const live = pc.getSenders().find((s) => s.track?.kind === kind);
-    if (live) return live;
-    const tr = pc.getTransceivers().find((t) => {
-        const k = t.receiver.track?.kind || t.sender.track?.kind;
-        return k === kind;
-    });
-    return tr?.sender ?? null;
+    return pc.getTransceivers().find((t) => transceiverKind(t) === kind)?.sender ?? null;
 }
 
 /**
@@ -82,23 +80,21 @@ function videoBitrateForRoomSize(roomSize: number) {
     return roomSize > 4 ? 150_000 : 500_000;
 }
 
+/**
+ * Both directions stay open for the whole call, so turning a mic or camera on later is
+ * only a replaceTrack and never needs a new offer.
+ */
 async function syncLocalTracks(
     pc: RTCPeerConnection,
     local: MediaStream | null,
     outboundVideo?: MediaStreamTrack | null,
 ) {
-    const audio = pickSendAudioTrack(local);
-    const video = pickSendVideoTrack(local, outboundVideo);
     for (const [kind, track] of [
-        ['audio', audio],
-        ['video', video],
+        ['audio', pickSendAudioTrack(local)],
+        ['video', pickSendVideoTrack(local, outboundVideo)],
     ] as const) {
         const sender = senderForKind(pc, kind);
-        if (!sender) {
-            if (track && local) pc.addTrack(track, local);
-            continue;
-        }
-        if (sender.track === track) continue;
+        if (!sender || sender.track === track) continue;
         try {
             await sender.replaceTrack(track);
         } catch (err) {
@@ -107,17 +103,26 @@ async function syncLocalTracks(
     }
 }
 
-function addInitialTracks(
-    pc: RTCPeerConnection,
-    local: MediaStream | null,
-    outboundVideo?: MediaStreamTrack | null,
-) {
-    const audio = pickSendAudioTrack(local);
-    const video = pickSendVideoTrack(local, outboundVideo);
-    if (audio && local) pc.addTrack(audio, local);
-    else pc.addTransceiver('audio', { direction: 'recvonly' });
-    if (video && local) pc.addTrack(video, local);
-    else pc.addTransceiver('video', { direction: 'recvonly' });
+/** What the signalling layer knows about one peer connection. */
+interface PeerLink {
+    /** Chosen by the offering side. A different id means the other side started over. */
+    connectionId: string;
+    /** Counts offers, so an answer to an older offer is not applied to a newer one. */
+    offerSeq: number;
+    answeredSeq: number;
+    retryTimer: ReturnType<typeof setTimeout> | null;
+    /** Offers are applied one at a time. */
+    queue: Promise<void>;
+}
+
+const FIRST_RETRY_MS = 2500;
+const MAX_RETRY_MS = 10000;
+const DISCONNECT_GRACE_MS = 5000;
+const PRESENCE_GRACE_MS = 8000;
+const MAX_RECOVERY_ATTEMPTS = 6;
+
+function newConnectionId() {
+    return Math.random().toString(36).slice(2, 12);
 }
 
 /** Peer ids are `<userId>#<session>` so one account on two devices still pairs. */
@@ -130,7 +135,7 @@ function newPeerId(userId: string) {
     return `${userId}#${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/** Lower peer id is impolite and wins offer glare. */
+/** In each pair the lower peer id makes every offer, so two offers never collide. */
 export function shouldInitiateOffer(selfPeerId: string, otherPeerId: string) {
     if (!selfPeerId || !otherPeerId) return false;
     return selfPeerId < otherPeerId;
@@ -215,9 +220,11 @@ export function useWebRTC({
     const onRoomControlRef = useRef(onRoomControl);
     const getCameraSendingSnapshotRef = useRef(getCameraSendingSnapshot);
     const disconnectTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-    const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
-    const makingOfferRef = useRef<Set<string>>(new Set());
-    const ignoreOfferRef = useRef<Set<string>>(new Set());
+    const pendingIceRef = useRef<Map<string, { connectionId?: string; candidate: RTCIceCandidateInit }[]>>(new Map());
+    const linksRef = useRef<Map<string, PeerLink>>(new Map());
+    const recoveryAttemptsRef = useRef<Map<string, number>>(new Map());
+    /** Peers that said goodbye; a late presence sync must not bring their tile back. */
+    const departedPeersRef = useRef<Set<string>>(new Set());
     const pendingPeersRef = useRef<Map<string, string>>(new Map());
 
     useEffect(() => { localStreamRef.current = localStream; }, [localStream]);
@@ -237,18 +244,20 @@ export function useWebRTC({
         return [];
     }
 
-    function queueIce(peerId: string, candidate: RTCIceCandidateInit) {
+    function queueIce(peerId: string, candidate: RTCIceCandidateInit, connectionId?: string) {
         const list = pendingIceRef.current.get(peerId) ?? [];
-        list.push(candidate);
+        list.push({ connectionId, candidate });
         pendingIceRef.current.set(peerId, list);
     }
 
     async function flushIce(peerId: string, pc: RTCPeerConnection) {
         const list = pendingIceRef.current.get(peerId) ?? [];
         pendingIceRef.current.delete(peerId);
-        for (const c of list) {
+        const current = linksRef.current.get(peerId)?.connectionId;
+        for (const { connectionId, candidate } of list) {
+            if (connectionId && current && connectionId !== current) continue;
             try {
-                await pc.addIceCandidate(new RTCIceCandidate(c));
+                await pc.addIceCandidate(new RTCIceCandidate(candidate));
             } catch (err) {
                 console.error('ICE flush error:', err);
             }
@@ -265,21 +274,31 @@ export function useWebRTC({
         }
     }
 
-    function removePC(peerId: string) {
+    function clearDisconnectTimer(peerId: string) {
         const timer = disconnectTimersRef.current.get(peerId);
-        if (timer) {
-            clearTimeout(timer);
-            disconnectTimersRef.current.delete(peerId);
-        }
+        if (timer) clearTimeout(timer);
+        disconnectTimersRef.current.delete(peerId);
+    }
+
+    function closeConnection(peerId: string) {
+        clearDisconnectTimer(peerId);
+        const link = linksRef.current.get(peerId);
+        if (link?.retryTimer) clearTimeout(link.retryTimer);
+        linksRef.current.delete(peerId);
+        const pc = peersRef.current.get(peerId)?.connection;
+        if (!pc) return;
+        pc.ontrack = null;
+        pc.onicecandidate = null;
+        pc.onconnectionstatechange = null;
+        pc.close();
+        peersRef.current.delete(peerId);
+    }
+
+    function removePC(peerId: string) {
+        closeConnection(peerId);
         pendingIceRef.current.delete(peerId);
-        makingOfferRef.current.delete(peerId);
-        ignoreOfferRef.current.delete(peerId);
-        const p = peersRef.current.get(peerId);
-        if (p) {
-            p.connection.close();
-            peersRef.current.delete(peerId);
-            syncPeers();
-        }
+        recoveryAttemptsRef.current.delete(peerId);
+        syncPeers();
         setPeerCameraSendingVideo((prev) => {
             if (!(peerId in prev)) return prev;
             const next = { ...prev };
@@ -288,7 +307,90 @@ export function useWebRTC({
         });
     }
 
-    function createPC(peerId: string, peerName: string): RTCPeerConnection | null {
+    /** Runs `action` until the peer answers, waiting a little longer each time. */
+    function scheduleRetry(peerId: string, pc: RTCPeerConnection, isWaiting: () => boolean, action: () => void) {
+        const link = linksRef.current.get(peerId);
+        if (!link) return;
+        if (link.retryTimer) clearTimeout(link.retryTimer);
+        let delay = FIRST_RETRY_MS;
+        const tick = () => {
+            if (peersRef.current.get(peerId)?.connection !== pc || !isWaiting()) {
+                link.retryTimer = null;
+                return;
+            }
+            action();
+            delay = Math.min(delay * 1.5, MAX_RETRY_MS);
+            link.retryTimer = setTimeout(tick, delay);
+        };
+        link.retryTimer = setTimeout(tick, delay);
+    }
+
+    function sendCurrentOffer(peerId: string, pc: RTCPeerConnection) {
+        const link = linksRef.current.get(peerId);
+        const sdp = sdpJson(pc.localDescription);
+        if (!link || !sdp || sdp.type !== 'offer') return;
+        void sendSignal('sdp-offer', {
+            senderId: selfPeerIdRef.current,
+            senderName: userNameRef.current,
+            targetId: peerId,
+            connectionId: link.connectionId,
+            offerSeq: link.offerSeq,
+            sdp,
+        });
+    }
+
+    async function makeOffer(peerId: string, pc: RTCPeerConnection, iceRestart = false) {
+        const link = linksRef.current.get(peerId);
+        if (!link) return;
+        try {
+            await syncLocalTracks(pc, localStreamRef.current, outboundVideoRef.current);
+            const offer = await pc.createOffer({ iceRestart });
+            if (pc.signalingState === 'closed') return;
+            link.offerSeq += 1;
+            await pc.setLocalDescription(offer);
+            sendCurrentOffer(peerId, pc);
+            scheduleRetry(
+                peerId,
+                pc,
+                () => pc.signalingState === 'have-local-offer',
+                () => sendCurrentOffer(peerId, pc),
+            );
+        } catch (err) {
+            console.error('Offer error:', err);
+        }
+    }
+
+    /** The answering side cannot offer, so it asks the other side to. */
+    function requestOffer(peerId: string, pc: RTCPeerConnection) {
+        void sendSignal('sdp-request', {
+            senderId: selfPeerIdRef.current,
+            senderName: userNameRef.current,
+            targetId: peerId,
+            fresh: !pc.remoteDescription,
+        });
+    }
+
+    function rebuildPeer(peerId: string, name?: string) {
+        const userName = peersRef.current.get(peerId)?.userName ?? name ?? 'Participant';
+        closeConnection(peerId);
+        createPC(peerId, userName);
+    }
+
+    /** Restart the network path first; every second attempt starts the connection over. */
+    function recoverConnection(peerId: string, pc: RTCPeerConnection) {
+        const attempt = (recoveryAttemptsRef.current.get(peerId) ?? 0) + 1;
+        if (attempt > MAX_RECOVERY_ATTEMPTS) return;
+        recoveryAttemptsRef.current.set(peerId, attempt);
+        if (!shouldInitiateOffer(selfPeerIdRef.current, peerId)) {
+            requestOffer(peerId, pc);
+        } else if (attempt % 2 === 1) {
+            void makeOffer(peerId, pc, true);
+        } else {
+            rebuildPeer(peerId);
+        }
+    }
+
+    function createPC(peerId: string, peerName: string, connectionId = ''): RTCPeerConnection | null {
         try {
             if (typeof RTCPeerConnection === 'undefined') {
                 console.warn('RTCPeerConnection is not available (requires a secure context and a supported browser).');
@@ -297,40 +399,20 @@ export function useWebRTC({
             const existing = peersRef.current.get(peerId);
             if (existing) return existing.connection;
 
-            const safeName = String(peerName ?? '').trim() || 'Participant';
+            const offering = shouldInitiateOffer(selfPeerIdRef.current, peerId);
             const pc = new RTCPeerConnection(iceConfig(iceServersRef.current));
             const remoteStream = new MediaStream();
-
-            pc.onnegotiationneeded = async () => {
-                if (pc.signalingState !== 'stable') return;
-                if (!shouldInitiateOffer(selfPeerIdRef.current, peerId)) return;
-                makingOfferRef.current.add(peerId);
-                try {
-                    await syncLocalTracks(pc, localStreamRef.current, outboundVideoRef.current);
-                    await pc.setLocalDescription(await pc.createOffer());
-                    const sdp = sdpJson(pc.localDescription);
-                    if (sdp) {
-                        await sendSignal('sdp-offer', {
-                            senderId: selfPeerIdRef.current,
-                            senderName: userNameRef.current,
-                            targetId: peerId,
-                            sdp,
-                        });
-                    }
-                } catch (e) {
-                    console.error('negotiationneeded error:', e);
-                } finally {
-                    makingOfferRef.current.delete(peerId);
-                }
+            const link: PeerLink = {
+                connectionId: offering ? newConnectionId() : connectionId,
+                offerSeq: 0,
+                answeredSeq: 0,
+                retryTimer: null,
+                queue: Promise.resolve(),
             };
+
             pc.ontrack = (event) => {
-                const incoming = event.streams?.[0]?.getTracks()?.length
-                    ? event.streams[0].getTracks()
-                    : event.track
-                        ? [event.track]
-                        : [];
-                for (const track of incoming) {
-                    if (remoteStream.getTracks().some((t) => t.id === track.id)) continue;
+                const { track } = event;
+                if (!remoteStream.getTracks().some((t) => t.id === track.id)) {
                     remoteStream.addTrack(track);
                     track.onunmute = () => syncPeers();
                     track.onmute = () => syncPeers();
@@ -339,10 +421,9 @@ export function useWebRTC({
                         syncPeers();
                     };
                 }
-                for (const receiver of pc.getReceivers()) {
-                    if (receiver.track?.kind !== 'audio') continue;
+                if (track.kind === 'audio') {
                     try {
-                        const jittered = receiver as RTCRtpReceiver & { jitterBufferTarget?: number };
+                        const jittered = event.receiver as RTCRtpReceiver & { jitterBufferTarget?: number };
                         if ('jitterBufferTarget' in jittered) jittered.jitterBufferTarget = 40;
                     } catch {
                         /* older browsers */
@@ -350,8 +431,7 @@ export function useWebRTC({
                 }
                 const ex = peersRef.current.get(peerId);
                 if (ex) {
-                    ex.remoteStream = remoteStream;
-                    peersRef.current.set(peerId, { ...ex });
+                    peersRef.current.set(peerId, { ...ex, remoteStream });
                     syncPeers();
                 }
             };
@@ -360,85 +440,47 @@ export function useWebRTC({
                 void sendSignal('ice-candidate', {
                     senderId: selfPeerIdRef.current,
                     targetId: peerId,
+                    connectionId: link.connectionId,
                     candidate: event.candidate.toJSON(),
                 });
             };
             pc.onconnectionstatechange = () => {
                 const ex = peersRef.current.get(peerId);
                 if (ex) {
-                    ex.connectionState = pc.connectionState;
-                    peersRef.current.set(peerId, { ...ex });
+                    peersRef.current.set(peerId, { ...ex, connectionState: pc.connectionState });
                     syncPeers();
                 }
+                clearDisconnectTimer(peerId);
                 if (pc.connectionState === 'connected') {
+                    recoveryAttemptsRef.current.delete(peerId);
                     void capVideoSenderBitrate(pc, videoBitrateForRoomSize(peersRef.current.size + 1));
-                }
-                const existingTimer = disconnectTimersRef.current.get(peerId);
-                if (existingTimer && (pc.connectionState === 'connected' || pc.connectionState === 'connecting')) {
-                    clearTimeout(existingTimer);
-                    disconnectTimersRef.current.delete(peerId);
-                }
-                if (pc.connectionState === 'failed') {
-                    try { pc.restartIce(); } catch { /* ignore */ }
-                    if (!disconnectTimersRef.current.has(peerId)) {
-                        const t = setTimeout(() => {
-                            if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') removePC(peerId);
-                        }, 45000);
-                        disconnectTimersRef.current.set(peerId, t);
-                    }
+                } else if (pc.connectionState === 'failed') {
+                    recoverConnection(peerId, pc);
                 } else if (pc.connectionState === 'disconnected') {
-                    if (!disconnectTimersRef.current.has(peerId)) {
-                        const t = setTimeout(() => {
-                            if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed') removePC(peerId);
-                        }, 45000);
-                        disconnectTimersRef.current.set(peerId, t);
-                    }
-                } else if (pc.connectionState === 'closed') removePC(peerId);
-            };
-            pc.oniceconnectionstatechange = () => {
-                if (pc.iceConnectionState === 'failed') {
-                    try { pc.restartIce(); } catch { /* ignore */ }
+                    disconnectTimersRef.current.set(peerId, setTimeout(() => {
+                        disconnectTimersRef.current.delete(peerId);
+                        if (pc.connectionState === 'disconnected') recoverConnection(peerId, pc);
+                    }, DISCONNECT_GRACE_MS));
                 }
             };
-
-            addInitialTracks(pc, localStreamRef.current, outboundVideoRef.current);
-
-            if (shouldInitiateOffer(selfPeerIdRef.current, peerId)) {
-                window.setTimeout(() => {
-                    const peer = peersRef.current.get(peerId);
-                    if (!peer || peer.connection !== pc) return;
-                    if (pc.signalingState !== 'stable' || pc.remoteDescription) return;
-                    if (makingOfferRef.current.has(peerId)) return;
-                    makingOfferRef.current.add(peerId);
-                    void (async () => {
-                        try {
-                            await syncLocalTracks(pc, localStreamRef.current, outboundVideoRef.current);
-                            await pc.setLocalDescription(await pc.createOffer());
-                            const sdp = sdpJson(pc.localDescription);
-                            if (sdp) {
-                                await sendSignal('sdp-offer', {
-                                    senderId: selfPeerIdRef.current,
-                                    senderName: userNameRef.current,
-                                    targetId: peerId,
-                                    sdp,
-                                });
-                            }
-                        } catch (e) {
-                            console.error('backup offer error:', e);
-                        } finally {
-                            makingOfferRef.current.delete(peerId);
-                        }
-                    })();
-                }, 800);
-            }
 
             peersRef.current.set(peerId, {
                 connection: pc,
                 remoteStream,
-                userName: safeName,
+                userName: String(peerName ?? '').trim() || 'Participant',
                 connectionState: pc.connectionState,
             });
+            linksRef.current.set(peerId, link);
             syncPeers();
+
+            if (offering) {
+                pc.addTransceiver('audio', { direction: 'sendrecv' });
+                pc.addTransceiver('video', { direction: 'sendrecv' });
+                void makeOffer(peerId, pc);
+            } else {
+                // The offer creates the transceivers on this side.
+                scheduleRetry(peerId, pc, () => !pc.remoteDescription, () => requestOffer(peerId, pc));
+            }
             return pc;
         } catch (e) {
             console.error('createPC failed:', e);
@@ -447,7 +489,7 @@ export function useWebRTC({
     }
 
     function ensurePeer(peerId: string, peerName: string) {
-        if (!peerId || peerId === selfPeerIdRef.current) return;
+        if (!peerId || peerId === selfPeerIdRef.current || departedPeersRef.current.has(peerId)) return;
         if (!iceReadyRef.current) {
             pendingPeersRef.current.set(peerId, peerName);
             return;
@@ -456,38 +498,39 @@ export function useWebRTC({
         createPC(peerId, peerName);
     }
 
-    async function acceptOffer(pc: RTCPeerConnection, peerId: string, sdp: RTCSessionDescriptionInit) {
-        const polite = !shouldInitiateOffer(selfPeerIdRef.current, peerId);
-        const offerCollision = makingOfferRef.current.has(peerId) || pc.signalingState !== 'stable';
-        const ignoreOffer = !polite && offerCollision;
-        if (ignoreOffer) {
-            ignoreOfferRef.current.add(peerId);
-            return;
-        }
-        ignoreOfferRef.current.delete(peerId);
+    async function acceptOffer(
+        pc: RTCPeerConnection,
+        peerId: string,
+        link: PeerLink,
+        sdp: RTCSessionDescriptionInit,
+        offerSeq: number,
+    ) {
+        const sendAnswer = () => {
+            const answer = sdpJson(pc.localDescription);
+            if (!answer || answer.type !== 'answer') return;
+            void sendSignal('sdp-answer', {
+                senderId: selfPeerIdRef.current,
+                targetId: peerId,
+                connectionId: link.connectionId,
+                offerSeq,
+                sdp: answer,
+            });
+        };
         try {
-            if (offerCollision) {
-                try {
-                    await pc.setLocalDescription({ type: 'rollback' } as RTCSessionDescriptionInit);
-                } catch {
-                    /* Safari may reject rollback */
-                }
+            if (pc.signalingState === 'closed') return;
+            // A repeated offer means our answer was lost.
+            if (offerSeq === link.answeredSeq) {
+                sendAnswer();
+                return;
             }
-            await syncLocalTracks(pc, localStreamRef.current, outboundVideoRef.current);
+            if (offerSeq < link.answeredSeq) return;
             await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+            for (const t of pc.getTransceivers()) t.direction = 'sendrecv';
+            await syncLocalTracks(pc, localStreamRef.current, outboundVideoRef.current);
+            await pc.setLocalDescription(await pc.createAnswer());
+            link.answeredSeq = offerSeq;
+            sendAnswer();
             await flushIce(peerId, pc);
-            if (pc.signalingState === 'have-remote-offer') {
-                await syncLocalTracks(pc, localStreamRef.current, outboundVideoRef.current);
-                await pc.setLocalDescription(await pc.createAnswer());
-                const answer = sdpJson(pc.localDescription);
-                if (answer) {
-                    await sendSignal('sdp-answer', {
-                        senderId: selfPeerIdRef.current,
-                        targetId: peerId,
-                        sdp: answer,
-                    });
-                }
-            }
         } catch (err) {
             console.error('Answer error:', err);
         }
@@ -518,6 +561,7 @@ export function useWebRTC({
             channel.on('broadcast', { event: 'peer-joined' }, (msg) => {
                 const { senderId, senderName } = msg.payload as { senderId: string; senderName?: string };
                 if (!senderId || senderId === selfPeerIdRef.current) return;
+                departedPeersRef.current.delete(senderId);
                 ensurePeer(senderId, String(senderName ?? '').trim() || 'Participant');
                 const snap = getCameraSendingSnapshotRef.current?.() ?? true;
                 void sendSignal('participant-camera', { senderId: selfPeerIdRef.current, cameraOn: snap });
@@ -530,37 +574,62 @@ export function useWebRTC({
             });
 
             channel.on('broadcast', { event: 'sdp-offer' }, (msg) => {
-                const { senderId, senderName, targetId, sdp } = msg.payload as {
+                const { senderId, senderName, targetId, sdp, connectionId = '', offerSeq = 1 } = msg.payload as {
                     senderId: string;
                     senderName?: string;
                     targetId: string;
                     sdp: RTCSessionDescriptionInit;
+                    connectionId?: string;
+                    offerSeq?: number;
                 };
-                if (targetId !== selfPeerIdRef.current || !sdp?.sdp) return;
-                void (async () => {
-                    ensurePeer(senderId, String(senderName ?? '').trim() || 'Participant');
-                    const peer = peersRef.current.get(senderId);
-                    if (!peer) return;
-                    await acceptOffer(peer.connection, senderId, sdp);
-                })();
+                if (targetId !== selfPeerIdRef.current || !sdp?.sdp || !iceReadyRef.current) return;
+                if (shouldInitiateOffer(selfPeerIdRef.current, senderId)) return;
+                departedPeersRef.current.delete(senderId);
+                const known = linksRef.current.get(senderId);
+                // The other side started over, so this side has to as well.
+                if (known?.connectionId && known.connectionId !== connectionId) closeConnection(senderId);
+                const pc = createPC(senderId, String(senderName ?? '').trim() || 'Participant', connectionId);
+                const link = linksRef.current.get(senderId);
+                if (!pc || !link) return;
+                link.connectionId = connectionId;
+                link.queue = link.queue.then(() => acceptOffer(pc, senderId, link, sdp, offerSeq));
+            });
+
+            channel.on('broadcast', { event: 'sdp-request' }, (msg) => {
+                const { senderId, senderName, targetId, fresh } = msg.payload as {
+                    senderId: string;
+                    senderName?: string;
+                    targetId: string;
+                    fresh?: boolean;
+                };
+                if (targetId !== selfPeerIdRef.current || !iceReadyRef.current) return;
+                if (!shouldInitiateOffer(selfPeerIdRef.current, senderId)) return;
+                departedPeersRef.current.delete(senderId);
+                const pc = peersRef.current.get(senderId)?.connection;
+                if (!pc) createPC(senderId, String(senderName ?? '').trim() || 'Participant');
+                else if (pc.signalingState === 'have-local-offer') sendCurrentOffer(senderId, pc);
+                else if (fresh && pc.remoteDescription) rebuildPeer(senderId, senderName);
+                else if (!fresh && pc.connectionState !== 'connecting') void makeOffer(senderId, pc, true);
             });
 
             channel.on('broadcast', { event: 'sdp-answer' }, (msg) => {
-                const { senderId, targetId, sdp } = msg.payload as {
+                const { senderId, targetId, sdp, connectionId, offerSeq } = msg.payload as {
                     senderId: string;
                     targetId: string;
                     sdp: RTCSessionDescriptionInit;
+                    connectionId?: string;
+                    offerSeq?: number;
                 };
                 if (targetId !== selfPeerIdRef.current || !sdp?.sdp) return;
-                const peer = peersRef.current.get(senderId);
-                if (!peer) return;
-                if (ignoreOfferRef.current.has(senderId)) return;
+                const pc = peersRef.current.get(senderId)?.connection;
+                const link = linksRef.current.get(senderId);
+                if (!pc || !link || pc.signalingState !== 'have-local-offer') return;
+                if (connectionId && connectionId !== link.connectionId) return;
+                if (offerSeq && offerSeq !== link.offerSeq) return;
                 void (async () => {
                     try {
-                        if (peer.connection.signalingState === 'have-local-offer') {
-                            await peer.connection.setRemoteDescription(new RTCSessionDescription(sdp));
-                            await flushIce(senderId, peer.connection);
-                        }
+                        await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+                        await flushIce(senderId, pc);
                     } catch (err) {
                         console.error('SDP answer error:', err);
                     }
@@ -568,32 +637,26 @@ export function useWebRTC({
             });
 
             channel.on('broadcast', { event: 'ice-candidate' }, (msg) => {
-                const { senderId, targetId, candidate } = msg.payload as {
+                const { senderId, targetId, candidate, connectionId } = msg.payload as {
                     senderId: string;
                     targetId: string;
                     candidate: RTCIceCandidateInit;
+                    connectionId?: string;
                 };
                 if (targetId !== selfPeerIdRef.current || !candidate) return;
-                const peer = peersRef.current.get(senderId);
-                if (!peer) {
-                    queueIce(senderId, candidate);
+                const pc = peersRef.current.get(senderId)?.connection;
+                const current = linksRef.current.get(senderId)?.connectionId;
+                if (!pc?.remoteDescription || (connectionId && connectionId !== current)) {
+                    queueIce(senderId, candidate, connectionId);
                     return;
                 }
-                void (async () => {
-                    try {
-                        if (peer.connection.remoteDescription) {
-                            await peer.connection.addIceCandidate(new RTCIceCandidate(candidate));
-                        } else {
-                            queueIce(senderId, candidate);
-                        }
-                    } catch (err) {
-                        console.error('ICE error:', err);
-                    }
-                })();
+                pc.addIceCandidate(new RTCIceCandidate(candidate)).catch((err) => console.error('ICE error:', err));
             });
 
             channel.on('broadcast', { event: 'peer-left' }, (msg) => {
-                removePC((msg.payload as { senderId: string }).senderId);
+                const { senderId } = msg.payload as { senderId: string };
+                departedPeersRef.current.add(senderId);
+                removePC(senderId);
             });
             channel.on('broadcast', { event: 'chat-message' }, (msg) => {
                 setChatMessages((prev) => [...prev, msg.payload as ChatMessage]);
@@ -601,12 +664,25 @@ export function useWebRTC({
             channel.on('broadcast', { event: 'room-control' }, (msg) => {
                 onRoomControlRef.current?.(msg.payload as RoomControlPayload);
             });
+            // Presence also drops for a moment when someone's network blips. Their audio and
+            // video may still be flowing, so only remove people who stay away.
+            const removeWhenGone = (peerId: string) => {
+                setTimeout(() => {
+                    if (stopped || !peersRef.current.has(peerId)) return;
+                    const present = Object.values(channel!.presenceState()).some((metas) =>
+                        metasFromPresenceValue(metas).some((m) => (m.peerId || m.userId) === peerId),
+                    );
+                    if (present) return;
+                    if (peersRef.current.get(peerId)?.connectionState === 'connected') removeWhenGone(peerId);
+                    else removePC(peerId);
+                }, PRESENCE_GRACE_MS);
+            };
             channel.on('presence', { event: 'leave' }, ({ leftPresences }) => {
                 const left = Array.isArray(leftPresences) ? leftPresences : [];
                 left.forEach((p) => {
                     const meta = p as { peerId?: string; userId?: string } | null | undefined;
                     const pid = meta?.peerId || meta?.userId;
-                    if (pid && pid !== selfPeerIdRef.current) removePC(pid);
+                    if (pid && pid !== selfPeerIdRef.current) removeWhenGone(pid);
                 });
             });
             channel.on('presence', { event: 'sync' }, () => {
@@ -664,13 +740,12 @@ export function useWebRTC({
             } catch (e) {
                 console.warn('peer-left broadcast on teardown failed', e);
             }
-            peersRef.current.forEach((p) => p.connection.close());
-            peersRef.current.clear();
+            Array.from(peersRef.current.keys()).forEach(closeConnection);
             disconnectTimersRef.current.forEach((t) => clearTimeout(t));
             disconnectTimersRef.current.clear();
             pendingIceRef.current.clear();
-            makingOfferRef.current.clear();
-            ignoreOfferRef.current.clear();
+            recoveryAttemptsRef.current.clear();
+            departedPeersRef.current.clear();
             pendingPeersRef.current.clear();
             iceReadyRef.current = false;
             syncPeers();
@@ -700,14 +775,9 @@ export function useWebRTC({
 
     const replaceAudioTrack = useCallback(async (newTrack: MediaStreamTrack | null) => {
         await Promise.all(
-            Array.from(peersRef.current.values()).map((peer) => {
-                const sender = senderForKind(peer.connection, 'audio');
-                if (!sender) {
-                    if (newTrack && localStreamRef.current) peer.connection.addTrack(newTrack, localStreamRef.current);
-                    return Promise.resolve();
-                }
-                return sender.replaceTrack(newTrack);
-            }),
+            Array.from(peersRef.current.values()).map((peer) =>
+                senderForKind(peer.connection, 'audio')?.replaceTrack(newTrack),
+            ),
         );
     }, []);
 

@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { sendEmail } from '@/lib/notifications';
+import { requirePortalAdmin } from '@/lib/require-admin';
 
 export async function POST(request: Request) {
+  const denied = await requirePortalAdmin({ allowFaculty: true });
+  if (denied) return denied;
+
   const { email } = await request.json();
 
   if (!email) {

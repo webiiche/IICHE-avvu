@@ -2,8 +2,28 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { loadPortalShell } from '@/lib/portal-shell';
 import { PortalPresenceContext, type PortalPresenceValue } from '@/components/dashboard/PortalPresenceContext';
 import MustChangePasswordGate from '@/components/auth/MustChangePasswordGate';
+
+const CHAT_SETUP_KEY = 'portal-chat-setup';
+
+/** Adds the member to the default chat groups. It is slow and rarely changes anything, so once a day is enough. */
+function joinDefaultChatsDaily(supabase: ReturnType<typeof createClient>, userId: string) {
+  const stamp = `${userId}:${new Date().toDateString()}`;
+  try {
+    if (localStorage.getItem(CHAT_SETUP_KEY) === stamp) return;
+  } catch {
+    return;
+  }
+  // A random delay keeps members who sign in together from running this at the same moment.
+  setTimeout(() => {
+    void supabase.rpc('ensure_default_chat_memberships').then(({ error }) => {
+      if (error) return;
+      try { localStorage.setItem(CHAT_SETUP_KEY, stamp); } catch { /* ignore */ }
+    });
+  }, 5000 + Math.random() * 25000);
+}
 
 /**
  * Subscribes authenticated dashboard visitors to shared presence (deferred so first paint stays fast).
@@ -32,17 +52,14 @@ export default function PortalPresenceProvider({ children }: { children: React.R
         }
         setCurrentUserId(user.id);
 
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('is_admin, is_faculty, role')
-          .eq('id', user.id)
-          .single();
-        const p = profile as { is_admin?: boolean; is_faculty?: boolean; role?: string } | null;
+        const p = (await loadPortalShell())?.profile as { is_admin?: boolean; is_faculty?: boolean; role?: string } | null;
         const isAdmin =
           !!p?.is_admin ||
           !!p?.is_faculty ||
           ['super_admin', 'secretary'].includes(String(p?.role || ''));
-        if (!cancelled) setViewerIsAdmin(isAdmin);
+        if (cancelled) return;
+        setViewerIsAdmin(isAdmin);
+        joinDefaultChatsDaily(supabase, user.id);
 
         const ch = supabase.channel('online-users', { config: { presence: { key: user.id } } });
         channelRef.current = ch;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { loadPortalShell } from '@/lib/portal-shell';
 
 type DashboardPopup = {
   recipient: string;
@@ -9,20 +10,53 @@ type DashboardPopup = {
   storageKey: string;
 };
 
+const DASHBOARD_POPUPS: DashboardPopup[] = [
+  {
+    recipient: 'abhinav s',
+    message: 'mitta soooooh',
+    dismissText: 'mame sooh',
+    storageKey: 'dashboard-hi-popup-abhinav-s-v1',
+  },
+  {
+    recipient: 'sriram sureshkumar',
+    message: 'HELLO MR.KFC',
+    dismissText: 'SURYA IS GREAT',
+    storageKey: 'dashboard-popup-sriram-sureshkumar-v1',
+  },
+  {
+    recipient: 'aadith jayaram',
+    message: 'Sooooh mame',
+    dismissText: 'mame soooh',
+    storageKey: 'dashboard-popup-aadith-jayaram-v1',
+  },
+];
+
 type ConfettiPiece = { id: number; color: string; left: number; delay: number };
 
-export default function ThanksPopup({ popup }: { popup: DashboardPopup | null }) {
+export default function ThanksPopup() {
+  const [popup, setPopup] = useState<DashboardPopup | null>(null);
   const [visible, setVisible] = useState(false);
   const [closing, setClosing] = useState(false);
   const [confetti, setConfetti] = useState<ConfettiPiece[]>([]);
 
   useEffect(() => {
-    if (!popup) return;
-    try {
-      if (window.localStorage.getItem(popup.storageKey) === 'done') return;
-    } catch {}
-    setVisible(true);
-  }, [popup]);
+    let active = true;
+    loadPortalShell()
+      .then((shell) => {
+        const name = String(shell?.profile?.name || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+        const match = DASHBOARD_POPUPS.find((entry) => entry.recipient === name);
+        if (!active || !match) return;
+        try {
+          if (window.localStorage.getItem(match.storageKey) === 'done') return;
+        } catch {}
+        setPopup(match);
+        setVisible(true);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (!visible) return null;
 

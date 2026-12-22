@@ -98,8 +98,7 @@ interface Meeting {
 }
 
 type PendingJoinRequest =
-    | { requestKind: 'member'; key: string; user_id: string; profiles?: { name?: string | null; email?: string | null } }
-    | { requestKind: 'guest'; key: string; rowId: string; guest_id: string; display_name: string };
+    { key: string; rowId: string; guest_id: string; display_name: string };
 
 function mediaEnabledFlags(stream: MediaStream) {
     return {
@@ -289,7 +288,6 @@ export default function MeetingRoomPage() {
     const [meeting, setMeeting] = useState<Meeting | null>(null);
     const [loading, setLoading] = useState(true);
     const [accessDenied, setAccessDenied] = useState(false);
-    const [pendingApproval, setPendingApproval] = useState(false);
     const [currentUserId, setCurrentUserId] = useState<string>('');
     const [currentUserName, setCurrentUserName] = useState<string>('');
     const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
@@ -341,7 +339,6 @@ export default function MeetingRoomPage() {
     const [isInfoOpen, setIsInfoOpen] = useState(false);
     const [pendingRequests, setPendingRequests] = useState<PendingJoinRequest[]>([]);
     const [processingApprovalKey, setProcessingApprovalKey] = useState<string | null>(null);
-    const [approvalStatusMessage, setApprovalStatusMessage] = useState('Waiting for approval...');
 
     // Pin state
     const [pinnedPeerId, setPinnedPeerId] = useState<string | null>(null);
@@ -352,10 +349,27 @@ export default function MeetingRoomPage() {
     const cameraTrackRef = useRef<MediaStreamTrack | null>(null);
     const screenTrackRef = useRef<MediaStreamTrack | null>(null);
 
+    const unmountedRef = useRef(false);
+
+    /** Opens camera and mic. If either is missing the buttons show it as off instead of claiming it is on. */
+    const startLocalMedia = useCallback(async (isCancelled: () => boolean = () => false) => {
+        const stream = await acquireMeetingMedia();
+        if (isCancelled() || unmountedRef.current) {
+            stream?.getTracks().forEach((track) => track.stop());
+            return;
+        }
+        const flags = stream ? mediaEnabledFlags(stream) : { muted: true, cameraOff: true };
+        setLocalStream(stream);
+        setIsMuted(flags.muted);
+        setIsCameraOff(flags.cameraOff);
+    }, []);
+
     const ensureLocalMedia = useCallback(async () => {
         if (localStream) return localStream;
         const stream = await acquireMeetingMedia();
         if (!stream) {
+            setIsMuted(true);
+            setIsCameraOff(true);
             toast.error(`Could not start camera or microphone. ${macMediaPermissionHint()}`);
             return null;
         }
@@ -588,20 +602,8 @@ export default function MeetingRoomPage() {
                 // 1-4. Authenticate, fetch meeting, check access
                 const accessResult = await checkMeetingAccess(supabase, roomId);
 
-                if (accessResult.reason === 'pending_approval') {
-                    setPendingApproval(true);
-                    setMeeting(accessResult.meeting);
-                    setCurrentUserId(accessResult.userId || '');
-                    if (accessResult.userId) {
-                        const { data: profile } = await supabase
-                            .from('profiles')
-                            .select('name, avatar_url')
-                            .eq('id', accessResult.userId)
-                            .single();
-                        setCurrentUserName(profile?.name || 'Member');
-                        setLocalProfileAvatarUrl(resolveProfileAvatarPublicUrl(supabase, profile?.avatar_url));
-                    }
-                    setLoading(false);
+                if (accessResult.reason === 'unauthenticated') {
+                    router.replace(`/login?next=${encodeURIComponent(`/meet/${roomId}`)}`);
                     return;
                 }
 
@@ -641,13 +643,7 @@ export default function MeetingRoomPage() {
                                     setShowGuestEntry(false);
                                     setGuestWaitingForApproval(false);
                                     sessionStorage.setItem(gkey, JSON.stringify({ ...parsed, waiting: false }));
-                                    const stream = await acquireMeetingMedia();
-                                    if (!cancelled && stream) {
-                                        setLocalStream(stream);
-                                        const flags = mediaEnabledFlags(stream);
-                                        setIsMuted(flags.muted);
-                                        setIsCameraOff(flags.cameraOff);
-                                    }
+                                    await startLocalMedia(() => cancelled);
                                     setLoading(false);
                                     return;
                                 }
@@ -702,13 +698,7 @@ export default function MeetingRoomPage() {
                     setLocalProfileAvatarUrl(resolveProfileAvatarPublicUrl(supabase, profile?.avatar_url));
                 }
 
-                const stream = await acquireMeetingMedia();
-                if (!cancelled && stream) {
-                    setLocalStream(stream);
-                    const flags = mediaEnabledFlags(stream);
-                    setIsMuted(flags.muted);
-                    setIsCameraOff(flags.cameraOff);
-                }
+                await startLocalMedia(() => cancelled);
 
                 setLoading(false);
             } catch {
@@ -881,12 +871,17 @@ export default function MeetingRoomPage() {
         return () => clearTimeout(t);
     }, [removedByModerator, router]);
 
-    // Cleanup media on unmount
+    // Stop camera, mic and screen only when leaving the page. Toggling the camera creates a new
+    // stream around the same tracks, so stopping the old stream's tracks would cut the mic.
     useEffect(() => {
+        unmountedRef.current = false;
         return () => {
-            localStream?.getTracks().forEach((track) => track.stop());
+            unmountedRef.current = true;
+            meetMediaRef.current.localStream?.getTracks().forEach((track) => track.stop());
+            cameraTrackRef.current?.stop();
+            screenTrackRef.current?.stop();
         };
-    }, [localStream]);
+    }, []);
 
     useEffect(() => {
         if (!currentUserId || currentUserId.startsWith('guest-')) {
@@ -965,45 +960,19 @@ export default function MeetingRoomPage() {
 
     const loadPendingRequests = useCallback(async () => {
         if (!meeting?.id || !canApproveRequests) return;
-        const [mpRes, grRes] = await Promise.all([
-            supabase
-                .from('meeting_participants')
-                .select('meeting_id, user_id, rsvp_status, invited_at, profiles:user_id(name, email)')
-                .eq('meeting_id', meeting.id)
-                .eq('rsvp_status', 'pending')
-                .order('invited_at', { ascending: true }),
-            supabase
-                .from('meeting_guest_requests')
-                .select('id, guest_id, display_name, created_at')
-                .eq('meeting_id', meeting.id)
-                .eq('status', 'pending')
-                .order('created_at', { ascending: true }),
-        ]);
-        const members = (mpRes.data || []).map((r: any) => {
-            const profileRow = Array.isArray(r?.profiles) ? r.profiles[0] : r?.profiles;
-            return {
-                requestKind: 'member' as const,
-                key: `m:${String(r?.user_id || '')}`,
-                user_id: String(r?.user_id || ''),
-                profiles: profileRow
-                    ? {
-                          name: profileRow.name ?? null,
-                          email: profileRow.email ?? null,
-                      }
-                    : undefined,
-            };
-        });
-        const guests = (grRes.data || []).map(
-            (r: { id: string; guest_id: string; display_name: string }) =>
-                ({
-                    requestKind: 'guest' as const,
-                    key: `g:${r.id}`,
-                    rowId: r.id,
-                    guest_id: r.guest_id,
-                    display_name: r.display_name,
-                }),
-        );
-        setPendingRequests([...members, ...guests]);
+        const { data } = await supabase
+            .from('meeting_guest_requests')
+            .select('id, guest_id, display_name')
+            .eq('meeting_id', meeting.id)
+            .eq('status', 'pending')
+            .order('created_at', { ascending: true });
+        const guests = (data || []).map((r: { id: string; guest_id: string; display_name: string }) => ({
+            key: `g:${r.id}`,
+            rowId: r.id,
+            guest_id: r.guest_id,
+            display_name: r.display_name,
+        }));
+        setPendingRequests(guests);
     }, [meeting?.id, canApproveRequests, supabase]);
 
     useEffect(() => {
@@ -1012,64 +981,6 @@ export default function MeetingRoomPage() {
         const timer = setInterval(() => { if (!document.hidden) void loadPendingRequests(); }, 6000);
         return () => clearInterval(timer);
     }, [meeting?.id, canApproveRequests, loadPendingRequests]);
-
-    useEffect(() => {
-        if (!pendingApproval || !meeting?.id || !currentUserId) return;
-        const ensurePendingRequest = async () => {
-            await (supabase as any)
-                .from('meeting_participants')
-                .upsert(
-                    { meeting_id: meeting.id, user_id: currentUserId, rsvp_status: 'pending' },
-                    { onConflict: 'meeting_id,user_id' }
-                );
-        };
-        void ensurePendingRequest();
-    }, [pendingApproval, meeting?.id, currentUserId]);
-
-    useEffect(() => {
-        if (!pendingApproval) return;
-        let cancelled = false;
-
-        const checkApproval = async () => {
-            const next = await checkMeetingAccess(supabase, roomId);
-            if (cancelled) return;
-            if (next.granted && next.meeting && next.userId) {
-                setApprovalStatusMessage('Approved. Joining meeting...');
-                setPendingApproval(false);
-                setMeeting(next.meeting);
-                setCurrentUserId(next.userId);
-                const resolvedRole = await resolvePortalPresenceRole(next.userId);
-                if (!cancelled) {
-                    setCurrentUserRole(resolvedRole || next.userRole || null);
-                }
-                const { data: profile } = await supabase
-                    .from('profiles')
-                    .select('name, avatar_url')
-                    .eq('id', next.userId)
-                    .single();
-                if (!cancelled) {
-                    setCurrentUserName(profile?.name || 'Member');
-                    setLocalProfileAvatarUrl(resolveProfileAvatarPublicUrl(supabase, profile?.avatar_url));
-                }
-                const stream = await acquireMeetingMedia();
-                if (!cancelled && stream) {
-                    setLocalStream(stream);
-                    const flags = mediaEnabledFlags(stream);
-                    setIsMuted(flags.muted);
-                    setIsCameraOff(flags.cameraOff);
-                }
-            } else {
-                setApprovalStatusMessage('Waiting for organizer/EC/faculty approval...');
-            }
-        };
-
-        void checkApproval();
-        const timer = setInterval(() => { if (!document.hidden) void checkApproval(); }, 3500);
-        return () => {
-            cancelled = true;
-            clearInterval(timer);
-        };
-    }, [pendingApproval, roomId, resolvePortalPresenceRole, supabase]);
 
     useEffect(() => {
         if (!guestWaitingForApproval || !meeting?.id || !currentUserId) return;
@@ -1090,13 +1001,8 @@ export default function MeetingRoomPage() {
                     }),
                 );
                 setGuestWaitingForApproval(false);
-                const stream = await acquireMeetingMedia();
-                if (!cancelled && stream) {
-                    setLocalStream(stream);
-                    const flags = mediaEnabledFlags(stream);
-                    setIsMuted(flags.muted);
-                    setIsCameraOff(flags.cameraOff);
-                }
+                // Leaving the waiting screen cancels this effect, so its flag must not stop the camera.
+                await startLocalMedia();
             } else if (st === 'rejected') {
                 sessionStorage.removeItem(guestSessionStorageKey(roomId));
                 setGuestWaitingForApproval(false);
@@ -1170,8 +1076,7 @@ export default function MeetingRoomPage() {
     // Media controls
     const toggleMute = useCallback(() => {
         const run = async () => {
-            const stream = await ensureLocalMedia();
-            if (!stream) return;
+            const stream = localStream ?? new MediaStream();
             if (isMuted && selfUnmuteLocked && !canModerateMeetingRoom) {
                 toast.error('A moderator has locked unmute. Wait for Unmute all or for a moderator to unmute you.');
                 return;
@@ -1192,6 +1097,7 @@ export default function MeetingRoomPage() {
                 }
                 stream.addTrack(fresh);
                 markMeetingTracks(new MediaStream([fresh]));
+                setLocalStream(new MediaStream(stream.getTracks()));
                 await replaceAudioTrack(fresh);
                 setIsMuted(false);
                 return;
@@ -1201,7 +1107,7 @@ export default function MeetingRoomPage() {
             setIsMuted(!audioTrack.enabled);
         };
         void run();
-    }, [canModerateMeetingRoom, ensureLocalMedia, isMuted, selfUnmuteLocked, replaceAudioTrack]);
+    }, [canModerateMeetingRoom, localStream, isMuted, selfUnmuteLocked, replaceAudioTrack]);
 
     const reacquireAndBindCameraTrack = useCallback(
         async (stream: MediaStream) => {
@@ -1251,8 +1157,7 @@ export default function MeetingRoomPage() {
 
     const toggleCamera = useCallback(() => {
         const run = async () => {
-            const stream = await ensureLocalMedia();
-            if (!stream) return;
+            const stream = localStream ?? new MediaStream();
 
             // Do not replace the outbound video track while screen sharing — that would
             // yank the screen off the wire. Only flip the saved camera track's enabled flag.
@@ -1313,7 +1218,7 @@ export default function MeetingRoomPage() {
             sendCameraState(false);
         };
         void run();
-    }, [ensureLocalMedia, isCameraOff, isScreenSharing, reacquireAndBindCameraTrack, replaceVideoTrack, sendCameraState]);
+    }, [localStream, isCameraOff, isScreenSharing, reacquireAndBindCameraTrack, replaceVideoTrack, sendCameraState]);
 
     const stopScreenShare = useCallback(async () => {
         const screenTrack = screenTrackRef.current;
@@ -1338,8 +1243,8 @@ export default function MeetingRoomPage() {
     }, [localStream, replaceVideoTrack, sendCameraState]);
 
     const toggleScreenShare = useCallback(async () => {
-        const activeStream = localStream || await ensureLocalMedia();
-        if (!activeStream) return;
+        // Sharing a screen works without a camera or microphone.
+        const activeStream = localStream ?? new MediaStream();
 
         if (isScreenSharing) {
             await stopScreenShare();
@@ -1393,7 +1298,7 @@ export default function MeetingRoomPage() {
         } catch {
             console.warn('Screen sharing cancelled or failed');
         }
-    }, [localStream, ensureLocalMedia, isScreenSharing, replaceVideoTrack, sendCameraState, stopScreenShare]);
+    }, [localStream, isScreenSharing, replaceVideoTrack, sendCameraState, stopScreenShare]);
 
     const leaveMeeting = useCallback(() => {
         localStream?.getTracks().forEach((track) => track.stop());
@@ -1455,36 +1360,6 @@ export default function MeetingRoomPage() {
                 <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center gap-4">
                     <Loader2 className="w-10 h-10 text-sky-300 animate-spin" />
                     <p className="text-white/80 text-sm font-medium">Opening the room…</p>
-                </motion.div>
-            </MeetingStudioFrame>
-        );
-    }
-
-    // Access denied state
-    // Pending approval state
-    if (pendingApproval) {
-        return (
-            <MeetingStudioFrame className="min-h-[100dvh] flex items-center justify-center px-4">
-                <motion.div
-                    initial={{ opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="w-full max-w-md rounded-3xl border border-white/10 bg-white/5 p-8 text-center backdrop-blur-xl shadow-2xl"
-                >
-                    <Loader2 className="w-11 h-11 text-sky-300 mx-auto mb-4 animate-spin" />
-                    <h2 className="text-2xl font-semibold text-white mb-2">Waiting to be let in</h2>
-                    <p className="text-sky-100/80 text-sm mb-3">{meeting?.title}</p>
-                    <p className="text-white/55 text-sm mb-6">An organizer will approve your request. Keep this page open.</p>
-                    <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-sky-400/15 border border-sky-300/25 px-3 py-1.5">
-                        <span className="w-2 h-2 rounded-full bg-sky-300 animate-pulse" />
-                        <span className="text-xs text-sky-100">{approvalStatusMessage}</span>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={() => router.push('/dashboard/meetings')}
-                        className="w-full rounded-2xl bg-white text-slate-900 py-3 text-sm font-semibold hover:bg-sky-50 transition"
-                    >
-                        Back to meetings
-                    </button>
                 </motion.div>
             </MeetingStudioFrame>
         );
@@ -1581,13 +1456,7 @@ export default function MeetingRoomPage() {
             setCurrentUserId(`guest-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
             setCurrentUserName(guestName.trim());
             setCurrentUserRole('Guest');
-            const stream = await acquireMeetingMedia();
-            if (stream) {
-                setLocalStream(stream);
-                const flags = mediaEnabledFlags(stream);
-                setIsMuted(flags.muted);
-                setIsCameraOff(flags.cameraOff);
-            }
+            await startLocalMedia();
             setLoading(false);
         };
 
@@ -2244,11 +2113,8 @@ export default function MeetingRoomPage() {
                                             if (!meeting?.id) return;
                                             setProcessingApprovalKey(req.key);
                                             try {
-                                                if (req.requestKind === 'member') {
-                                                    await supabase.from('meeting_participants').update({ rsvp_status: 'approved' }).eq('meeting_id', meeting.id).eq('user_id', req.user_id);
-                                                } else {
-                                                    await supabase.from('meeting_guest_requests').update({ status: 'approved' }).eq('id', req.rowId).eq('meeting_id', meeting.id);
-                                                }
+                                                const { error } = await supabase.from('meeting_guest_requests').update({ status: 'approved' }).eq('id', req.rowId).eq('meeting_id', meeting.id);
+                                                if (error) toast.error(error.message);
                                             } finally {
                                                 setProcessingApprovalKey(null);
                                                 void loadPendingRequests();
@@ -2258,11 +2124,8 @@ export default function MeetingRoomPage() {
                                             if (!meeting?.id) return;
                                             setProcessingApprovalKey(req.key);
                                             try {
-                                                if (req.requestKind === 'member') {
-                                                    await supabase.from('meeting_participants').update({ rsvp_status: 'rejected' }).eq('meeting_id', meeting.id).eq('user_id', req.user_id);
-                                                } else {
-                                                    await supabase.from('meeting_guest_requests').update({ status: 'rejected' }).eq('id', req.rowId).eq('meeting_id', meeting.id);
-                                                }
+                                                const { error } = await supabase.from('meeting_guest_requests').update({ status: 'rejected' }).eq('id', req.rowId).eq('meeting_id', meeting.id);
+                                                if (error) toast.error(error.message);
                                             } finally {
                                                 setProcessingApprovalKey(null);
                                                 void loadPendingRequests();
@@ -2511,7 +2374,7 @@ function RemoteVideo({
     const mediaConnected = peer.connectionState === 'connected';
     const forceAvatarUi = peerSignalsCameraOff && !isRemoteScreenShare && mediaConnected;
     const showLivePixels = hasVideo && !forceAvatarUi;
-    const showConnectingUi = !forceAvatarUi && !mediaConnected && peer.connectionState !== 'failed';
+    const showConnectingUi = !mediaConnected;
     const showCameraOffChrome = forceAvatarUi || (mediaConnected && !hasVideo && !liveVideoTrack && !isRemoteScreenShare);
 
     if (small) {
@@ -3503,14 +3366,13 @@ function ApprovalsPanel({
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
             <div className="rounded-xl border border-sky-400/25 bg-sky-500/10 p-3">
                 <p className="text-sky-100 text-xs font-semibold">Join requests</p>
-                <p className="text-white/70 text-[11px] mt-1">Approve signed-in members or guests (match guest ID + name).</p>
+                <p className="text-white/70 text-[11px] mt-1">Approve guests who ask to join (match guest ID + name).</p>
             </div>
             {pendingRequests.length === 0 ? (
                 <p className="text-white/40 text-xs px-1 py-4 text-center">No pending requests.</p>
             ) : (
                 pendingRequests.map((req) => {
                     const busy = processingApprovalKey === req.key;
-                    if (req.requestKind === 'guest') {
                         return (
                             <div key={req.key} className="rounded-xl border border-indigo-400/25 bg-indigo-500/10 p-3">
                                 <p className="text-[10px] uppercase tracking-wide text-indigo-200/80 mb-1">Guest</p>
@@ -3536,34 +3398,6 @@ function ApprovalsPanel({
                                 </div>
                             </div>
                         );
-                    }
-                    const name = req.profiles?.name || 'Member';
-                    const email = req.profiles?.email || '';
-                    return (
-                        <div key={req.key} className="rounded-xl border border-white/10 bg-white/5 p-3">
-                            <p className="text-[10px] uppercase tracking-wide text-white/40 mb-1">Member</p>
-                            <p className="text-white text-xs font-semibold truncate">{name}</p>
-                            {email ? <p className="text-white/50 text-[11px] truncate">{email}</p> : null}
-                            <div className="mt-3 flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => { void onApprove(req); }}
-                                    disabled={busy}
-                                    className="flex-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 text-xs py-1.5 flex items-center justify-center gap-1 disabled:opacity-50"
-                                >
-                                    <Check className="w-3.5 h-3.5" /> Approve
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => { void onReject(req); }}
-                                    disabled={busy}
-                                    className="flex-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-xs py-1.5 flex items-center justify-center gap-1 disabled:opacity-50"
-                                >
-                                    <X className="w-3.5 h-3.5" /> Reject
-                                </button>
-                            </div>
-                        </div>
-                    );
                 })
             )}
         </div>

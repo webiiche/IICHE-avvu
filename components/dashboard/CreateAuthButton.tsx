@@ -17,10 +17,9 @@ export default function CreateAuthButton({ userId, email, name, onSuccess }: { u
       });
 
       const data = await response.json();
-      console.log('Full response:', JSON.stringify(data, null, 2));
 
       if (data.success) {
-        toast.success('Auth account created!');
+        toast.success(`Login created. Temporary password: ${data.tempPassword}`, { duration: 60000 });
         onSuccess();
       } else {
         toast.error(data.error || 'Failed to create auth');

@@ -32,10 +32,10 @@ export type ElectionProfile = {
 
 export type ElectionCommitteeRow = { name?: string | null; position?: string | null };
 
-export function isSocialEnvironmentalCommittee(name: string | undefined | null): boolean {
+/** The Public Relations and Human Resources Wing runs elections. The retired "PR Committee" does not match. */
+export function isElectionManagingWing(name: string | undefined | null): boolean {
   if (!name) return false;
-  const n = name.trim().toLowerCase();
-  return n.includes('social') && n.includes('environment');
+  return name.toLowerCase().includes('public relations');
 }
 
 export function canManageEcElection(
@@ -46,7 +46,7 @@ export function canManageEcElection(
   if (profile.is_admin === true || profile.is_faculty === true) return true;
   const role = String(profile.role || '');
   if (role === 'admin' || role === 'faculty_advisor' || role === 'super_admin') return true;
-  return committees.some((c) => isSocialEnvironmentalCommittee(c.name));
+  return committees.some((c) => isElectionManagingWing(c.name));
 }
 
 export function canViewLiveElectionTally(profile: ElectionProfile | null | undefined): boolean {

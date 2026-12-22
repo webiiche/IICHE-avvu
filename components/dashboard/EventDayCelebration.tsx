@@ -4,19 +4,11 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { FlaskConical, MapPin, X } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
-import { EVENT_DAY_PREVIEW_EVENT, eventsHappeningToday, type EventDayItem } from '@/lib/event-day';
+import { loadPortalShell } from '@/lib/portal-shell';
+import { eventsHappeningToday, type EventDayItem } from '@/lib/event-day';
 import { istDayKey } from '@/lib/portal-date';
 
 const SEEN_KEY = 'iiche-event-day-seen';
-
-const DEMO_EVENTS: EventDayItem[] = [
-  {
-    id: 'preview',
-    title: 'Chapter event day (preview)',
-    location: 'Campus',
-  },
-];
 
 function seenKey(day: string) {
   return `${SEEN_KEY}:${day}`;
@@ -25,24 +17,15 @@ function seenKey(day: string) {
 export default function EventDayCelebration() {
   const reduceMotion = useReducedMotion();
   const [events, setEvents] = useState<EventDayItem[]>([]);
-  const [preview, setPreview] = useState(false);
   const [showPopup, setShowPopup] = useState(false);
   const today = useMemo(() => istDayKey(new Date()), []);
 
   useEffect(() => {
     let cancelled = false;
-    const supabase = createClient();
-
     void (async () => {
-      const { data } = await supabase
-        .from('events')
-        .select('id, title, event_date, end_date, location, status')
-        .in('status', ['active', 'in_progress', 'faculty_approved'])
-        .order('event_date', { ascending: true })
-        .limit(80);
-
+      const shell = await loadPortalShell();
       if (cancelled) return;
-      const todayEvents = eventsHappeningToday((data || []) as EventDayItem[]);
+      const todayEvents = eventsHappeningToday((shell?.live_events || []) as EventDayItem[]);
       setEvents(todayEvents);
       if (todayEvents.length === 0) return;
 
@@ -59,21 +42,8 @@ export default function EventDayCelebration() {
     };
   }, [today]);
 
-  useEffect(() => {
-    function runPreview() {
-      setPreview(true);
-      setShowPopup(true);
-    }
-    window.addEventListener(EVENT_DAY_PREVIEW_EVENT, runPreview);
-    return () => window.removeEventListener(EVENT_DAY_PREVIEW_EVENT, runPreview);
-  }, []);
-
   function closePopup() {
     setShowPopup(false);
-    if (preview && events.length === 0) {
-      setPreview(false);
-      return;
-    }
     try {
       localStorage.setItem(seenKey(today), '1');
     } catch {
@@ -81,13 +51,11 @@ export default function EventDayCelebration() {
     }
   }
 
-  const displayEvents = preview && events.length === 0 ? DEMO_EVENTS : events;
-  if (displayEvents.length === 0) return null;
+  if (events.length === 0) return null;
 
-  const primary = displayEvents[0];
-  const more = displayEvents.length - 1;
-  const primaryHref =
-    primary.id === 'preview' ? '/dashboard/events/progress' : `/dashboard/event-detail/${primary.id}`;
+  const primary = events[0];
+  const more = events.length - 1;
+  const primaryHref = `/dashboard/event-detail/${primary.id}`;
 
   return (
     <>

@@ -84,7 +84,7 @@ export default function FacultyDashboard() {
 
         // Pending tasks (EC approved, waiting for faculty review)
         const { count: pendingTasks } = await supabase
-            .from('tasks')
+            .from('task_assignments')
             .select('*', { count: 'exact', head: true })
             .eq('status', 'pending_ec_approval');
 
@@ -96,9 +96,9 @@ export default function FacultyDashboard() {
 
         // Pending posters
         const { count: pendingPosters } = await supabase
-            .from('posters')
+            .from('events')
             .select('*', { count: 'exact', head: true })
-            .eq('status', 'pending_faculty');
+            .eq('poster_status', 'pending_faculty_approval');
 
         // Pending finance
         const { count: pendingFinance } = await supabase
@@ -218,29 +218,12 @@ export default function FacultyDashboard() {
 
         if (!committees) return;
 
-        const progress = await Promise.all(
-            committees.map(async (committee: { id: string; name: string }) => {
-                const { count: total } = await supabase
-                    .from('tasks')
-                    .select('*', { count: 'exact', head: true })
-                    .eq('assigned_to_committee_id', committee.id);
-
-                const { count: completed } = await supabase
-                    .from('tasks')
-                    .select('*', { count: 'exact', head: true })
-                    .eq('assigned_to_committee_id', committee.id)
-                    .eq('status', 'completed');
-
-                return {
-                    committee: committee.name,
-                    total: total || 0,
-                    completed: completed || 0,
-                    percentage: total ? Math.round(((completed || 0) / total) * 100) : 0,
-                };
-            })
-        );
-
-        setTaskProgress(progress);
+        const { data: tasks } = await supabase.from('task_assignments').select('assigned_to_committee, status').limit(5000);
+        setTaskProgress(committees.map((c: { id: string; name: string }) => {
+            const mine = (tasks || []).filter((t: any) => t.assigned_to_committee === c.id);
+            const completed = mine.filter((t: any) => t.status === 'completed').length;
+            return { committee: c.name, total: mine.length, completed, percentage: mine.length ? Math.round((completed / mine.length) * 100) : 0 };
+        }));
     }
 
     async function approveEvent(eventId: string) {

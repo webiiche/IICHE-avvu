@@ -2,8 +2,8 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { DEFAULT_PORTAL_LOGO, LOGO_CACHE_KEY } from '@/lib/logo-utils';
-import { resolveActiveLogoUrl } from '@/lib/logo-resolve';
+import { loadPortalShell } from '@/lib/portal-shell';
+import { DEFAULT_PORTAL_LOGO, LOGO_CACHE_KEY, resolveLogoPublicUrl } from '@/lib/logo-utils';
 
 const PortalLogoContext = createContext<string>(DEFAULT_PORTAL_LOGO);
 
@@ -30,7 +30,10 @@ export default function PortalLogoProvider({
     const load = async () => {
       try {
         const supabase = createClient();
-        const next = await resolveActiveLogoUrl(supabase);
+        const path = (await loadPortalShell())?.logo_url;
+        const next = path
+          ? resolveLogoPublicUrl(path, (p) => supabase.storage.from('logos').getPublicUrl(p).data.publicUrl)
+          : null;
         if (cancelled || !next || next === DEFAULT_PORTAL_LOGO) return;
         setUrl(next);
         try {

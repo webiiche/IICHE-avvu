@@ -71,6 +71,8 @@ self.addEventListener('push', (event) => {
       icon: iconUrl,
       badge: iconUrl,
       tag: payload.tag || 'iiche-portal',
+      // Without this, a newer alert with the same tag replaces the old one silently.
+      renotify: true,
       data: { url: payload.url || '/dashboard' },
       vibrate: [120, 60, 120],
       requireInteraction: false,

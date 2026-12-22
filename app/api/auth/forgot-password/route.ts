@@ -21,14 +21,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Password reset is not configured on the server' }, { status: 500 });
     }
 
-    let query = admin.from('profiles').select('id, name, email').limit(1);
+    // Escape LIKE wildcards so "%" or "_" cannot match, and reset, someone else's account.
+    const pattern = identifier.replace(/[\\%_]/g, '\\$&');
+    let query = admin.from('profiles').select('id, name, email, username').limit(1);
     if (identifier.includes('@')) {
-      query = query.ilike('email', identifier);
+      query = query.ilike('email', pattern);
     } else {
-      query = query.ilike('username', identifier);
+      query = query.ilike('username', pattern);
     }
     const { data: profile } = await query.maybeSingle();
     if (!profile?.email || !profile.id) return NextResponse.json(generic);
+    // PostgREST also treats "*" as a wildcard, so require an exact match on the row itself.
+    const matched = String((identifier.includes('@') ? profile.email : profile.username) || '');
+    if (matched.toLowerCase() !== identifier.toLowerCase()) return NextResponse.json(generic);
 
     const tempPassword = generateTempPassword();
     const { error: authError } = await admin.auth.admin.updateUserById(profile.id, {
