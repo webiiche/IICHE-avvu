@@ -17,6 +17,7 @@ import MeetingReport from '@/components/meetings/MeetingReport';
 import LiveDot from '@/components/meetings/LiveDot';
 import { useLiveMeetings } from '@/hooks/useLiveMeetings';
 import { isMeetingLive } from '@/lib/meeting-report';
+import { recallMeeting } from '@/lib/meetings-cache';
 import MeetingMinutes from '@/components/MeetingMinutes';
 import { formatPortalDate, formatPortalDateTime } from '@/lib/portal-date';
 
@@ -35,12 +36,17 @@ function formatLiveSeconds(sec: number) {
     return `${r}s`;
 }
 
+const PERSON_COLUMNS =
+    'id, name, email, role, executive_role, is_faculty, is_admin, committee_members(committees(name))';
+
 export default function MeetingDetailPage() {
     const [meeting, setMeeting] = useState<any>(null);
     const [participants, setParticipants] = useState<any[]>([]);
     const [currentUser, setCurrentUser] = useState<any>(null);
     const [attendance, setAttendance] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    /** The meeting shows first; attendance, report and feedback wait for the people. */
+    const [peopleState, setPeopleState] = useState<'loading' | 'ready' | 'failed'>('loading');
     const [isManager, setIsManager] = useState(false);
     const [isEditorial, setIsEditorial] = useState(false);
     const [resendingInvites, setResendingInvites] = useState(false);
@@ -126,14 +132,21 @@ export default function MeetingDetailPage() {
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) { router.push('/login'); return; }
 
+            // Coming from the list, the meeting is already here: show it while the rest loads.
+            const remembered = recallMeeting(user.id, String(params.id));
+            if (remembered) {
+                setMeeting((current: any) => current ?? remembered);
+                setLoading(false);
+            }
+
             // Ask for everything that does not depend on another answer at once.
             const db = supabase as any;
             const [
                 { data: profile },
                 { data: myMemberships },
                 { data: meetingData, error: meetingError },
-                { data: mpRows },
-                { data: attendanceData },
+                { data: mpRows, error: peopleError },
+                { data: attendanceData, error: attendanceError },
             ] = await Promise.all([
                 db.from('profiles')
                     .select('id, name, email, role, executive_role, is_faculty, is_admin, avatar_url')
@@ -146,7 +159,7 @@ export default function MeetingDetailPage() {
                     .single(),
                 db.from('meeting_participants')
                     .select(
-                        'user_id, live_total_seconds, live_last_seen_at, profiles:user_id(id, name, email, role, executive_role, is_faculty, is_admin)',
+                        `user_id, live_total_seconds, live_last_seen_at, profiles:user_id(${PERSON_COLUMNS})`,
                     )
                     .eq('meeting_id', params.id),
                 db.from('meeting_attendance').select('*').eq('meeting_id', params.id),
@@ -164,12 +177,15 @@ export default function MeetingDetailPage() {
                 setIsEditorial(true);
             }
 
-            if (meetingError || !meetingData) {
+            // PGRST116: no such meeting. Anything else is a connection problem.
+            if (meetingError && meetingError.code !== 'PGRST116') throw meetingError;
+            if (!meetingData) {
                 toast.error('Meeting not found');
                 router.push('/dashboard/meetings');
                 return;
             }
             setMeeting(meetingData);
+            setLoading(false);
 
             const onMeetingCommittee =
                 !!meetingData.committee_id &&
@@ -184,21 +200,23 @@ export default function MeetingDetailPage() {
             let baseProfiles: any[] = [];
 
             if (meetingData.participants && meetingData.participants.length > 0) {
-                const { data: profilesData } = await (supabase as any)
-                    .from('profiles')
-                    .select('id, name, email, role, executive_role, is_faculty, is_admin')
-                    .in('id', meetingData.participants);
-                baseProfiles = profilesData || [];
+                // Invitees normally have a meeting_participants row already; only look up the ones that do not.
+                const known = new Set((mpRows || []).filter((row: any) => row.profiles).map((row: any) => row.user_id));
+                const missing = meetingData.participants.filter((id: string) => !known.has(id));
+                if (missing.length > 0) {
+                    const { data: profilesData } = await db.from('profiles').select(PERSON_COLUMNS).in('id', missing);
+                    baseProfiles = profilesData || [];
+                }
             } else if (meetingData.committee_id) {
                 const { data: cmMembers } = await (supabase as any)
                     .from('committee_members')
-                    .select('profiles:user_id(id, name, email, role, executive_role, is_faculty, is_admin)')
+                    .select(`profiles:user_id(${PERSON_COLUMNS})`)
                     .eq('committee_id', meetingData.committee_id);
                 baseProfiles = (cmMembers || []).map((m: any) => m.profiles).filter(Boolean);
             } else if (['all_members', 'general'].includes(String(meetingData.audience_type || ''))) {
                 const { data: fallbackProfiles } = await (supabase as any)
                     .from('profiles')
-                    .select('id, name, email, role, executive_role, is_faculty, is_admin')
+                    .select(PERSON_COLUMNS)
                     .order('name', { ascending: true })
                     .limit(200);
                 baseProfiles = fallbackProfiles || [];
@@ -228,6 +246,9 @@ export default function MeetingDetailPage() {
                 }
             }
 
+            // Never show a half-loaded list: missing people would look absent.
+            if (peopleError || attendanceError) throw peopleError || attendanceError;
+
             let participantProfiles = Array.from(byId.values());
 
             setAttendance(attendanceData || []);
@@ -238,28 +259,22 @@ export default function MeetingDetailPage() {
             if (attendanceIds.length > 0) {
                 const { data: attProfiles } = await (supabase as any)
                     .from('profiles')
-                    .select('id, name, email, role, executive_role, is_faculty, is_admin')
+                    .select(PERSON_COLUMNS)
                     .in('id', attendanceIds);
                 participantProfiles = [...participantProfiles, ...(attProfiles || [])];
             }
 
-            // Committee names for everyone in one request
-            const people = participantProfiles.filter(Boolean);
-            const { data: cmRows } = people.length
-                ? await (supabase as any)
-                    .from('committee_members')
-                    .select('user_id, committees:committee_id(name)')
-                    .in('user_id', people.map((prof: any) => prof.id))
-                : { data: [] };
-            const committeeNames = new Map<string, string>();
-            for (const row of cmRows || []) {
-                const name = row.committees?.name;
-                if (name && !committeeNames.has(row.user_id)) committeeNames.set(row.user_id, name);
-            }
-            setParticipants(people.map((prof: any) => ({ ...prof, committeeName: committeeNames.get(prof.id) || null })));
+            setParticipants(
+                participantProfiles.filter(Boolean).map(({ committee_members, ...person }: any) => ({
+                    ...person,
+                    committeeName: (committee_members || []).map((m: any) => m.committees?.name).find(Boolean) || null,
+                })),
+            );
+            setPeopleState('ready');
         } catch (err: any) {
             console.error('Error loading meeting detail:', err);
             toast.error('Failed to load meeting details');
+            setPeopleState((current) => (current === 'ready' ? current : 'failed'));
         } finally {
             setLoading(false);
         }
@@ -293,7 +308,23 @@ export default function MeetingDetailPage() {
 
     if (loading) return <PortalLoadingScreen message="Loading meetings…" variant="home" />;
 
-    if (!meeting) return null;
+    const retry = (
+        <div className="premium-panel rounded-2xl p-6 text-center shadow-md">
+            <p className="mb-3 text-sm text-gray-600">Could not load everything. Check your connection.</p>
+            <button
+                type="button"
+                onClick={() => {
+                    setPeopleState('loading');
+                    void loadData();
+                }}
+                className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+            >
+                Try again
+            </button>
+        </div>
+    );
+
+    if (!meeting) return peopleState === 'failed' ? <div className="mx-auto max-w-md px-4 py-16">{retry}</div> : null;
 
     const date = new Date(meeting.meeting_date);
     const isOnline = meeting.meeting_type === 'online';
@@ -502,7 +533,7 @@ export default function MeetingDetailPage() {
                             <Users className="w-4 h-4 text-indigo-500 flex-shrink-0" />
                             <div>
                                 <p className="text-xs text-gray-400">Participants</p>
-                                <p className="text-sm font-medium text-gray-700">{participants.length} members</p>
+                                <p className="text-sm font-medium text-gray-700">{peopleState === 'ready' ? `${participants.length} members` : '…'}</p>
                             </div>
                         </div>
 
@@ -562,6 +593,14 @@ export default function MeetingDetailPage() {
                     <InviteByEmail meetingId={meeting.id} />
                 </div>
 
+                {peopleState === 'failed' && retry}
+                {peopleState === 'loading' && (
+                    <div role="status" className="premium-panel flex items-center gap-2 rounded-2xl p-6 text-sm text-gray-500 shadow-md">
+                        <Loader2 className="h-4 w-4 animate-spin" /> Loading attendance and report…
+                    </div>
+                )}
+
+                {peopleState === 'ready' && (<>
                 {/* Attendance Section */}
                 <AttendanceSection
                     meeting={meeting}
@@ -602,6 +641,7 @@ export default function MeetingDetailPage() {
                     canEdit={isEditorial}
                     onSaved={refreshReport}
                 />
+                </>)}
             </div>
         </div>
     );

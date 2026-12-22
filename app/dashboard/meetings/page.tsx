@@ -15,13 +15,12 @@ import BrandingBadge from '@/components/BrandingBadge';
 import LiveDot from '@/components/meetings/LiveDot';
 import { useLiveMeetings } from '@/hooks/useLiveMeetings';
 import { isMeetingLive } from '@/lib/meeting-report';
+import { recallMeetings, rememberMeetings } from '@/lib/meetings-cache';
+import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import { formatPortalDate } from '@/lib/portal-date';
 
 const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' as const } } };
-
-/** Last list this member saw, shown at once when they come back while a fresh copy loads. */
-let lastMeetings: { userId: string; rows: any[] } | null = null;
 
 export default function MeetingsPage() {
   const [upcoming, setUpcoming] = useState<any[]>([]);
@@ -42,13 +41,20 @@ export default function MeetingsPage() {
 
   useEffect(() => { loadMeetings(); }, []);
 
+  // Fetch the meeting page before it is clicked, so opening one does not wait for it.
+  const prefetchMeeting = (id: string) => router.prefetch(`/dashboard/meetings/${id}`, { kind: PrefetchKind.FULL });
+  useEffect(() => {
+    [...upcoming, ...past].slice(0, 6).forEach((meeting) => prefetchMeeting(meeting.id));
+  }, [upcoming, past]);
+
   async function loadMeetings() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { router.push('/login'); return; }
     setCurrentUserId(user.id);
 
     // Only when the page opens; after a delete or upload the remembered list is out of date.
-    if (loading && lastMeetings?.userId === user.id) showMeetings(lastMeetings.rows);
+    const remembered = loading ? recallMeetings(user.id) : null;
+    if (remembered) showMeetings(remembered);
 
     const [{ data: docWings }, { data: profile }, { data: myMemberships }, { data: allMeetings, error: meetingsError }] = await Promise.all([
       supabase
@@ -84,8 +90,8 @@ export default function MeetingsPage() {
       setLoading(false);
       return;
     }
-    lastMeetings = { userId: user.id, rows: allMeetings || [] };
-    showMeetings(lastMeetings.rows);
+    rememberMeetings(user.id, allMeetings || []);
+    showMeetings(allMeetings || []);
   }
 
   function showMeetings(meetings: any[]) {
@@ -370,6 +376,7 @@ export default function MeetingsPage() {
                 <motion.div key={meeting.id} variants={item} whileHover={{ y: -6, transition: { duration: 0.2 } }} className="group">
                   <div
                     onClick={() => router.push(`/dashboard/meetings/${meeting.id}`)}
+                    onPointerEnter={() => prefetchMeeting(meeting.id)}
                     className={`glass-strong rounded-2xl overflow-hidden shadow-md hover:shadow-2xl transition-all duration-300 cursor-pointer ${meeting.status === 'cancelled' ? 'opacity-80' : ''}`}>
                     {/* Top accent */}
                     <div className={`h-1.5 bg-gradient-to-r ${gradientClass}`} />
