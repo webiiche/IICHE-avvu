@@ -25,13 +25,18 @@ export default function MeetingFeedback({
   meetingTitle,
   currentUser,
   attendance,
+  joinedRoom,
   isManager,
+  onSaved,
 }: {
   meetingId: string;
   meetingTitle: string;
   currentUser: any;
   attendance: any[];
+  /** The current user was in the portal room, even if nobody marked them present. */
+  joinedRoom: boolean;
   isManager: boolean;
+  onSaved?: () => void;
 }) {
   const supabase = createClient();
   const [rows, setRows] = useState<FeedbackRow[]>([]);
@@ -45,7 +50,7 @@ export default function MeetingFeedback({
   const [mailing, setMailing] = useState(false);
 
   const myRow = rows.find((r) => r.user_id === currentUser?.id);
-  const attended = attendance.some(
+  const attended = joinedRoom || attendance.some(
     (r: any) => r.user_id === currentUser?.id && r.status === 'present',
   );
 
@@ -83,6 +88,7 @@ export default function MeetingFeedback({
     toast.success('Thanks for the feedback!');
     setRating(0);
     setComment('');
+    onSaved?.();
     await load();
   }
 
@@ -231,7 +237,7 @@ export default function MeetingFeedback({
       )}
 
       {!showForm && !myRow && !showManagerList && isManager && (
-        <p className="text-sm text-gray-500">No feedback yet. Attendees who were marked present can leave feedback here.</p>
+        <p className="text-sm text-gray-500">No feedback yet. People who joined or were marked present can leave feedback here.</p>
       )}
     </div>
   );

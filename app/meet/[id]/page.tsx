@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { createClient } from '@/lib/supabase/client';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { checkMeetingAccess } from '@/lib/meeting-access';
+import { meetingRoleForProfile, normalizeMeetingRoleLabel } from '@/lib/meeting-role';
 import toast from 'react-hot-toast';
 import {
     Mic,
@@ -131,20 +132,6 @@ function profileIsEcOrFaculty(p: { is_faculty?: boolean | null; executive_role?:
     if (!p) return false;
     if (p.is_faculty === true) return true;
     return p.executive_role != null && String(p.executive_role).trim() !== '';
-}
-
-/** Align presence / DB role strings with on-tile badges (Executive, Faculty, Head, Co-Head, Admin). */
-function normalizeMeetingRoleLabel(raw: string | null | undefined): string | null {
-    if (raw == null || !String(raw).trim()) return null;
-    const s = String(raw).trim();
-    const lower = s.toLowerCase().replace(/_/g, ' ');
-    if (lower === 'guest') return 'Guest';
-    if (lower === 'executive' || lower.includes('executive') || lower.includes('office bearer')) return 'Office bearer';
-    if (lower === 'faculty' || lower.includes('faculty')) return 'Faculty';
-    if (lower === 'co head' || lower === 'cohead' || lower === 'co-head' || lower === 'iiche associate') return 'IIChE Associate';
-    if (lower === 'head' || lower === 'aiche executive') return 'AIChE Executive';
-    if (lower.includes('admin') || lower === 'super admin') return 'Admin';
-    return s;
 }
 
 function resolveProfileAvatarPublicUrl(supabase: SupabaseClient, avatarPath: string | null | undefined): string | null {
@@ -407,24 +394,10 @@ export default function MeetingRoomPage() {
         async (userId: string): Promise<string | null> => {
             const { data: p } = await supabase
                 .from('profiles')
-                .select('executive_role, is_faculty, is_admin, role')
+                .select('society, executive_role, is_faculty')
                 .eq('id', userId)
                 .maybeSingle();
-
-            // Priority matters: if user has multiple roles, show the strongest role.
-            if (p?.executive_role) return 'Office bearer';
-            if (p?.is_faculty) return 'Faculty';
-
-            const { data: memberships } = await supabase
-                .from('committee_members')
-                .select('position')
-                .eq('user_id', userId);
-            const positions = (memberships || []).map((m: any) => String(m.position));
-            if (positions.includes('head')) return 'AIChE Executive';
-            if (positions.includes('co_head')) return 'IIChE Associate';
-
-            if (p?.is_admin || p?.role === 'super_admin' || p?.role === 'secretary') return 'Admin';
-            return null;
+            return meetingRoleForProfile(p);
         },
         [supabase],
     );
@@ -769,6 +742,8 @@ export default function MeetingRoomPage() {
     }, [hasJoinedMeeting, meeting?.id, currentUserId, supabase]);
 
     const flushLiveDwellToServer = useCallback(async () => {
+        // Waiting in the lobby is not time in the meeting.
+        if (!hasJoinedMeeting) return;
         if (!meeting?.id || !currentUserId || currentUserId.startsWith('guest-') || removedByModerator) return;
         const delta = Math.floor((Date.now() - sessionSegmentStartRef.current) / 1000);
         if (delta < 1) return;
@@ -788,7 +763,7 @@ export default function MeetingRoomPage() {
                 setSelfLiveTotalFromDb((row as { live_total_seconds: number }).live_total_seconds);
             }
         }
-    }, [meeting?.id, currentUserId, supabase, removedByModerator]);
+    }, [hasJoinedMeeting, meeting?.id, currentUserId, supabase, removedByModerator]);
 
     useEffect(() => {
         if (!hasJoinedMeeting || !meeting?.id || currentUserId.startsWith('guest-')) return;

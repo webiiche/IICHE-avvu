@@ -17,9 +17,10 @@ interface Props {
   meeting: any;
   participants: any[];
   canEdit: boolean;
+  onSaved?: () => void;
 }
 
-export default function MeetingMinutes({ meeting, participants, canEdit }: Props) {
+export default function MeetingMinutes({ meeting, participants, canEdit, onSaved }: Props) {
   const portalName = usePortalName();
   const [minutes, setMinutes] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -108,6 +109,7 @@ export default function MeetingMinutes({ meeting, participants, canEdit }: Props
       toast.success(minutes ? 'Updated!' : 'Created!');
       setEditing(false);
       loadMinutes();
+      onSaved?.();
     } catch (e: any) {
       toast.error(e.message || 'Failed');
     } finally {

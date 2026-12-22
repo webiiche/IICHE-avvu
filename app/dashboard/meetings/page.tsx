@@ -12,6 +12,9 @@ import PageHeader from '@/components/PageHeader';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import toast from 'react-hot-toast';
 import BrandingBadge from '@/components/BrandingBadge';
+import LiveDot from '@/components/meetings/LiveDot';
+import { useLiveMeetings } from '@/hooks/useLiveMeetings';
+import { isMeetingLive } from '@/lib/meeting-report';
 import { formatPortalDate } from '@/lib/portal-date';
 
 const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } };
@@ -30,6 +33,7 @@ export default function MeetingsPage() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [canManageMeetings, setCanManageMeetings] = useState(false);
   const [myCommitteeIds, setMyCommitteeIds] = useState<string[]>([]);
+  const liveCounts = useLiveMeetings();
   const supabase = createClient();
   const router = useRouter();
 
@@ -174,8 +178,15 @@ export default function MeetingsPage() {
     return title.includes(q) || committee.includes(q) || creator.includes(q);
   };
 
-  const filteredUpcoming = upcoming.filter(matchesSearch);
-  const filteredPast = past.filter(matchesSearch);
+  const now = Date.now();
+  const isLive = (m: any) => isMeetingLive(m, liveCounts.get(m.id) || 0, now);
+  // A meeting that has started counts as current, not past, while it is live.
+  const liveMeetings = [...upcoming, ...past].filter(isLive);
+  const currentMeetings = [...liveMeetings, ...upcoming.filter((m) => !isLive(m))];
+  const pastMeetings = past.filter((m) => !isLive(m));
+
+  const filteredUpcoming = currentMeetings.filter(matchesSearch);
+  const filteredPast = pastMeetings.filter(matchesSearch);
   const displayed =
     filter === 'upcoming'
       ? filteredUpcoming
@@ -231,6 +242,23 @@ export default function MeetingsPage() {
 
       <div className="max-w-7xl mx-auto px-4 py-8 relative z-10">
         <BrandingBadge className="mb-6" />
+        {liveMeetings.length > 0 && (
+          <div className="mb-6 space-y-2">
+            {liveMeetings.map((meeting) => (
+              <Link
+                key={meeting.id}
+                href={`/dashboard/meetings/${meeting.id}`}
+                className="flex flex-wrap items-center gap-3 rounded-2xl border border-green-200 bg-white/90 px-4 py-3 shadow-sm hover:border-green-400"
+              >
+                <LiveDot />
+                <span className="min-w-0 flex-1 truncate text-sm font-bold text-gray-800">{meeting.title}</span>
+                {(liveCounts.get(meeting.id) || 0) > 0 && (
+                  <span className="text-xs text-gray-500">{liveCounts.get(meeting.id)} in the room</span>
+                )}
+              </Link>
+            ))}
+          </div>
+        )}
         {/* Join with Code + Search */}
         <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col sm:flex-row gap-4 mb-8">
           <div className="flex-1 relative">
@@ -251,8 +279,8 @@ export default function MeetingsPage() {
         {/* Stats */}
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
           {[
-            { key: 'upcoming' as const, icon: Calendar, label: 'Upcoming', value: upcoming.length, gradient: 'from-indigo-500 to-purple-500', glow: 'glow-purple' },
-            { key: 'past' as const, icon: Clock, label: 'Past', value: past.length, gradient: 'from-emerald-500 to-green-500', glow: 'glow-green' },
+            { key: 'upcoming' as const, icon: Calendar, label: 'Upcoming', value: currentMeetings.length, gradient: 'from-indigo-500 to-purple-500', glow: 'glow-purple' },
+            { key: 'past' as const, icon: Clock, label: 'Past', value: pastMeetings.length, gradient: 'from-emerald-500 to-green-500', glow: 'glow-green' },
             { key: 'all' as const, icon: Users, label: 'Total', value: upcoming.length + past.length, gradient: 'from-amber-500 to-orange-500', glow: 'glow-amber' },
           ].map((s) => (
             <motion.button
@@ -318,7 +346,8 @@ export default function MeetingsPage() {
           <motion.div variants={container} initial="hidden" animate="show" className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {displayed.map(meeting => {
               const date = new Date(meeting.meeting_date);
-              const isPast = date < new Date();
+              const live = isLive(meeting);
+              const isPast = date < new Date() && !live;
               const pCount = meeting.participants?.length || 0;
               const platform = meeting.platform || 'other';
               const gradientClass = platformColors[platform] || platformColors.other;
@@ -344,18 +373,10 @@ export default function MeetingsPage() {
                           </span>
                         </div>
                         {(() => {
-                          const status = meeting.status || (isPast ? 'completed' : 'scheduled');
+                          const status = live ? 'ongoing' : meeting.status || (isPast ? 'completed' : 'scheduled');
                           switch (status) {
                             case 'ongoing':
-                              return (
-                                <span className="text-xs bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full font-semibold border border-blue-200 flex items-center gap-1">
-                                  <span className="relative flex h-2 w-2">
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500" />
-                                  </span>
-                                  Ongoing
-                                </span>
-                              );
+                              return <LiveDot />;
                             case 'completed':
                               return <span className="text-xs bg-gray-100 text-gray-500 px-2.5 py-1 rounded-full font-medium">Completed</span>;
                             case 'cancelled':
@@ -441,6 +462,11 @@ export default function MeetingsPage() {
                               </a>
                             )}
                           </motion.div>
+                        )}
+                        {isPast && meeting.status !== 'cancelled' && (
+                          <span className="flex-1 rounded-xl bg-emerald-50 px-3 py-2 text-center text-xs font-semibold text-emerald-700">
+                            Report &amp; feedback
+                          </span>
                         )}
                         {(canManageMeetings || meeting.created_by === currentUserId || myCommitteeIds.includes(meeting.committee_id)) && (
                           <button

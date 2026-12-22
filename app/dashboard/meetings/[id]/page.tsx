@@ -1,7 +1,7 @@
 'use client';
 
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter, useParams } from 'next/navigation';
 import {
@@ -13,6 +13,10 @@ import PageHeader from '@/components/PageHeader';
 import { isAttendanceManager } from '@/lib/attendance-helpers';
 import AttendanceSection from '@/components/attendance/AttendanceSection';
 import MeetingFeedback from '@/components/meetings/MeetingFeedback';
+import MeetingReport from '@/components/meetings/MeetingReport';
+import LiveDot from '@/components/meetings/LiveDot';
+import { useLiveMeetings } from '@/hooks/useLiveMeetings';
+import { isMeetingLive } from '@/lib/meeting-report';
 import MeetingMinutes from '@/components/MeetingMinutes';
 import { formatPortalDate, formatPortalDateTime } from '@/lib/portal-date';
 
@@ -53,6 +57,11 @@ export default function MeetingDetailPage() {
     const supabase = createClient();
     const router = useRouter();
     const params = useParams();
+    const peopleInRoom = useLiveMeetings(String(params.id)).get(String(params.id)) || 0;
+    const live = !!meeting && isMeetingLive(meeting, peopleInRoom, Date.now());
+    const wasLive = useRef(false);
+    const [reportVersion, setReportVersion] = useState(0);
+    const refreshReport = () => setReportVersion((v) => v + 1);
 
     function openEdit(source: any) {
         const when = source?.meeting_date ? new Date(source.meeting_date) : new Date();
@@ -268,6 +277,12 @@ export default function MeetingDetailPage() {
 
     useEffect(() => { loadData(); }, [loadData]);
 
+    // Pick up everyone's final time once the meeting ends.
+    useEffect(() => {
+        if (wasLive.current && !live) void loadData();
+        wasLive.current = live;
+    }, [live, loadData]);
+
     useEffect(() => {
         if (!canEditMeeting || !meeting || typeof window === 'undefined') return;
         const query = new URLSearchParams(window.location.search);
@@ -292,6 +307,10 @@ export default function MeetingDetailPage() {
 
     const date = new Date(meeting.meeting_date);
     const isOnline = meeting.meeting_type === 'online';
+    const joinedRoom = participants.some((p) => p.id === currentUser?.id && p.joined_portal_room);
+    const showReport =
+        meeting.status !== 'cancelled' &&
+        (live || meeting.status === 'completed' || date.getTime() <= Date.now() || participants.some((p) => p.joined_portal_room));
 
     return (
         <div className="min-h-screen bg-mesh relative overflow-hidden">
@@ -313,6 +332,12 @@ export default function MeetingDetailPage() {
             <div className="max-w-4xl mx-auto px-4 py-8 relative z-10">
                 {/* Meeting Info Card */}
                 <div className="premium-panel rounded-2xl p-6 mb-6 shadow-md">
+                    {live && (
+                        <div className="mb-4">
+                            <LiveDot label={peopleInRoom > 0 ? `Live now · ${peopleInRoom} in the room` : 'Live now'} />
+                        </div>
+                    )}
+
                     {/* Type Badge + Title */}
                     <div className="flex items-center gap-3 mb-4">
                         <div className={`w-10 h-10 rounded-xl flex items-center justify-center shadow-sm ${isOnline
@@ -557,13 +582,27 @@ export default function MeetingDetailPage() {
                     onRefresh={loadData}
                 />
 
+                {showReport && (
+                    <MeetingReport
+                        meeting={meeting}
+                        participants={participants}
+                        attendance={attendance}
+                        currentUserId={currentUser?.id}
+                        isManager={isManager}
+                        live={live}
+                        version={reportVersion}
+                    />
+                )}
+
                 {/* Attendee feedback + mail */}
                 <MeetingFeedback
                     meetingId={meeting.id}
                     meetingTitle={meeting.title}
                     currentUser={currentUser}
                     attendance={attendance}
+                    joinedRoom={joinedRoom}
                     isManager={isManager}
+                    onSaved={refreshReport}
                 />
 
                 {/* Minutes of Meeting */}
@@ -571,6 +610,7 @@ export default function MeetingDetailPage() {
                     meeting={meeting}
                     participants={participants}
                     canEdit={isEditorial}
+                    onSaved={refreshReport}
                 />
             </div>
         </div>
