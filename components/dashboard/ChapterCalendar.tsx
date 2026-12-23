@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import PageHeader from '@/components/PageHeader';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
+import { ACADEMIC_YEAR, academicDay, type AcademicKind } from '@/lib/academic-calendar';
 import { eventDayKeys, formatPortalDate, istDayKey } from '@/lib/portal-date';
 
 /** Rows already loaded with the dashboard, so the calendar need not ask again. */
@@ -24,6 +25,12 @@ type CalendarItem = {
 };
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+const ACADEMIC_STYLE: Record<AcademicKind, { label: string; cell: string; text: string; swatch: string }> = {
+  holiday: { label: 'Holiday', cell: 'border-red-200 bg-red-100', text: 'text-red-700', swatch: 'bg-red-500' },
+  break: { label: 'Winter break', cell: 'border-amber-200 bg-amber-50', text: 'text-amber-800', swatch: 'bg-amber-500' },
+  exam: { label: 'Exams start', cell: 'border-purple-300 bg-purple-100', text: 'text-purple-800', swatch: 'bg-purple-600' },
+};
 
 function pad(value: number): string {
   return String(value).padStart(2, '0');
@@ -174,6 +181,7 @@ export default function ChapterCalendar({ embedded = false, initial }: { embedde
   }, [items]);
 
   const selectedItems = byDay.get(selected) || [];
+  const selectedAcademic = academicDay(selected);
 
   const board = (
     <div className={embedded ? 'space-y-3' : 'space-y-4'}>
@@ -210,16 +218,24 @@ export default function ChapterCalendar({ embedded = false, initial }: { embedde
               const count = byDay.get(cell.day)?.length || 0;
               const active = cell.day === selected;
               const isToday = cell.day === today;
+              const academic = academicDay(cell.day);
+              const style = academic && ACADEMIC_STYLE[academic.kind];
               return (
                 <button
                   key={cell.day}
                   type="button"
                   onClick={() => setSelected(cell.day)}
-                  className={`border text-left ${embedded ? 'min-h-8 rounded-lg px-1 py-0.5' : 'min-h-16 rounded-xl px-1 py-1'} ${
-                    active ? 'border-teal-600 bg-teal-50' : 'border-white/80 bg-white/80'
-                  }`}
+                  title={academic?.title}
+                  aria-label={[formatPortalDate(cell.day), academic?.title, count > 0 ? `${count} planned` : ''].filter(Boolean).join(', ')}
+                  aria-pressed={active}
+                  className={`min-w-0 border text-left ${embedded ? 'min-h-8 rounded-lg px-1 py-0.5' : 'min-h-16 rounded-xl px-1 py-1'} ${
+                    style ? style.cell : active ? 'bg-teal-50' : 'border-white/80 bg-white/80'
+                  } ${active ? '!border-teal-600 ring-1 ring-teal-600' : ''}`}
                 >
-                  <span className={`font-semibold ${embedded ? 'text-xs leading-none' : 'text-sm'} ${isToday ? 'text-teal-700' : 'text-gray-900'}`}>{cell.date}</span>
+                  <span className={`font-semibold ${embedded ? 'text-xs leading-none' : 'text-sm'} ${isToday ? 'text-teal-700' : style ? style.text : 'text-gray-900'}`}>{cell.date}</span>
+                  {academic && style && !embedded && (
+                    <span className={`hidden sm:block truncate text-[10px] font-semibold ${style.text}`}>{academic.title}</span>
+                  )}
                   {count > 0 && (
                     <span className={`block font-bold text-indigo-700 ${embedded ? 'mt-0.5 text-[9px] leading-none' : 'mt-1 text-[10px]'}`}>
                       {embedded ? count : `${count} planned`}
@@ -229,14 +245,31 @@ export default function ChapterCalendar({ embedded = false, initial }: { embedde
               );
             })}
           </div>
+          <div className={`flex flex-wrap gap-x-4 gap-y-1 text-gray-600 ${embedded ? 'mt-2 text-[10px]' : 'mt-3 text-xs'}`}>
+            {Object.values(ACADEMIC_STYLE).map((style) => (
+              <span key={style.label} className="inline-flex items-center gap-1.5">
+                <span className={`h-2.5 w-2.5 rounded-sm ${style.swatch}`} aria-hidden />
+                {style.label}
+              </span>
+            ))}
+            <span>College calendar {ACADEMIC_YEAR}</span>
+          </div>
         </div>
 
         <div className="premium-panel rounded-2xl p-4 sm:p-5">
           <h2 className="font-bold text-gray-900 mb-3">
             {weekdayLabel(selected)} · {formatPortalDate(selected)} · {selectedItems.length} planned
           </h2>
+          {selectedAcademic && (
+            <div className={`rounded-xl border px-3 py-3 mb-2 ${ACADEMIC_STYLE[selectedAcademic.kind].cell}`}>
+              <p className={`font-semibold ${ACADEMIC_STYLE[selectedAcademic.kind].text}`}>{selectedAcademic.title}</p>
+              {selectedAcademic.detail && (
+                <p className={`text-sm ${ACADEMIC_STYLE[selectedAcademic.kind].text}`}>{selectedAcademic.detail}</p>
+              )}
+            </div>
+          )}
           {selectedItems.length === 0 ? (
-            <p className="text-sm text-gray-500">Nothing is planned on this date.</p>
+            <p className="text-sm text-gray-500">No chapter events or meetings on this date.</p>
           ) : (
             <ul className="space-y-2">
               {selectedItems.map((item) => (
