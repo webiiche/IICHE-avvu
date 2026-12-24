@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { loadPortalShell } from '@/lib/portal-shell';
 import { PortalPresenceContext, type PortalPresenceValue } from '@/components/dashboard/PortalPresenceContext';
 import MustChangePasswordGate from '@/components/auth/MustChangePasswordGate';
+import { isDemoEmail, isDemoModeClient } from '@/lib/demo';
 
 const CHAT_SETUP_KEY = 'portal-chat-setup';
 
@@ -50,6 +51,17 @@ export default function PortalPresenceProvider({ children }: { children: React.R
           if (!cancelled) setReady(true);
           return;
         }
+
+        if (isDemoEmail(user.email) || isDemoModeClient()) {
+          if (!cancelled) {
+            setOnlineUserIds(new Set());
+            setViewerIsAdmin(false);
+            setCurrentUserId(null);
+            setReady(true);
+          }
+          return;
+        }
+
         setCurrentUserId(user.id);
 
         const p = (await loadPortalShell())?.profile as { is_admin?: boolean; is_faculty?: boolean; role?: string } | null;
