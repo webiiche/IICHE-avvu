@@ -79,10 +79,10 @@ export default function HiringAccessPanel() {
     <div className="mt-4 rounded-xl border border-white/70 bg-white/70 p-4">
       <h3 className="font-semibold text-gray-900">Who can open hiring</h3>
       <p className="text-sm text-gray-600 mt-1">
-        Every signed-in portal member can open hiring. Add names here to limit it to those people. Admins can always open it.
+        Only office bearers, HOD, faculty and admins can open hiring. Add names here to limit it to those people from these groups. Admins can always open it.
       </p>
       <p className="mt-2 text-sm font-medium text-gray-800">
-        {allowed.size === 0 ? 'Open to everyone in the portal.' : `Limited to ${allowed.size} ${allowed.size === 1 ? 'person' : 'people'}.`}
+        {allowed.size === 0 ? 'Open to all office bearers, HOD, faculty and admins.' : `Limited to ${allowed.size} ${allowed.size === 1 ? 'person' : 'people'}.`}
       </p>
       <input
         className="mt-3 w-full border rounded-lg px-3 py-2 text-sm"
@@ -110,7 +110,7 @@ export default function HiringAccessPanel() {
         ))}
         {shown.length === 0 && (
           <li className="py-3 text-sm text-gray-500">
-            {query.trim() ? 'No portal member matches that search.' : 'Nobody is listed, so hiring stays open to everyone.'}
+            {query.trim() ? 'No portal member matches that search.' : 'Nobody is listed, so hiring stays open to all of these groups.'}
           </li>
         )}
       </ul>
