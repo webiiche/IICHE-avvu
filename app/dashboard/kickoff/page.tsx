@@ -19,6 +19,7 @@ import {
   Settings,
   Save,
   Trash2,
+  Pencil,
   UserCheck,
   Play,
   Pause,
@@ -29,6 +30,9 @@ import {
   Coins,
   Timer,
 } from 'lucide-react';
+import AdminEditDialog, { type AdminEdit } from '@/components/dashboard/AdminEditDialog';
+import { fromDatetimeLocal, toDatetimeLocal } from '@/lib/datetime-local';
+import { isPortalAdmin } from '@/lib/permissions';
 import { formatPortalDate, formatPortalDateTime } from '@/lib/portal-date';
 import { isEventLogisticsCommittee } from '@/lib/event-logistics';
 import {
@@ -38,6 +42,8 @@ import {
   getKickoffSiteUrl,
   parseKickoffTeamFromFormResponse,
   TIMER_PHASE_LABELS,
+  type KickoffGoal,
+  type KickoffLineupEntry,
   type KickoffMatch,
   type KickoffPlayer,
   type KickoffTeam,
@@ -80,6 +86,8 @@ export default function KickoffControlPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isManager, setIsManager] = useState(false);
+  const [isAdminUser, setIsAdminUser] = useState(false);
+  const [adminEdit, setAdminEdit] = useState<AdminEdit | null>(null);
   const [isReferee, setIsReferee] = useState(false);
   const [tab, setTab] = useState<TabKey>('site');
 
@@ -236,8 +244,8 @@ export default function KickoffControlPage() {
       setTName(s.tournament_name || 'Kickoff 7v7 Tournament');
       setTDesc(s.description || '');
       setTVenue(s.venue || '');
-      setTStart(s.start_date ? s.start_date.slice(0, 16) : '');
-      setTEnd(s.end_date ? s.end_date.slice(0, 16) : '');
+      setTStart(toDatetimeLocal(s.start_date));
+      setTEnd(toDatetimeLocal(s.end_date));
       setTEventId(s.event_id || '');
       setTFormId(s.registration_form_id || '');
       setPtsWin(s.points_win ?? 3);
@@ -368,6 +376,7 @@ export default function KickoffControlPage() {
       }
 
       setIsManager(managerAllowed);
+      setIsAdminUser(isPortalAdmin(profile));
       setIsReferee(refereeAllowed || managerAllowed);
 
       await loadData();
@@ -380,6 +389,11 @@ export default function KickoffControlPage() {
     const id = setInterval(() => setClockNowMs(Date.now()), 1000);
     return () => clearInterval(id);
   }, [matches, activeMatch?.timer_status]);
+
+  // The open squad window shows the latest saved players.
+  useEffect(() => {
+    setEditingTeam((open) => (open ? teams.find((t) => t.id === open.id) || null : null));
+  }, [teams]);
 
   const approvedTeams = useMemo(() => teams.filter((t) => t.approved), [teams]);
   const pendingTeams = useMemo(() => teams.filter((t) => !t.approved), [teams]);
@@ -1017,6 +1031,250 @@ export default function KickoffControlPage() {
     }
   };
 
+  // Editing (admins only).
+  const adminSave = async (table: string, id: string, values: Record<string, unknown> | null): Promise<boolean> => {
+    const target = (supabase as any).from(table);
+    const { data, error } = await (values ? target.update(values) : target.delete()).eq('id', id).select('id');
+    if (error || !data?.length) {
+      toast.error(
+        error?.code === '23505' ? 'That name is already used by another team' : error?.message || 'Nothing was changed. You may not be allowed to do this.',
+      );
+      return false;
+    }
+    toast.success(values ? 'Saved' : 'Deleted');
+    await loadData();
+    return true;
+  };
+
+  const editDetails = (s: TournamentSettingsRow) =>
+    setAdminEdit({
+      title: 'Edit Kickoff Details',
+      note: 'Points, match timings and the registration form are in Setup & Portal Link.',
+      fields: [
+        { key: 'tournament_name', label: 'Tournament name', required: true },
+        { key: 'venue', label: 'Venue' },
+        { key: 'start_date', label: 'Start date & time', type: 'datetime-local' },
+        { key: 'end_date', label: 'End date & time', type: 'datetime-local' },
+        { key: 'description', label: 'Description / rules', type: 'textarea' },
+      ],
+      values: {
+        tournament_name: s.tournament_name || '',
+        venue: s.venue || '',
+        start_date: toDatetimeLocal(s.start_date),
+        end_date: toDatetimeLocal(s.end_date),
+        description: s.description || '',
+      },
+      save: async (v) => {
+        if (v.start_date && v.end_date && v.end_date < v.start_date) {
+          toast.error('The end cannot be before the start');
+          return false;
+        }
+        return adminSave('tournament_settings', s.id, {
+          tournament_name: v.tournament_name.trim() || 'Kickoff 7v7 Tournament',
+          venue: v.venue.trim() || null,
+          start_date: fromDatetimeLocal(v.start_date),
+          end_date: fromDatetimeLocal(v.end_date),
+          description: v.description.trim() || null,
+        });
+      },
+    });
+
+  const editTeam = (team: KickoffTeam) =>
+    setAdminEdit({
+      title: 'Edit Team',
+      fields: [
+        { key: 'name', label: 'Team name', required: true },
+        { key: 'group_name', label: 'Group' },
+        { key: 'captain_name', label: 'Captain name' },
+        { key: 'captain_email', label: 'Captain email', type: 'email' },
+        { key: 'captain_roll', label: 'Captain roll number' },
+        { key: 'approved', label: 'Status', type: 'select', options: [{ value: 'yes', label: 'Approved' }, { value: 'no', label: 'Waiting for approval' }] },
+      ],
+      values: {
+        name: team.name,
+        group_name: team.group_name || 'Group A',
+        captain_name: team.captain_name || '',
+        captain_email: team.captain_email || '',
+        captain_roll: team.captain_roll || '',
+        approved: team.approved ? 'yes' : 'no',
+      },
+      save: async (v) => {
+        if (!v.name.trim()) {
+          toast.error('Enter the team name');
+          return false;
+        }
+        return adminSave('kickoff_teams', team.id, {
+          name: v.name.trim(),
+          group_name: v.group_name.trim() || 'Group A',
+          captain_name: v.captain_name.trim() || null,
+          captain_email: v.captain_email.trim() || null,
+          captain_roll: v.captain_roll.trim() || null,
+          approved: v.approved === 'yes',
+        });
+      },
+    });
+
+  const editPlayer = (p: KickoffPlayer) =>
+    setAdminEdit({
+      title: 'Edit Player',
+      fields: [
+        { key: 'name', label: 'Player name', required: true },
+        { key: 'jersey_number', label: 'Jersey number', type: 'number', min: 0 },
+        { key: 'roll_number', label: 'Roll number' },
+        { key: 'role_type', label: 'Role', type: 'select', options: [{ value: 'starter', label: 'Playing' }, { value: 'sub', label: 'Sub' }] },
+      ],
+      values: {
+        name: p.name,
+        jersey_number: p.jersey_number == null ? '' : String(p.jersey_number),
+        roll_number: p.roll_number || '',
+        role_type: p.role_type === 'sub' ? 'sub' : 'starter',
+      },
+      save: async (v) => {
+        if (!v.name.trim()) {
+          toast.error('Enter the player name');
+          return false;
+        }
+        return adminSave('kickoff_players', p.id, {
+          name: v.name.trim(),
+          jersey_number: v.jersey_number === '' ? null : Number(v.jersey_number),
+          roll_number: v.roll_number.trim() || null,
+          role_type: v.role_type,
+        });
+      },
+    });
+
+  const editMatch = (m: KickoffMatch) => {
+    // Goals, squads and the toss belong to these two teams, so the teams stay once any of that exists.
+    const begun =
+      m.completed || (m.status || 'scheduled') !== 'scheduled' || !!m.toss_at || !!m.squad_confirmed_at || !!m.goals?.length || !!m.lineups?.length;
+    const done = m.completed || m.status === 'completed';
+    const teamOptions = teams
+      .filter((t) => t.approved || t.id === m.team1_id || t.id === m.team2_id)
+      .map((t) => ({ value: t.id, label: t.name }));
+    const rounds = [
+      { value: 'group', label: 'Group Stage' },
+      { value: 'quarterfinal', label: 'Quarterfinal' },
+      { value: 'semifinal', label: 'Semifinal' },
+      { value: 'final', label: 'Final' },
+    ];
+    if (!rounds.some((r) => r.value === m.round)) rounds.push({ value: m.round, label: m.round });
+    setAdminEdit({
+      title: 'Edit Match',
+      note: begun
+        ? 'The teams cannot be swapped because this match already has a toss, squads, goals or a result. Scores, goals and subs are changed in the Match Center.'
+        : undefined,
+      fields: [
+        { key: 'team1_id', label: 'Team 1', type: 'select', options: teamOptions, required: true, locked: begun },
+        { key: 'team2_id', label: 'Team 2', type: 'select', options: teamOptions, required: true, locked: begun },
+        { key: 'match_date', label: 'Date & time', type: 'datetime-local', required: true },
+        { key: 'round', label: 'Round', type: 'select', options: rounds },
+        { key: 'group_name', label: 'Group (group stage only)' },
+        { key: 'venue', label: 'Pitch / Venue' },
+        ...(done
+          ? [{
+              key: 'winner_team_id',
+              label: 'Winner',
+              type: 'select' as const,
+              options: [
+                { value: '', label: 'Draw / none' },
+                { value: m.team1_id, label: m.team1?.name || 'Team 1' },
+                { value: m.team2_id, label: m.team2?.name || 'Team 2' },
+              ],
+            }]
+          : []),
+      ],
+      values: {
+        team1_id: m.team1_id,
+        team2_id: m.team2_id,
+        match_date: toDatetimeLocal(m.match_date),
+        round: m.round,
+        group_name: m.group_name || '',
+        venue: m.venue || '',
+        winner_team_id: m.winner_team_id || '',
+      },
+      save: async (v) => {
+        if (v.team1_id === v.team2_id) {
+          toast.error('Pick two different teams');
+          return false;
+        }
+        return adminSave('kickoff_matches', m.id, {
+          ...(begun ? {} : { team1_id: v.team1_id, team2_id: v.team2_id }),
+          match_date: fromDatetimeLocal(v.match_date),
+          round: v.round,
+          group_name: v.round === 'group' ? v.group_name.trim() || 'Group A' : null,
+          venue: v.venue.trim() || null,
+          ...(done ? { winner_team_id: v.winner_team_id || null } : {}),
+        });
+      },
+      remove: {
+        label: 'Delete this match',
+        question: 'Delete this match with its score, goals, squads and subs? This cannot be undone.',
+        run: () => adminSave('kickoff_matches', m.id, null),
+      },
+    });
+  };
+
+  const matchPlayerOptions = (m: KickoffMatch, teamId?: string) =>
+    teams
+      .filter((t) => (teamId ? t.id === teamId : t.id === m.team1_id || t.id === m.team2_id))
+      .flatMap((t) => (t.kickoff_players || []).map((p) => ({ value: p.id, label: teamId ? p.name : `${p.name} (${t.name})` })));
+
+  const editGoal = (m: KickoffMatch, g: KickoffGoal) =>
+    setAdminEdit({
+      title: 'Edit Goal',
+      note: 'This changes the goal list only. If the score is wrong too, change it under Score & Status.',
+      fields: [
+        {
+          key: 'team_id',
+          label: 'Goal for',
+          type: 'select',
+          options: [
+            { value: m.team1_id, label: m.team1?.name || 'Team 1' },
+            { value: m.team2_id, label: m.team2?.name || 'Team 2' },
+          ],
+        },
+        { key: 'player_id', label: 'Scorer', type: 'select', options: [{ value: '', label: 'Not known' }, ...matchPlayerOptions(m)] },
+        { key: 'minute', label: 'Minute', type: 'number', min: 0, required: true },
+      ],
+      values: { team_id: g.team_id, player_id: g.player_id || '', minute: g.minute == null ? '' : String(g.minute) },
+      save: (v) => adminSave('kickoff_goals', g.id, { team_id: v.team_id, player_id: v.player_id || null, minute: Number(v.minute) }),
+      remove: { label: 'Delete this goal', question: 'Delete this goal from the list?', run: () => adminSave('kickoff_goals', g.id, null) },
+    });
+
+  const editLineup = (m: KickoffMatch, l: KickoffLineupEntry) =>
+    setAdminEdit({
+      title: `Edit ${l.player_name || 'Player'} in this match`,
+      fields: [
+        {
+          key: 'lineup_role',
+          label: 'Role',
+          type: 'select',
+          options: [{ value: 'starter', label: 'Starter' }, { value: 'sub_used', label: 'Subbed in' }, { value: 'sub_unused', label: 'Unused sub' }],
+        },
+        {
+          key: 'replaced_player_id',
+          label: 'Came in for (subs only)',
+          type: 'select',
+          options: [{ value: '', label: 'None' }, ...matchPlayerOptions(m, l.team_id).filter((o) => o.value !== l.player_id)],
+        },
+        { key: 'sub_minute', label: 'Minute (subs only)', type: 'number', min: 0 },
+      ],
+      values: {
+        lineup_role: l.lineup_role,
+        replaced_player_id: l.replaced_player_id || '',
+        sub_minute: l.sub_minute == null ? '' : String(l.sub_minute),
+      },
+      save: (v) => {
+        const subbedIn = v.lineup_role === 'sub_used';
+        return adminSave('kickoff_match_lineups', l.id, {
+          lineup_role: v.lineup_role,
+          replaced_player_id: subbedIn ? v.replaced_player_id || null : null,
+          sub_minute: subbedIn && v.sub_minute !== '' ? Number(v.sub_minute) : null,
+        });
+      },
+      remove: { label: 'Remove from this match', question: 'Remove this player from the lineup of this match?', run: () => adminSave('kickoff_match_lineups', l.id, null) },
+    });
+
   const addGoal = async () => {
     if (!activeMatch || !goalTeamId) return;
     const { error } = await (supabase as any).from('kickoff_goals').insert({
@@ -1063,7 +1321,7 @@ export default function KickoffControlPage() {
   const activeMatchRefreshed = matches.find((m) => m.id === activeMatch?.id) || activeMatch;
 
   return (
-    <div className="min-h-screen bg-mesh">
+    <div className="min-h-screen bg-mesh overflow-x-clip">
       <nav className="glass-strong shadow-lg shadow-indigo-500/5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap justify-between min-h-16 py-2 items-center gap-3">
@@ -1080,6 +1338,11 @@ export default function KickoffControlPage() {
               >
                 Open Public Site ↗
               </a>
+              {isAdminUser && settings && (
+                <button type="button" onClick={() => editDetails(settings)} className="flex items-center gap-2 px-4 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold hover:bg-indigo-50">
+                  <Pencil className="w-4 h-4" /> Edit Details
+                </button>
+              )}
               {isManager && (
                 <button
                   type="button"
@@ -1545,14 +1808,17 @@ export default function KickoffControlPage() {
                           {team.group_name || 'Group A'} · {players.length}/10 players ({starters} playing, {subs} subs)
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => rejectTeam(team.id)}
-                        className="text-red-500 hover:text-red-700 p-1"
-                        title="Remove team"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        {isAdminUser && <button type="button" onClick={() => editTeam(team)} aria-label={`Edit team ${team.name}`} title="Edit" className="p-1.5 text-indigo-600 hover:text-indigo-800"><Pencil className="w-4 h-4" /></button>}
+                        <button
+                          type="button"
+                          onClick={() => rejectTeam(team.id)}
+                          className="text-red-500 hover:text-red-700 p-1"
+                          title="Remove team"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                     <button
                       type="button"
@@ -1650,13 +1916,25 @@ export default function KickoffControlPage() {
                       {m.team2?.name || 'Team 2'}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openMatchCenter(m)}
-                    className="btn-gradient-blue px-4 py-2 rounded-xl text-sm font-semibold"
-                  >
-                    Referee / Match Center
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {isAdminUser && (
+                      <button
+                        type="button"
+                        onClick={() => editMatch(m)}
+                        aria-label={`Edit match ${m.team1?.name || 'Team 1'} vs ${m.team2?.name || 'Team 2'}`}
+                        className="px-3 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold inline-flex items-center gap-1.5 hover:bg-indigo-50"
+                      >
+                        <Pencil className="w-4 h-4" /> Edit
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => openMatchCenter(m)}
+                      className="btn-gradient-blue px-4 py-2 rounded-xl text-sm font-semibold"
+                    >
+                      Referee / Match Center
+                    </button>
+                  </div>
                 </div>
                 );
               })}
@@ -1940,7 +2218,8 @@ export default function KickoffControlPage() {
                     >
                       {p.role_type === 'sub' ? 'Sub' : 'Playing'}
                     </button>
-                    <button type="button" onClick={() => removePlayer(p.id)} className="text-red-500">
+                    {isAdminUser && <button type="button" onClick={() => editPlayer(p)} aria-label={`Edit player ${p.name}`} title="Edit" className="p-1.5 text-indigo-600 hover:text-indigo-800"><Pencil className="w-4 h-4" /></button>}
+                    <button type="button" onClick={() => removePlayer(p.id)} aria-label={`Remove ${p.name}`} className="text-red-500">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -2378,6 +2657,20 @@ export default function KickoffControlPage() {
                   + Goal
                 </button>
               </div>
+              {(activeMatchRefreshed.goals || []).length > 0 && (
+                <ul className="space-y-1 text-sm text-gray-700">
+                  {[...(activeMatchRefreshed.goals || [])].sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0)).map((g) => {
+                    const scorer = teams.flatMap((t) => t.kickoff_players || []).find((p) => p.id === g.player_id)?.name || 'Scorer not known';
+                    const side = g.team_id === activeMatchRefreshed.team1_id ? activeMatchRefreshed.team1?.name : activeMatchRefreshed.team2?.name;
+                    return (
+                      <li key={g.id} className="flex items-center justify-between gap-2">
+                        <span>{g.minute != null ? `${g.minute}' ` : ''}{scorer} ({side})</span>
+                        {isAdminUser && <button type="button" onClick={() => editGoal(activeMatchRefreshed, g)} aria-label={`Edit goal by ${scorer}`} title="Edit" className="p-1.5 text-indigo-600 hover:text-indigo-800"><Pencil className="w-4 h-4" /></button>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
 
             {/* Lineup (7 Playing) & Substitutions Used */}
@@ -2457,8 +2750,11 @@ export default function KickoffControlPage() {
                         <p className="text-gray-400">Click &quot;Load {team.name}&quot; to populate playing 7.</p>
                       ) : (
                         entries.map((e) => (
-                          <div key={e.id} className="flex justify-between">
-                            <span>{e.player_name}</span>
+                          <div key={e.id} className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1">
+                              {e.player_name}
+                              {isAdminUser && <button type="button" onClick={() => editLineup(activeMatchRefreshed, e)} aria-label={`Edit ${e.player_name || 'player'} in this match`} title="Edit" className="p-1.5 text-indigo-600 hover:text-indigo-800"><Pencil className="w-4 h-4" /></button>}
+                            </span>
                             <span
                               className={
                                 e.lineup_role === 'sub_used'
@@ -2486,6 +2782,8 @@ export default function KickoffControlPage() {
         </div>
         );
       })()}
+
+      {adminEdit && <AdminEditDialog edit={adminEdit} onClose={() => setAdminEdit(null)} />}
     </div>
   );
 }

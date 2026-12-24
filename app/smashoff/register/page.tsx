@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { smashoffFormat } from '@/lib/smashoff';
 import Link from 'next/link';
 import { ArrowRight, Users } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -51,7 +52,7 @@ export default function SmashoffRegisterPage() {
         <p className="smash-kicker">Player registration</p>
         <h1 className="mt-1 !text-4xl sm:!text-5xl">Sign up for {s.tournament_name}</h1>
         <p className="smash-lead mt-3">
-          For girls only, one against one (singles). {s.best_of === 1 ? 'One game' : `Best of ${s.best_of} games`} to {s.game_points} points.
+          For girls only, one against one (singles). Open to students of all departments. {smashoffFormat(s)}.
           {fee ? ` Registration fee: ${fee}.` : ''}
         </p>
         <div className="mt-6">

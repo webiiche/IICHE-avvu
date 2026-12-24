@@ -33,7 +33,7 @@ export default function SmashoffTable({ limit }: { limit?: number }) {
                 <th title="Played">P</th>
                 <th title="Won">W</th>
                 <th title="Lost">L</th>
-                <th title="Games won - lost">Games</th>
+                <th title="Sets won - lost">Sets</th>
                 <th title="Rally point difference">+/-</th>
                 <th>Pts</th>
               </tr>

@@ -51,11 +51,11 @@ export default function SmashoffMatchCard({ match: m }: { match: SmashoffMatch }
       {row(2)}
       {(live || m.status === 'completed') && !isBye && (
         <p className="smash-match-note">
-          Games {games1}-{games2}
+          Sets {games1}-{games2}
           {m.status === 'completed' && m.games.length > 0 ? ` (${formatSmashoffGames(m.games)})` : ''}
           {m.end_reason === 'walkover' ? ' · Walkover' : m.end_reason === 'retired' ? ' · Opponent retired' : ''}
           {minutes !== null && minutes > 0 ? ` · ${minutes} min` : ''}
-          {rest > 0 ? ` · ${m.break_kind === 'interval' ? 'Interval' : 'Break between games'} ${rest}s` : ''}
+          {rest > 0 ? ` · ${m.break_kind === 'interval' ? 'Interval' : 'Break between sets'} ${rest}s` : ''}
         </p>
       )}
     </article>

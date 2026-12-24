@@ -1,5 +1,12 @@
 /** Smash Off: women's singles badminton. Shared types, scoring rules and labels. The database (348) enforces the same rules. */
 
+export const SMASHOFF_HOSTS = 'Aagneya Club with IIChE AVVU Student Chapter';
+
+/** "First to 3 sets, 20 points a set" */
+export function smashoffFormat(s: { best_of: number; game_points: number }): string {
+  return `${s.best_of === 1 ? 'One set' : `First to ${Math.ceil(s.best_of / 2)} sets`}, ${s.game_points} points a set`;
+}
+
 export type SmashoffPlayerStatus = 'pending' | 'approved' | 'rejected';
 
 export type SmashoffPlayer = {
@@ -68,6 +75,7 @@ export type SmashoffSettings = {
   topper_note: string | null;
   winner_player_id: string | null;
   runner_up_player_id: string | null;
+  second_runner_up_player_id?: string | null;
   winner_note: string | null;
 };
 

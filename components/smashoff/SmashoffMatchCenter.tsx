@@ -24,13 +24,6 @@ export default function SmashoffMatchCenter({ match: m, isManager, onClose }: { 
   const [typed, setTyped] = useState<[string, string][]>(() =>
     Array.from({ length: s.best_of }, (_, i) => [String(m.games[i]?.[0] ?? ''), String(m.games[i]?.[1] ?? '')]),
   );
-  const [court, setCourt] = useState(m.court || '');
-  const [when, setWhen] = useState(() => {
-    if (!m.scheduled_at) return '';
-    const d = new Date(m.scheduled_at);
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  });
-
   const names = { 1: m.player1_name || 'Player 1', 2: m.player2_name || 'Player 2' };
   const { games1, games2 } = matchWinnerGames(m.games, s.best_of);
   const rest = live ? Math.min(secondsLeft(m.break_until, now), m.break_kind === 'interval' ? s.interval_seconds : s.game_break_seconds) : 0;
@@ -63,28 +56,16 @@ export default function SmashoffMatchCenter({ match: m, isManager, onClose }: { 
       if (!a.trim() && !b.trim()) continue;
       const pair: [number, number] = [Number(a), Number(b)];
       if (!a.trim() || !b.trim() || !isValidSmashoffGame(pair[0], pair[1], s.game_points, s.max_points)) {
-        toast.error(`${a || '?'}-${b || '?'} is not a finished badminton game`);
+        toast.error(`${a || '?'}-${b || '?'} is not a finished set`);
         return;
       }
       games.push(pair);
     }
     if (games.length === 0) {
-      toast.error('Enter at least one game score');
+      toast.error('Enter at least one set score');
       return;
     }
     if (await act('set_games', { games })) toast.success('Scores saved');
-  };
-
-  const saveDetails = async () => {
-    setBusy(true);
-    const { error } = await supabase
-      .from('smashoff_matches')
-      .update({ court: court.trim() || null, scheduled_at: when ? new Date(when).toISOString() : null })
-      .eq('id', m.id);
-    if (error) toast.error(error.message);
-    else toast.success('Court and time saved');
-    await refresh();
-    setBusy(false);
   };
 
   const box = 'bg-white rounded-xl p-4 space-y-3 border border-gray-200';
@@ -108,7 +89,7 @@ export default function SmashoffMatchCenter({ match: m, isManager, onClose }: { 
             <span>
               {m.status === 'completed'
                 ? `${m.winner_id === m.player1_id ? names[1] : names[2]} won${m.end_reason === 'walkover' ? ' by walkover' : m.end_reason === 'retired' ? ', opponent retired' : ''}`
-                : live ? `Game ${m.games.length + 1} of ${s.best_of}` : 'Not started'}
+                : live ? `Set ${m.games.length + 1} of ${s.best_of}` : 'Not started'}
             </span>
             {smashoffMinutes(m, now) !== null && <span className="text-slate-300">{smashoffMinutes(m, now)} min</span>}
           </p>
@@ -118,7 +99,7 @@ export default function SmashoffMatchCenter({ match: m, isManager, onClose }: { 
                 <p className="font-bold text-white break-words">{names[side]}</p>
                 <p className="my-1 text-6xl font-black tabular-nums text-white">{live ? m.points?.[side - 1] ?? 0 : side === 1 ? games1 : games2}</p>
                 <p className="text-xs text-slate-300">
-                  {live ? `${side === 1 ? games1 : games2} ${(side === 1 ? games1 : games2) === 1 ? 'game' : 'games'} won` : 'games won'}
+                  {live ? `${side === 1 ? games1 : games2} ${(side === 1 ? games1 : games2) === 1 ? 'set' : 'sets'} won` : 'sets won'}
                 </p>
                 {live && (
                   <>
@@ -131,11 +112,11 @@ export default function SmashoffMatchCenter({ match: m, isManager, onClose }: { 
               </div>
             ))}
           </div>
-          {m.games.length > 0 && <p className="text-center text-sm text-slate-200">Games: {formatSmashoffGames(m.games)}</p>}
+          {m.games.length > 0 && <p className="text-center text-sm text-slate-200">Sets: {formatSmashoffGames(m.games)}</p>}
           {changeEndsNow(m, s) && <p className="rounded-lg bg-amber-300 px-3 py-2 text-center text-sm font-bold text-slate-950">Change ends</p>}
           {rest > 0 && (
             <div className="flex items-center justify-between gap-3 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-bold text-white">
-              <span>{m.break_kind === 'interval' ? 'Interval' : 'Break before the next game'}: {rest}s</span>
+              <span>{m.break_kind === 'interval' ? 'Interval' : 'Break before the next set'}: {rest}s</span>
               <button type="button" disabled={busy} onClick={() => void act('end_break')} className="rounded-lg bg-white/20 px-3 py-1">End break</button>
             </div>
           )}
@@ -204,11 +185,11 @@ export default function SmashoffMatchCenter({ match: m, isManager, onClose }: { 
         )}
 
         <details className={box}>
-          <summary className="cursor-pointer font-bold text-sm text-gray-900">Type or correct finished games</summary>
+          <summary className="cursor-pointer font-bold text-sm text-gray-900">Type or correct finished sets</summary>
           <p className="text-xs text-gray-600">For a match scored on paper. It replaces the whole score.</p>
           {typed.map((pair, i) => (
             <div key={i} className="flex items-center gap-2 text-sm text-gray-700">
-              <span className="w-16">Game {i + 1}</span>
+              <span className="w-16">Set {i + 1}</span>
               {([0, 1] as const).map((side) => (
                 <input
                   key={side}
@@ -216,7 +197,7 @@ export default function SmashoffMatchCenter({ match: m, isManager, onClose }: { 
                   min={0}
                   max={s.max_points}
                   value={pair[side]}
-                  aria-label={`Game ${i + 1}, ${names[side === 0 ? 1 : 2]}`}
+                  aria-label={`Set ${i + 1}, ${names[side === 0 ? 1 : 2]}`}
                   onChange={(e) => setTyped((rows) => rows.map((r, n) => (n !== i ? r : side === 0 ? [e.target.value, r[1]] : [r[0], e.target.value])))}
                   className="w-20 px-2 py-2 border border-gray-300 rounded-lg bg-white text-center text-gray-900"
                 />
@@ -227,19 +208,9 @@ export default function SmashoffMatchCenter({ match: m, isManager, onClose }: { 
         </details>
 
         {isManager && (
-          <details className={box}>
-            <summary className="cursor-pointer font-bold text-sm text-gray-900">Court, time &amp; reset</summary>
-            <div className="grid sm:grid-cols-2 gap-3 text-sm text-gray-700">
-              <label>Court<input value={court} onChange={(e) => setCourt(e.target.value)} className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900" /></label>
-              <label>Date &amp; time<input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-900" /></label>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={busy} onClick={() => void saveDetails()} className="btn-gradient-blue px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50">Save Court &amp; Time</button>
-              <button type="button" disabled={busy} onClick={() => { if (confirm('Clear the toss and the whole score of this match?')) void act('reset'); }} className="px-4 py-2 rounded-xl border border-red-200 bg-white text-red-600 text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-50">
-                <RotateCcw className="w-4 h-4" /> Reset Match
-              </button>
-            </div>
-          </details>
+          <button type="button" disabled={busy} onClick={() => { if (confirm('Clear the toss and the whole score of this match?')) void act('reset'); }} className="w-full px-4 py-2 rounded-xl border border-red-200 bg-white text-red-600 text-sm font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50">
+            <RotateCcw className="w-4 h-4" /> Reset Match
+          </button>
         )}
       </div>
     </div>,

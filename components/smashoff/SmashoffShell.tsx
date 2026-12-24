@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { CalendarDays, ClipboardList, ListOrdered, Radio, RefreshCw, Shield, Trophy, Users } from 'lucide-react';
 import { useSmashoff } from '@/components/smashoff/SmashoffData';
-import { SMASHOFF_CATEGORY } from '@/lib/smashoff';
+import { SMASHOFF_CATEGORY, SMASHOFF_HOSTS } from '@/lib/smashoff';
 
 const LINKS = [
   { href: '/smashoff', label: 'Matchday', icon: Trophy },
@@ -29,7 +29,7 @@ export default function SmashoffShell({ children }: { children: React.ReactNode 
             <span className="smash-shuttle" aria-hidden>🏸</span>
             <span>
               <strong>{settings?.tournament_name || "Smash Off '26"}</strong>
-              <small>AIChE &amp; IIChE AVVU SC · Badminton · {SMASHOFF_CATEGORY}</small>
+              <small>{SMASHOFF_HOSTS} · Badminton · {SMASHOFF_CATEGORY}</small>
             </span>
           </Link>
           <div className="smash-navrow">
@@ -60,7 +60,7 @@ export default function SmashoffShell({ children }: { children: React.ReactNode 
         )}
       </main>
 
-      <footer className="smash-footer">🏸 AIChE &amp; IIChE AVVU Student Chapter · Live from the Chapter Portal</footer>
+      <footer className="smash-footer">🏸 {SMASHOFF_HOSTS} · Live from the Chapter Portal</footer>
     </div>
   );
 }

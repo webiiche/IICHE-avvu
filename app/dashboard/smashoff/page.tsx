@@ -8,10 +8,12 @@ import toast from 'react-hot-toast';
 import {
   Award, Calendar, Check, Copy, Globe, Pencil, Play, Plus, Power, QrCode, RefreshCw, Save, Settings, ShieldCheck, Shuffle, Trash2, Trophy, Users, X,
 } from 'lucide-react';
+import AdminEditDialog, { type AdminEdit } from '@/components/dashboard/AdminEditDialog';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import SmashoffMatchCenter from '@/components/smashoff/SmashoffMatchCenter';
 import { SmashoffProvider, useServerNow, useSmashoff } from '@/components/smashoff/SmashoffData';
 import { secondsLeft } from '@/components/smashoff/SmashoffMatchCard';
+import { fromDatetimeLocal, toDatetimeLocal } from '@/lib/datetime-local';
 import { isEventLogisticsCommittee } from '@/lib/event-logistics';
 import { isPortalAdmin } from '@/lib/permissions';
 import { formatPortalDateTime } from '@/lib/portal-date';
@@ -27,13 +29,6 @@ type Person = { id: string; name: string; email: string | null };
 const INPUT = 'w-full px-3 py-2 border border-gray-300 rounded-xl bg-white text-sm text-gray-900';
 const LABEL = 'block text-sm font-medium text-gray-700 mb-1';
 
-/** ISO time to the value of a datetime-local box, in this device's time zone. */
-function toLocalInput(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-}
-
 function shuffle<T>(items: T[]): T[] {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i--) {
@@ -46,7 +41,7 @@ function shuffle<T>(items: T[]): T[] {
 export default function SmashoffControlPage() {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
-  const [access, setAccess] = useState<'manager' | 'umpire' | null>(null);
+  const [access, setAccess] = useState<'admin' | 'manager' | 'umpire' | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -67,7 +62,8 @@ export default function SmashoffControlPage() {
           const committee = Array.isArray(m.committees) ? m.committees[0] : m.committees;
           return isEventLogisticsCommittee(committee?.name) && ['head', 'co_head'].includes(String(m.position));
         });
-      if (manager) setAccess('manager');
+      if (isPortalAdmin(profile)) setAccess('admin');
+      else if (manager) setAccess('manager');
       else if (umpire) setAccess('umpire');
       else {
         toast.error('Only Smash Off managers and umpires can open this');
@@ -79,12 +75,12 @@ export default function SmashoffControlPage() {
   if (!access) return <PortalLoadingScreen message="Loading Smash Off Control…" variant="home" />;
   return (
     <SmashoffProvider>
-      <ControlPanel isManager={access === 'manager'} />
+      <ControlPanel isManager={access !== 'umpire'} isAdmin={access === 'admin'} />
     </SmashoffProvider>
   );
 }
 
-function ControlPanel({ isManager }: { isManager: boolean }) {
+function ControlPanel({ isManager, isAdmin }: { isManager: boolean; isAdmin: boolean }) {
   const supabase = useMemo(() => createClient(), []);
   const { bundle, failed, refresh } = useSmashoff();
   const [tab, setTab] = useState<Tab>(isManager ? 'site' : 'matches');
@@ -94,6 +90,7 @@ function ControlPanel({ isManager }: { isManager: boolean }) {
   const [forms, setForms] = useState<{ id: string; title: string }[]>([]);
   const [openMatchId, setOpenMatchId] = useState<string | null>(null);
   const [siteKey, setSiteKey] = useState(0);
+  const [detailsEdit, setDetailsEdit] = useState<AdminEdit | null>(null);
   const [busy, setBusy] = useState(false);
 
   // Contact details are readable by managers only, so they are not part of the public data.
@@ -149,6 +146,45 @@ function ControlPanel({ isManager }: { isManager: boolean }) {
     );
   }
 
+  const editDetails = (s: SmashoffSettings) =>
+    setDetailsEdit({
+      title: 'Edit Smash Off Details',
+      note: 'Scoring, rest breaks, the registration form and umpires are in Setup & Portal Link.',
+      fields: [
+        { key: 'tournament_name', label: 'Tournament name', required: true },
+        { key: 'venue', label: 'Venue' },
+        { key: 'start_date', label: 'Start date & time', type: 'datetime-local' },
+        { key: 'end_date', label: 'End date & time', type: 'datetime-local' },
+        { key: 'description', label: 'Description / rules', type: 'textarea' },
+      ],
+      values: {
+        tournament_name: s.tournament_name,
+        venue: s.venue || '',
+        start_date: toDatetimeLocal(s.start_date),
+        end_date: toDatetimeLocal(s.end_date),
+        description: s.description || '',
+      },
+      save: async (v) => {
+        if (v.start_date && v.end_date && v.end_date < v.start_date) {
+          toast.error('The end cannot be before the start');
+          return false;
+        }
+        const saved = await saveSettings(
+          {
+            tournament_name: v.tournament_name.trim() || "Smash Off '26",
+            venue: v.venue.trim() || null,
+            start_date: fromDatetimeLocal(v.start_date),
+            end_date: fromDatetimeLocal(v.end_date),
+            description: v.description.trim() || null,
+          },
+          'Details saved',
+        );
+        // The Setup boxes and the site preview are drawn again with the new details.
+        if (saved) setSiteKey((k) => k + 1);
+        return saved;
+      },
+    });
+
   const approved = players.filter((p) => p.status === 'approved');
   const pending = players.filter((p) => p.status === 'pending');
   const openMatch = bundle.matches.find((m) => m.id === openMatchId);
@@ -175,6 +211,11 @@ function ControlPanel({ isManager }: { isManager: boolean }) {
             <a href="/smashoff" target="_blank" rel="noreferrer" className="px-3.5 py-2 rounded-xl bg-white/80 border border-indigo-200 text-indigo-700 text-sm font-semibold hover:bg-white transition">
               Open Public Site ↗
             </a>
+            {isAdmin && (
+              <button type="button" onClick={() => editDetails(bundle.settings)} className="flex items-center gap-2 px-4 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold hover:bg-indigo-50">
+                <Pencil className="w-4 h-4" /> Edit Details
+              </button>
+            )}
             {isManager && (
               <button
                 type="button"
@@ -221,6 +262,7 @@ function ControlPanel({ isManager }: { isManager: boolean }) {
         )}
         {tab === 'setup' && isManager && (
           <SetupTab
+            key={siteKey}
             settings={bundle.settings}
             forms={forms}
             people={people}
@@ -231,12 +273,13 @@ function ControlPanel({ isManager }: { isManager: boolean }) {
           />
         )}
         {tab === 'players' && isManager && (
-          <PlayersTab players={players} settings={bundle.settings} forms={forms} busy={busy} run={run} saveSettings={saveSettings} />
+          <PlayersTab isAdmin={isAdmin} players={players} settings={bundle.settings} forms={forms} busy={busy} run={run} saveSettings={saveSettings} />
         )}
-        {tab === 'matches' && <MatchesTab isManager={isManager} busy={busy} run={run} onOpen={setOpenMatchId} />}
+        {tab === 'matches' && <MatchesTab isManager={isManager} isAdmin={isAdmin} busy={busy} run={run} onOpen={setOpenMatchId} />}
         {tab === 'standings' && isManager && <AwardsTab busy={busy} saveSettings={saveSettings} />}
       </div>
 
+      {detailsEdit && <AdminEditDialog edit={detailsEdit} onClose={() => setDetailsEdit(null)} />}
       {openMatch && <SmashoffMatchCenter match={openMatch} isManager={isManager} onClose={() => setOpenMatchId(null)} />}
     </div>
   );
@@ -260,8 +303,8 @@ function SetupTab({
   const [draft, setDraft] = useState(() => ({
     tournament_name: settings.tournament_name,
     venue: settings.venue || '',
-    start_date: toLocalInput(settings.start_date),
-    end_date: toLocalInput(settings.end_date),
+    start_date: toDatetimeLocal(settings.start_date),
+    end_date: toDatetimeLocal(settings.end_date),
     registration_form_id: settings.registration_form_id || '',
     description: settings.description || '',
     points_win: String(settings.points_win),
@@ -279,7 +322,7 @@ function SetupTab({
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (Number(draft.max_points) < Number(draft.game_points)) {
-      toast.error('The highest score cannot be lower than the points per game');
+      toast.error('The highest score cannot be lower than the points per set');
       return;
     }
     void saveSettings(
@@ -342,9 +385,9 @@ function SetupTab({
             type="button"
             disabled={busy}
             onClick={() => {
-              if (!confirm('Clear the champion, runner-up and table topper banners? Players and matches stay.')) return;
+              if (!confirm('Clear the champion, runners-up and table topper banners? Players and matches stay.')) return;
               void saveSettings(
-                { is_active: true, winner_player_id: null, runner_up_player_id: null, winner_note: null, topper_player_id: null, topper_note: null },
+                { is_active: true, winner_player_id: null, runner_up_player_id: null, second_runner_up_player_id: null, winner_note: null, topper_player_id: null, topper_note: null },
                 'Winner banners cleared',
               );
             }}
@@ -374,14 +417,14 @@ function SetupTab({
           <h3 className="font-semibold text-indigo-950 mb-2">Badminton scoring</h3>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
             <label>
-              <span className="block text-xs font-medium text-gray-700 mb-1">Games in a match</span>
+              <span className="block text-xs font-medium text-gray-700 mb-1">Sets in a match</span>
               <select value={draft.best_of} onChange={set('best_of')} className={INPUT}>
-                <option value="1">One game</option>
-                <option value="3">Best of 3</option>
-                <option value="5">Best of 5</option>
+                <option value="1">One set</option>
+                <option value="3">First to 2 sets (best of 3)</option>
+                <option value="5">First to 3 sets (best of 5)</option>
               </select>
             </label>
-            {numberBox('game_points', 'Points per game', 5, 30)}
+            {numberBox('game_points', 'Points per set', 5, 30)}
             {numberBox('max_points', 'Highest score', 5, 60)}
             {numberBox('points_win', 'Table points: win', 0, 20)}
             {numberBox('points_loss', 'Table points: loss', 0, 20)}
@@ -391,8 +434,8 @@ function SetupTab({
         <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-100">
           <h3 className="font-semibold text-indigo-950 mb-2">Rest breaks (countdown starts by itself)</h3>
           <div className="grid grid-cols-2 gap-4 max-w-md">
-            {numberBox('interval_seconds', 'Interval at half game (seconds)', 0, 600)}
-            {numberBox('game_break_seconds', 'Between games (seconds)', 0, 900)}
+            {numberBox('interval_seconds', 'Interval at half set (seconds)', 0, 600)}
+            {numberBox('game_break_seconds', 'Between sets (seconds)', 0, 900)}
           </div>
         </div>
         <button type="submit" disabled={busy} className="btn-gradient-blue px-6 py-2.5 rounded-xl font-semibold inline-flex items-center gap-2 disabled:opacity-50">
@@ -454,8 +497,9 @@ function SetupTab({
 const EMPTY_PLAYER = { name: '', phone: '', roll_number: '', group_name: 'Group A' };
 
 function PlayersTab({
-  players, settings, forms, busy, run, saveSettings,
+  isAdmin, players, settings, forms, busy, run, saveSettings,
 }: {
+  isAdmin: boolean;
   players: SmashoffPlayer[];
   settings: SmashoffSettings;
   forms: { id: string; title: string }[];
@@ -464,17 +508,52 @@ function PlayersTab({
   saveSettings: SaveSettings;
 }) {
   const supabase = useMemo(() => createClient(), []);
-  const [editing, setEditing] = useState<string | 'new' | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [adminEdit, setAdminEdit] = useState<AdminEdit | null>(null);
   const [draft, setDraft] = useState(EMPTY_PLAYER);
   const approved = players.filter((p) => p.status === 'approved');
   const waiting = players.filter((p) => p.status === 'pending');
   const rejected = players.filter((p) => p.status === 'rejected');
   const linked = forms.find((f) => f.id === settings.registration_form_id);
 
-  const open = (p: SmashoffPlayer | null) => {
-    setEditing(p ? p.id : 'new');
-    setDraft(p ? { name: p.name, phone: p.phone || '', roll_number: p.roll_number || '', group_name: p.group_name || 'Group A' } : EMPTY_PLAYER);
-  };
+  const editPlayer = (p: SmashoffPlayer) =>
+    setAdminEdit({
+      title: 'Edit Player',
+      fields: [
+        { key: 'name', label: 'Name', required: true },
+        { key: 'phone', label: 'Phone', type: 'tel' },
+        { key: 'email', label: 'Email', type: 'email' },
+        { key: 'roll_number', label: 'Roll number' },
+        { key: 'group_name', label: 'Group' },
+        {
+          key: 'status',
+          label: 'Status',
+          type: 'select',
+          options: [{ value: 'approved', label: 'Approved' }, { value: 'pending', label: 'Waiting for approval' }, { value: 'rejected', label: 'Rejected' }],
+        },
+      ],
+      values: {
+        name: p.name, phone: p.phone || '', email: p.email || '', roll_number: p.roll_number || '', group_name: p.group_name || 'Group A', status: p.status,
+      },
+      save: async (v) => {
+        if (!v.name.trim()) {
+          toast.error('Enter the name');
+          return false;
+        }
+        return run(
+          () =>
+            supabase.from('smashoff_players').update({
+              name: v.name.trim(),
+              phone: v.phone.trim() || null,
+              email: v.email.trim() || null,
+              roll_number: v.roll_number.trim() || null,
+              group_name: v.group_name.trim() || 'Group A',
+              status: v.status,
+            }).eq('id', p.id),
+          'Player saved',
+        );
+      },
+    });
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const values = {
@@ -484,14 +563,7 @@ function PlayersTab({
       group_name: draft.group_name.trim() || 'Group A',
     };
     if (!values.name) return;
-    const saved = await run(
-      () =>
-        editing === 'new'
-          ? supabase.from('smashoff_players').insert({ ...values, status: 'approved' })
-          : supabase.from('smashoff_players').update(values).eq('id', editing as string),
-      editing === 'new' ? 'Player added' : 'Player saved',
-    );
-    if (saved) setEditing(null);
+    if (await run(() => supabase.from('smashoff_players').insert({ ...values, status: 'approved' }), 'Player added')) setAdding(false);
   };
   const setStatus = (p: SmashoffPlayer, status: SmashoffPlayer['status']) =>
     void run(() => supabase.from('smashoff_players').update({ status }).eq('id', p.id), status === 'approved' ? 'Player approved' : 'Player rejected');
@@ -530,7 +602,7 @@ function PlayersTab({
                 <RefreshCw className="w-4 h-4" /> Sync from Portal Form
               </button>
             )}
-            <button type="button" onClick={() => open(null)} className="btn-gradient-blue px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2"><Plus className="w-4 h-4" /> Add Player</button>
+            <button type="button" onClick={() => { setDraft(EMPTY_PLAYER); setAdding(true); }} className="btn-gradient-blue px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2"><Plus className="w-4 h-4" /> Add Player</button>
           </div>
         </div>
         {linked && <p className="text-xs text-gray-500">Closing registration hides the Register button on the Smash Off site. To stop entries from people who already have the form link, also turn the form off in Forms.</p>}
@@ -546,6 +618,7 @@ function PlayersTab({
                 <p className="text-xs text-gray-500">{contact(p) || 'No contact details'}</p>
               </div>
               <div className="flex gap-2">
+                {isAdmin && <button type="button" onClick={() => editPlayer(p)} aria-label={`Edit ${p.name}`} className="p-1.5 text-indigo-600"><Pencil className="w-4 h-4" /></button>}
                 <button type="button" disabled={busy} onClick={() => setStatus(p, 'approved')} className="btn-gradient-green px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1"><Check className="w-4 h-4" /> Approve</button>
                 <button type="button" disabled={busy} onClick={() => setStatus(p, 'rejected')} className="btn-gradient-red px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1"><X className="w-4 h-4" /> Reject</button>
               </div>
@@ -564,7 +637,7 @@ function PlayersTab({
               <p className="text-xs text-gray-500 break-words">{contact(p)}</p>
             </div>
             <div className="flex gap-1">
-              <button type="button" onClick={() => open(p)} aria-label={`Edit ${p.name}`} className="p-1.5 text-indigo-600"><Pencil className="w-4 h-4" /></button>
+              {isAdmin && <button type="button" onClick={() => editPlayer(p)} aria-label={`Edit ${p.name}`} className="p-1.5 text-indigo-600"><Pencil className="w-4 h-4" /></button>}
               <button
                 type="button"
                 disabled={busy}
@@ -592,17 +665,18 @@ function PlayersTab({
         </details>
       )}
 
-      {editing && createPortal(
+      {adminEdit && <AdminEditDialog edit={adminEdit} onClose={() => setAdminEdit(null)} />}
+      {adding && createPortal(
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[200] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Player details">
           <form onSubmit={save} className="glass-strong rounded-2xl p-6 max-w-md w-full space-y-4">
-            <h3 className="text-xl font-bold text-gray-900">{editing === 'new' ? 'Add Player' : 'Edit Player'}</h3>
+            <h3 className="text-xl font-bold text-gray-900">Add Player</h3>
             <label className="block"><span className={LABEL}>Name</span><input required autoFocus maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} className={INPUT} /></label>
             <label className="block"><span className={LABEL}>Phone</span><input type="tel" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} className={INPUT} /></label>
             <label className="block"><span className={LABEL}>Roll number</span><input value={draft.roll_number} onChange={(e) => setDraft({ ...draft, roll_number: e.target.value })} className={INPUT} /></label>
             <label className="block"><span className={LABEL}>Group</span><input value={draft.group_name} onChange={(e) => setDraft({ ...draft, group_name: e.target.value })} className={INPUT} /></label>
             <div className="flex gap-2">
               <button type="submit" disabled={busy} className="flex-1 btn-gradient-blue py-2 rounded-xl font-semibold disabled:opacity-50">Save</button>
-              <button type="button" onClick={() => setEditing(null)} className="flex-1 py-2 rounded-xl bg-gray-200 text-gray-800 font-semibold">Cancel</button>
+              <button type="button" onClick={() => setAdding(false)} className="flex-1 py-2 rounded-xl bg-gray-200 text-gray-800 font-semibold">Cancel</button>
             </div>
           </form>
         </div>,
@@ -612,11 +686,12 @@ function PlayersTab({
   );
 }
 
-function MatchesTab({ isManager, busy, run, onOpen }: { isManager: boolean; busy: boolean; run: Run; onOpen: (id: string) => void }) {
+function MatchesTab({ isManager, isAdmin, busy, run, onOpen }: { isManager: boolean; isAdmin: boolean; busy: boolean; run: Run; onOpen: (id: string) => void }) {
   const supabase = useMemo(() => createClient(), []);
   const { bundle } = useSmashoff();
   const now = useServerNow(!!bundle?.matches.some((m) => m.status === 'live' && m.break_until));
   const [adding, setAdding] = useState(false);
+  const [adminEdit, setAdminEdit] = useState<AdminEdit | null>(null);
   const [minutes, setMinutes] = useState('30');
   const [courts, setCourts] = useState('1');
   const [topN, setTopN] = useState('4');
@@ -742,6 +817,68 @@ function MatchesTab({ isManager, busy, run, onOpen }: { isManager: boolean; busy
     }
   };
 
+  const editMatch = (m: SmashoffMatch) => {
+    // The score and the winner belong to these two players, so they stay once the match has begun.
+    const begun = m.status !== 'scheduled' || !!m.toss_at;
+    const options = players.map((p) => ({ value: p.id, label: p.name }));
+    for (const [id, name] of [[m.player1_id, m.player1_name], [m.player2_id, m.player2_name]]) {
+      if (id && !options.some((o) => o.value === id)) options.push({ value: id, label: name || 'Player' });
+    }
+    setAdminEdit({
+      title: 'Edit Match',
+      note: begun && m.player2_id
+        ? 'The players cannot be swapped after the toss. To swap them, first use Reset Match in the Match Center. Scores are changed there too.'
+        : undefined,
+      fields: [
+        { key: 'player1_id', label: 'Player 1', type: 'select', options, required: true, locked: begun },
+        { key: 'player2_id', label: 'Player 2', type: 'select', options: m.player2_id ? options : [{ value: '', label: 'Bye' }], required: !!m.player2_id, locked: begun },
+        {
+          key: 'stage',
+          label: 'Stage',
+          type: 'select',
+          options: [
+            { value: 'group', label: 'Group Stage' },
+            { value: 'knockout', label: 'Knockout Round' },
+            { value: 'quarterfinal', label: 'Quarterfinal' },
+            { value: 'semifinal', label: 'Semifinal' },
+            { value: 'final', label: 'Final' },
+          ],
+        },
+        { key: 'group_name', label: 'Group (group stage only)' },
+        { key: 'round', label: 'Round number (used to draw the next round)', type: 'number', min: 1, required: true },
+        { key: 'court', label: 'Court' },
+        { key: 'scheduled_at', label: 'Date & time', type: 'datetime-local' },
+      ],
+      values: {
+        player1_id: m.player1_id || '',
+        player2_id: m.player2_id || '',
+        stage: m.stage || 'group',
+        group_name: m.group_name || '',
+        round: String(m.round),
+        court: m.court || '',
+        scheduled_at: toDatetimeLocal(m.scheduled_at),
+      },
+      save: async (v) => {
+        if (v.player1_id === v.player2_id) {
+          toast.error('Pick two different players');
+          return false;
+        }
+        return run(
+          () =>
+            supabase.from('smashoff_matches').update({
+              ...(begun ? {} : { player1_id: v.player1_id, player2_id: v.player2_id }),
+              stage: v.stage,
+              group_name: v.stage === 'group' ? v.group_name.trim() || 'Group A' : null,
+              round: Math.max(1, Number(v.round) || 1),
+              court: v.court.trim() || null,
+              scheduled_at: fromDatetimeLocal(v.scheduled_at),
+            }).eq('id', m.id),
+          'Match saved',
+        );
+      },
+    });
+  };
+
   const playerOptions = players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>);
   const small = 'w-20 px-2 py-1.5 border border-gray-300 rounded-lg bg-white text-sm text-gray-900';
 
@@ -799,7 +936,7 @@ function MatchesTab({ isManager, busy, run, onOpen }: { isManager: boolean; busy
                   {m.court && <span>· Court {m.court}</span>}
                   {m.status === 'live' && (
                     <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold">
-                      LIVE · Game {m.games.length + 1}: {(m.points || [0, 0]).join('-')}{rest > 0 ? ` · break ${rest}s` : ''}
+                      LIVE · Set {m.games.length + 1}: {(m.points || [0, 0]).join('-')}{rest > 0 ? ` · break ${rest}s` : ''}
                     </span>
                   )}
                   {m.status === 'completed' && <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">{m.player2_id ? 'FINISHED' : 'BYE'}</span>}
@@ -815,6 +952,16 @@ function MatchesTab({ isManager, busy, run, onOpen }: { isManager: boolean; busy
                 )}
               </div>
               <div className="flex items-center gap-2">
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => editMatch(m)}
+                    aria-label={`Edit match ${m.player1_name} vs ${m.player2_name || 'bye'}`}
+                    className="px-3 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold inline-flex items-center gap-1.5 hover:bg-indigo-50"
+                  >
+                    <Pencil className="w-4 h-4" /> Edit
+                  </button>
+                )}
                 {m.player2_id && <button type="button" onClick={() => onOpen(m.id)} className="btn-gradient-blue px-4 py-2 rounded-xl text-sm font-semibold">Umpire / Match Center</button>}
                 {isManager && (
                   <button
@@ -835,6 +982,7 @@ function MatchesTab({ isManager, busy, run, onOpen }: { isManager: boolean; busy
         })}
       </div>
 
+      {adminEdit && <AdminEditDialog edit={adminEdit} onClose={() => setAdminEdit(null)} />}
       {adding && createPortal(
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[200] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Schedule match">
           <form onSubmit={addMatch} className="glass-strong rounded-2xl p-6 max-w-md w-full space-y-4">
@@ -872,6 +1020,7 @@ function AwardsTab({ busy, saveSettings }: { busy: boolean; saveSettings: SaveSe
   const [topperNote, setTopperNote] = useState(s?.topper_note || '');
   const [winner, setWinner] = useState(s?.winner_player_id || '');
   const [runnerUp, setRunnerUp] = useState(s?.runner_up_player_id || '');
+  const [third, setThird] = useState(s?.second_runner_up_player_id || '');
   const [note, setNote] = useState(s?.winner_note || '');
   if (!bundle || !s) return null;
   const rows = computeSmashoffStandings(bundle.players, bundle.matches, { win: s.points_win, loss: s.points_loss });
@@ -895,7 +1044,7 @@ function AwardsTab({ busy, saveSettings }: { busy: boolean; saveSettings: SaveSe
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left text-gray-500">
-                  {['#', 'Player', 'P', 'W', 'L', 'Games', 'Points +/-', 'PTS'].map((h) => <th key={h} className="py-2 pr-3">{h}</th>)}
+                  {['#', 'Player', 'P', 'W', 'L', 'Sets', 'Points +/-', 'PTS'].map((h) => <th key={h} className="py-2 pr-3">{h}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -941,18 +1090,20 @@ function AwardsTab({ busy, saveSettings }: { busy: boolean; saveSettings: SaveSe
           <label><span className={LABEL}>Table Topper Note</span><input value={topperNote} onChange={(e) => setTopperNote(e.target.value)} className={INPUT} /></label>
           <label><span className={LABEL}>Champion</span><select value={winner} onChange={(e) => setWinner(e.target.value)} className={INPUT}><option value="">Not announced yet</option>{options}</select></label>
           <label><span className={LABEL}>Runner-Up</span><select value={runnerUp} onChange={(e) => setRunnerUp(e.target.value)} className={INPUT}><option value="">None</option>{options}</select></label>
+          <label><span className={LABEL}>Second Runner-Up</span><select value={third} onChange={(e) => setThird(e.target.value)} className={INPUT}><option value="">None</option>{options}</select></label>
         </div>
         <label className="block"><span className={LABEL}>Winner Announcement Note</span><input value={note} onChange={(e) => setNote(e.target.value)} className={INPUT} /></label>
         <button
           type="button"
           disabled={busy}
           onClick={() => {
-            if (winner && winner === runnerUp) {
-              toast.error('The champion and the runner-up cannot be the same player');
+            const picked = [winner, runnerUp, third].filter(Boolean);
+            if (new Set(picked).size !== picked.length) {
+              toast.error('The champion and the two runners-up must be different players');
               return;
             }
             void saveSettings(
-              { topper_player_id: topper || null, topper_note: topperNote.trim() || null, winner_player_id: winner || null, runner_up_player_id: runnerUp || null, winner_note: note.trim() || null },
+              { topper_player_id: topper || null, topper_note: topperNote.trim() || null, winner_player_id: winner || null, runner_up_player_id: runnerUp || null, second_runner_up_player_id: third || null, winner_note: note.trim() || null },
               'Awards published on the Smash Off site',
             );
           }}
