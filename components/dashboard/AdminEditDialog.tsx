@@ -11,6 +11,9 @@ export type AdminEditField = {
   options?: { value: string; label: string }[];
   required?: boolean;
   min?: number;
+  max?: number;
+  step?: number | 'any';
+  help?: string;
   /** Shown but not changeable. */
   locked?: boolean;
 };
@@ -69,8 +72,9 @@ export default function AdminEditDialog({ edit, onClose }: { edit: AdminEdit; on
               ) : f.type === 'textarea' ? (
                 <textarea rows={4} {...shared} />
               ) : (
-                <input type={f.type || 'text'} min={f.min} {...shared} />
+                <input type={f.type || 'text'} min={f.min} max={f.max} step={f.step} {...shared} />
               )}
+              {f.help && <span className="block text-xs text-gray-500 mt-1">{f.help}</span>}
             </label>
           );
         })}

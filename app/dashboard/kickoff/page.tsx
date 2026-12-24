@@ -33,6 +33,7 @@ import {
 import AdminEditDialog, { type AdminEdit } from '@/components/dashboard/AdminEditDialog';
 import { fromDatetimeLocal, toDatetimeLocal } from '@/lib/datetime-local';
 import { isPortalAdmin } from '@/lib/permissions';
+import { parseFee, readFormFee, saveFormFee } from '@/lib/registration-fee';
 import { formatPortalDate, formatPortalDateTime } from '@/lib/portal-date';
 import { isEventLogisticsCommittee } from '@/lib/event-logistics';
 import {
@@ -1046,18 +1047,48 @@ export default function KickoffControlPage() {
     return true;
   };
 
-  const editDetails = (s: TournamentSettingsRow) =>
+  const editDetails = async (s: TournamentSettingsRow) => {
+    const formId = s.registration_form_id || '';
+    let currentFee = 0;
+    try {
+      if (formId) currentFee = await readFormFee(supabase, formId);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'The registration fee could not be loaded.');
+      return;
+    }
+    const minutes = (seconds: number | null | undefined, normal: number) => String(Math.round(((seconds ?? normal) / 60) * 100) / 100);
     setAdminEdit({
       title: 'Edit Kickoff Details',
-      note: 'Points, match timings and the registration form are in Setup & Portal Link.',
+      note: 'Everything here shows on the Kickoff site as soon as you save. The linked form and referees are in Setup & Portal Link.',
       fields: [
         { key: 'tournament_name', label: 'Tournament name', required: true },
         { key: 'venue', label: 'Venue' },
         { key: 'start_date', label: 'Start date & time', type: 'datetime-local' },
         { key: 'end_date', label: 'End date & time', type: 'datetime-local' },
         { key: 'description', label: 'Description / rules', type: 'textarea' },
+        {
+          key: 'fee', label: 'Registration fee per team (₹)', type: 'number', min: 0, step: 'any', locked: !formId,
+          help: formId
+            ? `Changes the fee on the form "${formsList.find((f) => f.id === formId)?.title || 'Kickoff registration'}". 0 means free.`
+            : 'Link a registration form in Setup & Portal Link first.',
+        },
+        { key: 'points_win', label: 'Table points: win', type: 'number', required: true, min: 0, max: 20 },
+        { key: 'points_draw', label: 'Table points: draw', type: 'number', required: true, min: 0, max: 20 },
+        { key: 'points_loss', label: 'Table points: loss', type: 'number', required: true, min: 0, max: 20 },
+        { key: 'half', label: 'Each half (minutes)', type: 'number', required: true, min: 1, max: 60, step: 'any' },
+        { key: 'break', label: 'Half-time break (minutes)', type: 'number', required: true, min: 0.5, max: 60, step: 'any' },
+        { key: 'extra', label: 'Each extra-time half (minutes)', type: 'number', required: true, min: 1, max: 60, step: 'any' },
+        { key: 'penalties', label: 'Penalties per team', type: 'number', required: true, min: 1, max: 20 },
       ],
       values: {
+        fee: String(currentFee),
+        points_win: String(s.points_win ?? 3),
+        points_draw: String(s.points_draw ?? 1),
+        points_loss: String(s.points_loss ?? 0),
+        half: minutes(s.half_duration_seconds, 600),
+        break: minutes(s.break_duration_seconds, 300),
+        extra: minutes(s.extra_half_duration_seconds, 300),
+        penalties: String(s.penalties_per_team ?? 5),
         tournament_name: s.tournament_name || '',
         venue: s.venue || '',
         start_date: toDatetimeLocal(s.start_date),
@@ -1069,7 +1100,28 @@ export default function KickoffControlPage() {
           toast.error('The end cannot be before the start');
           return false;
         }
+        const fee = parseFee(v.fee);
+        if (fee === null) {
+          toast.error('The fee must be 0 (free) or at least ₹1');
+          return false;
+        }
+        if (formId && fee !== currentFee) {
+          try {
+            await saveFormFee(supabase, formId, fee);
+            currentFee = fee;
+          } catch (e) {
+            toast.error(e instanceof Error ? e.message : 'The registration fee was not saved.');
+            return false;
+          }
+        }
         return adminSave('tournament_settings', s.id, {
+          points_win: Number(v.points_win),
+          points_draw: Number(v.points_draw),
+          points_loss: Number(v.points_loss),
+          half_duration_seconds: Math.round(Number(v.half) * 60),
+          break_duration_seconds: Math.round(Number(v.break) * 60),
+          extra_half_duration_seconds: Math.round(Number(v.extra) * 60),
+          penalties_per_team: Number(v.penalties),
           tournament_name: v.tournament_name.trim() || 'Kickoff 7v7 Tournament',
           venue: v.venue.trim() || null,
           start_date: fromDatetimeLocal(v.start_date),
@@ -1078,6 +1130,7 @@ export default function KickoffControlPage() {
         });
       },
     });
+  };
 
   const editTeam = (team: KickoffTeam) =>
     setAdminEdit({
@@ -1339,7 +1392,7 @@ export default function KickoffControlPage() {
                 Open Public Site ↗
               </a>
               {isAdminUser && settings && (
-                <button type="button" onClick={() => editDetails(settings)} className="flex items-center gap-2 px-4 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold hover:bg-indigo-50">
+                <button type="button" onClick={() => void editDetails(settings)} className="flex items-center gap-2 px-4 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold hover:bg-indigo-50">
                   <Pencil className="w-4 h-4" /> Edit Details
                 </button>
               )}

@@ -16,6 +16,7 @@ import { secondsLeft } from '@/components/smashoff/SmashoffMatchCard';
 import { fromDatetimeLocal, toDatetimeLocal } from '@/lib/datetime-local';
 import { isEventLogisticsCommittee } from '@/lib/event-logistics';
 import { isPortalAdmin } from '@/lib/permissions';
+import { createPlayerForm, parseFee, saveFormFee } from '@/lib/registration-fee';
 import { formatPortalDateTime } from '@/lib/portal-date';
 import {
   computeSmashoffStandings, formatSmashoffGames, knockoutStage, matchSlots, roundRobinPairs, smashoffStageLabel, withByeLast,
@@ -149,15 +150,38 @@ function ControlPanel({ isManager, isAdmin }: { isManager: boolean; isAdmin: boo
   const editDetails = (s: SmashoffSettings) =>
     setDetailsEdit({
       title: 'Edit Smash Off Details',
-      note: 'Scoring, rest breaks, the registration form and umpires are in Setup & Portal Link.',
+      note: 'Everything here shows on the Smash Off site as soon as you save. Umpires are in Setup & Portal Link.',
       fields: [
         { key: 'tournament_name', label: 'Tournament name', required: true },
         { key: 'venue', label: 'Venue' },
         { key: 'start_date', label: 'Start date & time', type: 'datetime-local' },
         { key: 'end_date', label: 'End date & time', type: 'datetime-local' },
         { key: 'description', label: 'Description / rules', type: 'textarea' },
+        {
+          key: 'fee', label: 'Registration fee per player (₹)', type: 'number', min: 0, step: 'any',
+          help: bundle.form
+            ? `Changes the fee on the form "${bundle.form.title}". 0 means free.`
+            : 'There is no payment form yet. Enter a fee and one is made and linked for you. 0 means free.',
+        },
+        { key: 'registration_open', label: 'Registration', type: 'select', options: [{ value: 'yes', label: 'Open' }, { value: 'no', label: 'Closed' }] },
+        { key: 'best_of', label: 'Sets in a match', type: 'select', options: [{ value: '1', label: 'One set' }, { value: '3', label: 'First to 2 sets (best of 3)' }, { value: '5', label: 'First to 3 sets (best of 5)' }] },
+        { key: 'game_points', label: 'Points per set', type: 'number', required: true, min: 5, max: 30 },
+        { key: 'max_points', label: 'Highest score', type: 'number', required: true, min: 5, max: 60, help: 'Win by 2 points. At the highest score the next point wins.' },
+        { key: 'points_win', label: 'Table points: win', type: 'number', required: true, min: 0, max: 20 },
+        { key: 'points_loss', label: 'Table points: loss', type: 'number', required: true, min: 0, max: 20 },
+        { key: 'interval_seconds', label: 'Interval at half set (seconds)', type: 'number', required: true, min: 0, max: 600 },
+        { key: 'game_break_seconds', label: 'Break between sets (seconds)', type: 'number', required: true, min: 0, max: 900 },
       ],
       values: {
+        fee: String((bundle.form?.fee_paise || 0) / 100),
+        registration_open: s.registration_open ? 'yes' : 'no',
+        best_of: String(s.best_of),
+        game_points: String(s.game_points),
+        max_points: String(s.max_points),
+        points_win: String(s.points_win),
+        points_loss: String(s.points_loss),
+        interval_seconds: String(s.interval_seconds),
+        game_break_seconds: String(s.game_break_seconds),
         tournament_name: s.tournament_name,
         venue: s.venue || '',
         start_date: toDatetimeLocal(s.start_date),
@@ -169,8 +193,37 @@ function ControlPanel({ isManager, isAdmin }: { isManager: boolean; isAdmin: boo
           toast.error('The end cannot be before the start');
           return false;
         }
+        if (Number(v.max_points) < Number(v.game_points)) {
+          toast.error('The highest score cannot be lower than the points per set');
+          return false;
+        }
+        const fee = parseFee(v.fee);
+        if (fee === null) {
+          toast.error('The fee must be 0 (free) or at least ₹1');
+          return false;
+        }
+        let newForm: string | null = null;
+        try {
+          if (bundle.form) {
+            if (fee !== bundle.form.fee_paise / 100) await saveFormFee(supabase, bundle.form.id, fee);
+          } else if (fee > 0) {
+            newForm = await createPlayerForm(supabase, `${v.tournament_name.trim()} registration`, v.description.trim() || null, fee);
+          }
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : 'The registration fee was not saved.');
+          return false;
+        }
         const saved = await saveSettings(
           {
+            ...(newForm ? { registration_form_id: newForm } : {}),
+            registration_open: v.registration_open === 'yes',
+            best_of: Number(v.best_of),
+            game_points: Number(v.game_points),
+            max_points: Number(v.max_points),
+            points_win: Number(v.points_win),
+            points_loss: Number(v.points_loss),
+            interval_seconds: Number(v.interval_seconds),
+            game_break_seconds: Number(v.game_break_seconds),
             tournament_name: v.tournament_name.trim() || "Smash Off '26",
             venue: v.venue.trim() || null,
             start_date: fromDatetimeLocal(v.start_date),
@@ -180,7 +233,12 @@ function ControlPanel({ isManager, isAdmin }: { isManager: boolean; isAdmin: boo
           'Details saved',
         );
         // The Setup boxes and the site preview are drawn again with the new details.
-        if (saved) setSiteKey((k) => k + 1);
+        if (saved) {
+          setSiteKey((k) => k + 1);
+          if (newForm) setForms((list) => [{ id: newForm as string, title: `${v.tournament_name.trim()} registration` }, ...list]);
+        } else if (newForm) {
+          await supabase.from('forms').delete().eq('id', newForm);
+        }
         return saved;
       },
     });
