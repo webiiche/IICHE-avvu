@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { isChristmasThemeActive } from '@/lib/christmas-theme';
 
 /**
@@ -22,7 +22,7 @@ function isReactReady(element: Element): boolean {
   return Object.keys(element).some((key) => key.startsWith('__reactProps$'));
 }
 
-function ensureGiftAfterSC(): void {
+function ensureGiftAfterSC(onGiftClick?: () => void): void {
   const title = document.querySelector<HTMLAnchorElement>('a[href="/dashboard"]');
   if (!title || title.querySelector(`#${GIFT_AFTER_SC_ID}`)) return;
   // Changing the title any earlier makes React throw the page away and draw it all again.
@@ -30,10 +30,20 @@ function ensureGiftAfterSC(): void {
   title.style.position = 'relative';
   const gift = document.createElement('span');
   gift.id = GIFT_AFTER_SC_ID;
-  gift.setAttribute('aria-hidden', 'true');
+  gift.setAttribute('role', 'button');
+  gift.setAttribute('aria-label', 'Open Christmas gift');
+  gift.title = 'Open your Christmas gift';
   gift.innerHTML = GIFT_SVG;
   gift.style.cssText =
-    'position:absolute;right:-44px;top:-2px;width:42px;height:39px;z-index:60;pointer-events:none;line-height:0;transform:rotate(-3deg);filter:drop-shadow(0 5px 6px rgba(0,0,0,.45))';
+    'position:absolute;right:-44px;top:-2px;width:42px;height:39px;z-index:60;pointer-events:auto;cursor:pointer;line-height:0;transform:rotate(-3deg);filter:drop-shadow(0 5px 6px rgba(0,0,0,.45))';
+  gift.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    gift.classList.remove('xmas-gift-bounce');
+    void gift.offsetWidth;
+    gift.classList.add('xmas-gift-bounce');
+    window.setTimeout(() => onGiftClick?.(), 380);
+  });
   title.appendChild(gift);
 }
 
@@ -42,8 +52,11 @@ function removeGiftAfterSC(): void {
 }
 
 export default function ChristmasTheme() {
+  const [giftOpen, setGiftOpen] = useState(false);
+
   useEffect(() => {
     if (!isChristmasThemeActive()) {
+      setGiftOpen(false);
       delete document.documentElement.dataset.christmas;
       removeGiftAfterSC();
       document.getElementById(SNOW_CANVAS_ID)?.remove();
@@ -53,13 +66,14 @@ export default function ChristmasTheme() {
     document.documentElement.dataset.christmas = 'true';
     document.documentElement.setAttribute('data-portal-theme', 'dark');
 
-    ensureGiftAfterSC();
+    const openGift = () => setGiftOpen(true);
+    ensureGiftAfterSC(openGift);
     // The dashboard header re-renders on navigation/presence updates and can
     // drop the injected gift; re-add it whenever the title link is present.
-    const observer = new MutationObserver(() => ensureGiftAfterSC());
+    const observer = new MutationObserver(() => ensureGiftAfterSC(openGift));
     observer.observe(document.body, { childList: true, subtree: true });
     // Nothing changes on the page when React finishes starting, so look again shortly after.
-    const retries = [500, 1500, 4000].map((ms) => window.setTimeout(ensureGiftAfterSC, ms));
+    const retries = [500, 1500, 4000].map((ms) => window.setTimeout(() => ensureGiftAfterSC(openGift), ms));
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return () => {
@@ -134,5 +148,53 @@ export default function ChristmasTheme() {
     };
   }, []);
 
-  return null;
+  if (!giftOpen) return null;
+
+  const closeGift = () => setGiftOpen(false);
+
+  return (
+    <div
+      className="xmas-gift-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Christmas gift"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) closeGift();
+      }}
+    >
+      <div className="xmas-gift-card">
+        <div className="xmas-gift-card-inner" aria-hidden="true" />
+        <button type="button" className="xmas-gift-card-close" aria-label="Close" onClick={closeGift}>
+          ✕
+        </button>
+        <div className="xmas-gift-card-bow" aria-hidden="true">
+          <svg width="72" height="48" viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="xmasGiftCardBow" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#ff7d92" />
+                <stop offset="1" stopColor="#8f0a22" />
+              </linearGradient>
+            </defs>
+            <polygon points="52,42 30,76 44,66 56,78" fill="#8f0a22" />
+            <polygon points="68,42 90,76 76,66 64,78" fill="#8f0a22" />
+            <path d="M56 38 C34 10 6 16 10 34 C13 50 38 52 56 44 Z" fill="url(#xmasGiftCardBow)" stroke="#7d0a20" strokeWidth="1.6" />
+            <path d="M64 38 C86 10 114 16 110 34 C107 50 82 52 64 44 Z" fill="url(#xmasGiftCardBow)" stroke="#7d0a20" strokeWidth="1.6" />
+            <rect x="50" y="30" width="20" height="22" rx="8" fill="#a30d29" stroke="#5c0515" strokeWidth="1.5" />
+          </svg>
+        </div>
+        <h2 className="xmas-gift-card-title">Merry Christmas!</h2>
+        <p className="xmas-gift-card-text">
+          Wishing you a Christmas filled with warmth, laughter and new beginnings.
+        </p>
+        <p className="xmas-gift-card-text">
+          Thank you for being part of the IIChE AVVU SC family. May your holidays be joyful and
+          your New Year bright!
+        </p>
+        <p className="xmas-gift-card-sign">— WEB DEVELOPMENT TEAM —</p>
+        <button type="button" className="xmas-gift-card-ok" onClick={closeGift}>
+          Close Gift
+        </button>
+      </div>
+    </div>
+  );
 }

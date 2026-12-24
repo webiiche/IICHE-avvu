@@ -151,3 +151,107 @@ html[data-christmas='true'] .btn-gradient-blue {
 html[data-christmas='true'] a[href='/'] span {
   color: #f5c451 !important;
 }
+
+/* Gift box after "SC": clickable, with a bounce when opened */
+#xmas-gift-after-sc {
+  cursor: pointer;
+}
+#xmas-gift-after-sc:hover {
+  filter: drop-shadow(0 6px 10px rgba(245, 196, 81, 0.65));
+}
+@keyframes xmasGiftBounce {
+  0% { transform: rotate(-3deg) scale(1); }
+  30% { transform: rotate(-10deg) scale(1.18); }
+  55% { transform: rotate(6deg) scale(1.05); }
+  75% { transform: rotate(-5deg) scale(1.12); }
+  100% { transform: rotate(-3deg) scale(1); }
+}
+#xmas-gift-after-sc.xmas-gift-bounce {
+  animation: xmasGiftBounce 0.6s ease;
+}
+
+/* Gift card modal (opened by clicking the gift box) */
+.xmas-gift-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 2, 4, 0.62);
+  backdrop-filter: blur(4px);
+}
+@keyframes xmasGiftPop {
+  from { transform: scale(0.85) rotate(-2deg); opacity: 0; }
+  to { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.xmas-gift-card {
+  position: relative;
+  width: min(430px, 92vw);
+  border-radius: 24px;
+  padding: 34px 30px 28px;
+  text-align: center;
+  color: #fff8ec;
+  background: linear-gradient(150deg, rgba(143, 10, 34, 0.96), rgba(69, 10, 10, 0.96) 45%, rgba(3, 25, 14, 0.97));
+  border: 3px solid #f5c451;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  animation: xmasGiftPop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.xmas-gift-card-inner {
+  position: absolute;
+  inset: 10px;
+  border: 1.5px dashed rgba(245, 196, 81, 0.55);
+  border-radius: 18px;
+  pointer-events: none;
+}
+.xmas-gift-card-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #f5c451;
+  background: rgba(0, 0, 0, 0.35);
+  color: #f5c451;
+  font-size: 17px;
+  font-weight: 900;
+  cursor: pointer;
+  z-index: 2;
+}
+.xmas-gift-card-bow {
+  display: flex;
+  justify-content: center;
+  margin: 2px 0;
+}
+.xmas-gift-card-title {
+  font-size: 30px;
+  margin: 6px 0 12px;
+  color: #f5c451 !important;
+}
+.xmas-gift-card-text {
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: #fff3d6;
+  margin-top: 10px;
+}
+.xmas-gift-card-sign {
+  margin-top: 18px;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: #f5c451;
+  font-weight: 800;
+}
+.xmas-gift-card-ok {
+  margin-top: 20px;
+  padding: 11px 30px;
+  border-radius: 999px;
+  border: 2px solid #f5c451;
+  background: linear-gradient(90deg, #0f6b3a, #149a52);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.4);
+}
