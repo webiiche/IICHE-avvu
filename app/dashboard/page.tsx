@@ -4,11 +4,9 @@ import Link from 'next/link';
 import nextDynamic from 'next/dynamic';
 import { Crown, Send, ClipboardList, CalendarPlus } from 'lucide-react';
 import { formatExecutiveRole } from '@/lib/ec-election';
-import { canEditOtherMemberProfiles } from '@/lib/member-profile-edit';
 import { chapterHeaderName, portalRoleBadges } from '@/lib/chapter';
 import { isCurrentOfficePost } from '@/lib/user-approval';
 import DashboardNav from '@/components/dashboard/DashboardNav';
-import AnimatedDashboardCard from '@/components/dashboard/AnimatedDashboardCard';
 import AnimatedSection from '@/components/dashboard/AnimatedSection';
 import AnimatedCommitteeCard from '@/components/dashboard/AnimatedCommitteeCard';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
@@ -16,7 +14,6 @@ import DashboardHero from '@/components/react-bits/DashboardHero';
 import GradientMesh from '@/components/react-bits/GradientMesh';
 import DashboardEventProgressLoader from '@/components/dashboard/DashboardEventProgressLoader';
 import DashboardBusyRetry from '@/components/dashboard/DashboardBusyRetry';
-import HiringDashboardCard from '@/components/dashboard/HiringDashboardCard';
 
 const ChapterCalendar = nextDynamic(() => import('@/components/dashboard/ChapterCalendar'), {
   loading: () => <div className="h-64 animate-pulse rounded-2xl bg-white/40" />,
@@ -73,10 +70,8 @@ export default async function DashboardPage() {
     (m) => m.committee_id !== OFFICE_BEARERS_COMMITTEE_ID && Boolean(membershipCommitteeName(m)),
   );
   const committees: any[] = home?.committees ?? [];
-  const unreadDmCount: number = home?.unread_messages ?? 0;
   const openProposalCount: number = home?.open_proposals ?? 0;
   const pendingTaskCount: number = home?.pending_tasks ?? 0;
-  const isAdmin = ['super_admin', 'secretary'].includes(String(profile.role || '')) || !!profile.is_admin || !!profile.is_faculty;
   const isExecutive = profile.executive_role !== null;
   const isFaculty = profile.is_faculty === true;
   const pendingApprovalCount: number =
@@ -85,8 +80,6 @@ export default async function DashboardPage() {
     (isFaculty ? home?.faculty_approvals ?? 0 : 0);
 
   const committeeNames = [...new Set(wingMemberships.map((membership: any) => membershipCommitteeName(membership)))];
-  const canEditMemberProfiles = canEditOtherMemberProfiles(profile, userMemberships);
-  const chatUnreadBadgeTotal = unreadDmCount;
   const hasOpenProposals = openProposalCount > 0;
   const hasPendingTasks = pendingTaskCount > 0;
   const profileName = String((profile as any).name ?? '').trim();
@@ -194,59 +187,6 @@ export default async function DashboardPage() {
           </AnimatedSection>
         )}
 
-        <AnimatedSection delay={0.5}>
-          <div className="mt-6 sm:mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            {isAdmin && (
-              <AnimatedDashboardCard
-                href="/dashboard/admin"
-                iconName="Users"
-                title="Admin Panel"
-                description="Manage committees, events, and users"
-                gradient
-                gradientFrom="blue-600"
-                gradientTo="blue-700"
-                index={0}
-              />
-            )}
-            <AnimatedDashboardCard
-              href="/dashboard/accounts"
-              iconName="DollarSign"
-              title="Statement of Accounts"
-              description="View finance records"
-              iconColor="purple-600"
-              index={6}
-            />
-            <AnimatedDashboardCard
-              href="/dashboard/documents"
-              iconName="Users"
-              title="Documents"
-              description="Wing documents"
-              iconColor="indigo-600"
-              index={7}
-            />
-            <AnimatedDashboardCard
-              href="/executive"
-              iconName="Crown"
-              title="Office bearers"
-              description="Shared by AIChE and IIChE. AIChE executives are eligible."
-              iconColor="yellow-600"
-              index={3}
-            />
-            <HiringDashboardCard index={0} />
-            <AnimatedDashboardCard
-              href="/chat"
-              iconName="MessageSquare"
-              title="Chat"
-              description="WhatsApp-style messages"
-              gradient
-              gradientFrom="green-600"
-              gradientTo="green-700"
-              index={0}
-              badge={chatUnreadBadgeTotal}
-            />
-          </div>
-        </AnimatedSection>
-
         <AnimatedSection delay={0.6}>
           <div className="mt-6 sm:mt-8">
             <h3 className="text-xl sm:text-2xl font-bold dashboard-section-title mb-3 sm:mb-4">Wings</h3>
@@ -254,48 +194,6 @@ export default async function DashboardPage() {
               {committees?.map((committee: any, index: number) => (
                 <AnimatedCommitteeCard key={committee.id} committee={committee} index={index} />
               ))}
-            </div>
-          </div>
-        </AnimatedSection>
-
-        <AnimatedSection delay={1.0}>
-          <div className="mt-6 sm:mt-8">
-            <h3 className="text-lg sm:text-xl font-bold dashboard-section-title mb-3 sm:mb-4">Committee Tools</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-              <AnimatedDashboardCard
-                href="/dashboard/forms"
-                iconName="Users"
-                title="Forms"
-                description="Create and manage forms"
-                iconColor="blue-600"
-                index={0}
-              />
-              <AnimatedDashboardCard
-                href="/dashboard/meetings"
-                iconName="Calendar"
-                title="Meetings"
-                description="Schedule and track meetings"
-                iconColor="green-600"
-                index={1}
-              />
-              {canEditMemberProfiles && (
-                <AnimatedDashboardCard
-                  href="/dashboard/member-profiles"
-                  iconName="Users"
-                  title="Member profiles"
-                  description="Add photos and bios for members"
-                  iconColor="indigo-600"
-                  index={4}
-                />
-              )}
-              <AnimatedDashboardCard
-                href="/dashboard/past-events"
-                iconName="CheckCircle"
-                title="Past Events"
-                description="View completed events"
-                iconColor="emerald-600"
-                index={3}
-              />
             </div>
           </div>
         </AnimatedSection>

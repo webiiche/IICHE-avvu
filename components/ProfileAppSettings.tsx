@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BellRing, Download } from 'lucide-react';
+import { BellRing, Download, MessageSquare } from 'lucide-react';
 import toast from 'react-hot-toast';
 import DynamicLogo from '@/components/DynamicLogo';
 import {
@@ -13,6 +13,7 @@ import {
   isStandaloneDisplay,
   supportsWebPush,
 } from '@/lib/pwa';
+import { createClient } from '@/lib/supabase/client';
 import { isPushEnabledLocally, subscribeToPushNotifications } from '@/lib/push/client';
 
 type PushServerStatus = {
@@ -31,6 +32,7 @@ export default function ProfileAppSettings() {
   const [android, setAndroid] = useState(false);
   const [inApp, setInApp] = useState(false);
   const [installed, setInstalled] = useState(false);
+  const [unread, setUnread] = useState(0);
 
   useEffect(() => {
     setIos(isIOSDevice());
@@ -42,6 +44,20 @@ export default function ProfileAppSettings() {
       .then((r) => r.json())
       .then((data: PushServerStatus) => setPushStatus(data))
       .catch(() => setPushStatus(null));
+  }, []);
+
+  useEffect(() => {
+    void (async () => {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { count } = await supabase
+        .from('direct_messages')
+        .select('id', { count: 'exact', head: true })
+        .eq('receiver_id', user.id)
+        .not('read', 'is', true);
+      setUnread(count ?? 0);
+    })();
   }, []);
 
   async function enableNotifications() {
@@ -133,6 +149,25 @@ export default function ProfileAppSettings() {
           </div>
         </div>
       </div>
+
+      <Link
+        href="/chat"
+        className="flex items-center gap-3 rounded-xl border border-emerald-100 bg-gradient-to-br from-emerald-50/80 to-white p-5 transition hover:shadow-md"
+      >
+        <MessageSquare className="w-5 h-5 shrink-0 text-emerald-700" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-semibold text-gray-900">Chat</span>
+          <span className="block text-sm text-gray-600">Direct and group messages</span>
+        </span>
+        {unread > 0 && (
+          <span
+            className="inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-red-500 px-1.5 text-xs font-bold text-white"
+            aria-label={`${unread} unread messages`}
+          >
+            {unread > 99 ? '99+' : unread}
+          </span>
+        )}
+      </Link>
 
       <div className="rounded-xl border border-indigo-100 bg-gradient-to-br from-indigo-50/80 to-white p-5 space-y-4">
         <div className="flex items-center gap-2">

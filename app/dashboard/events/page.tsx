@@ -61,6 +61,14 @@ export default async function EventsHubPage() {
             iconColor="red-600"
             index={2}
           />
+          <AnimatedDashboardCard
+            href="/dashboard/past-events"
+            iconName="CheckCircle"
+            title="Past Events"
+            description="View completed events"
+            iconColor="emerald-600"
+            index={3}
+          />
           {(canManage || isReferee) && (
             <AnimatedDashboardCard
               href="/dashboard/kickoff"
@@ -70,7 +78,7 @@ export default async function EventsHubPage() {
               gradient
               gradientFrom="green-600"
               gradientTo="green-700"
-              index={3}
+              index={4}
             />
           )}
           {canManage && (
@@ -82,7 +90,7 @@ export default async function EventsHubPage() {
               gradient
               gradientFrom="rose-600"
               gradientTo="rose-700"
-              index={4}
+              index={5}
             />
           )}
         </div>

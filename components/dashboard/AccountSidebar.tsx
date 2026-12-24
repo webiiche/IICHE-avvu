@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { Briefcase, Calendar, CalendarDays, ChevronLeft, ClipboardList, LogOut, Moon, Sun, User, Vote } from 'lucide-react';
-import { isPortalLeader } from '@/lib/permissions';
+import { Briefcase, Calendar, CalendarDays, ChevronLeft, ClipboardList, FolderOpen, LogOut, Moon, ShieldCheck, Sun, User, Vote } from 'lucide-react';
+import { isPortalAdmin, isPortalLeader } from '@/lib/permissions';
 import { loadPortalShell } from '@/lib/portal-shell';
 
 const NotificationBell = dynamic(() => import('@/components/dashboard/NotificationBell'), {
@@ -22,12 +22,14 @@ export default function AccountSidebar({
   const [portalTheme, setPortalTheme] = useState<'dark-gradient' | 'light-gradient'>('dark-gradient');
   const [showHiring, setShowHiring] = useState(false);
   const [showElection, setShowElection] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
 
   useEffect(() => {
     void loadPortalShell().then((shell) => {
       const leader = isPortalLeader(shell?.profile);
       setShowHiring(leader && shell?.can_access_hiring === true);
       setShowElection(leader);
+      setShowAdmin(isPortalAdmin(shell?.profile));
     });
   }, []);
 
@@ -72,6 +74,8 @@ export default function AccountSidebar({
         <NotificationBell />
         <span className="text-[10px] font-medium leading-none text-center">Alerts</span>
       </div>
+      {/* Scrolls on short screens. Alerts stay outside so their list is not cut off. */}
+      <div className="mobile-clean-scroll flex w-full min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto [&>*]:shrink-0">
       <Link href="/dashboard/profile" className={itemClass} title="Profile">
         <User className="w-5 h-5" aria-hidden />
         <span className="text-[10px] font-medium leading-none">Profile</span>
@@ -88,6 +92,10 @@ export default function AccountSidebar({
         <CalendarDays className="w-5 h-5" aria-hidden />
         <span className="text-[10px] font-medium leading-none">Events</span>
       </Link>
+      <Link href="/dashboard/records" className={itemClass} title="Documents and statement of accounts">
+        <FolderOpen className="w-5 h-5" aria-hidden />
+        <span className="text-[10px] font-medium leading-none">Documents</span>
+      </Link>
       {showHiring && (
         <Link href="/dashboard/hiring" className={itemClass} title="Hiring">
           <Briefcase className="w-5 h-5" aria-hidden />
@@ -100,6 +108,12 @@ export default function AccountSidebar({
           <span className="text-[10px] font-medium leading-none">Election</span>
         </Link>
       )}
+      {showAdmin && (
+        <Link href="/dashboard/admin-control" className={itemClass} title="Admin control">
+          <ShieldCheck className="w-5 h-5" aria-hidden />
+          <span className="text-[10px] font-medium leading-tight text-center">Admin control</span>
+        </Link>
+      )}
       <button
         type="button"
         onClick={() => applyTheme(lightMode ? 'dark-gradient' : 'light-gradient')}
@@ -109,8 +123,9 @@ export default function AccountSidebar({
         {lightMode ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
         <span className="text-[10px] font-medium leading-none">{lightMode ? 'Dark' : 'Light'}</span>
       </button>
+      </div>
       <form
-        className="mt-auto w-full"
+        className="w-full shrink-0"
         action="/api/auth/signout"
         method="POST"
         onSubmit={() => {
