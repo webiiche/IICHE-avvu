@@ -32,14 +32,14 @@ html[data-christmas='true'] .bg-mesh::before {
   z-index: -1;
   pointer-events: none;
   background-image:
-    radial-gradient(800px 420px at 12% 0%, rgba(224, 52, 79, 0.34), transparent 60%),
+    radial-gradient(800px 420px at 12% 0%, rgba(165, 20, 45, 0.30), transparent 60%),
     radial-gradient(850px 520px at 92% 100%, rgba(20, 154, 82, 0.32), transparent 60%),
-    linear-gradient(120deg, rgba(143, 10, 34, 0.34) 0%, rgba(23, 52, 120, 0.22) 45%, rgba(3, 25, 14, 0.36) 100%),
+    linear-gradient(120deg, rgba(92, 7, 22, 0.48) 0%, rgba(23, 52, 120, 0.22) 45%, rgba(3, 25, 14, 0.42) 100%),
     url('/christmas-bg.jpg');
   background-size: cover;
   background-position: center 35%;
   background-repeat: no-repeat;
-  filter: blur(4px) brightness(0.98) saturate(1.12);
+  filter: blur(4px) brightness(0.84) saturate(1.08);
 }
 
 /* Light theme removed for everyone while the Christmas theme is active.
@@ -52,7 +52,7 @@ html[data-christmas='true'] button[title^='Switch to'] {
    gold text, icons alternating gold / green. */
 html[data-christmas='true'] aside {
   background-image:
-    linear-gradient(180deg, rgba(143, 10, 34, 0.82) 0%, rgba(69, 10, 10, 0.78) 32%, rgba(3, 25, 14, 0.82) 68%, rgba(15, 107, 58, 0.8) 100%),
+    linear-gradient(180deg, rgba(92, 7, 22, 0.88) 0%, rgba(42, 4, 8, 0.85) 32%, rgba(3, 25, 14, 0.82) 68%, rgba(15, 107, 58, 0.8) 100%),
     url('/christmas-bg.jpg') !important;
   background-size: cover !important;
   background-position: center !important;
@@ -76,7 +76,7 @@ html[data-christmas='true'] aside button:nth-of-type(even) svg {
 /* Top sticky bar (demo banner on dashboard pages): same red-green photo mix */
 html[data-christmas='true'] .sticky.top-0 {
   background-image:
-    linear-gradient(90deg, rgba(143, 10, 34, 0.55), rgba(3, 25, 14, 0.55)),
+    linear-gradient(90deg, rgba(92, 7, 22, 0.62), rgba(3, 25, 14, 0.58)),
     url('/christmas-bg.jpg') !important;
   background-size: cover !important;
   background-position: center !important;
@@ -125,18 +125,18 @@ html[data-christmas='true'][data-portal-theme='dark'] .premium-panel h3 {
 
 /* Quick-action card icons: red / green / red */
 html[data-christmas='true'] a[href='/dashboard/proposals'] > span > span:first-child {
-  background: linear-gradient(145deg, #e0344f, #8f0a22) !important;
+  background: linear-gradient(145deg, #b91c30, #66081c) !important;
 }
 html[data-christmas='true'] a[href='/dashboard/tasks'] > span > span:first-child {
   background: linear-gradient(145deg, #149a52, #0f6b3a) !important;
 }
 html[data-christmas='true'] a[href='/dashboard/propose-event'] > span > span:first-child {
-  background: linear-gradient(145deg, #e0344f, #8f0a22) !important;
+  background: linear-gradient(145deg, #b91c30, #66081c) !important;
 }
 
 /* Christmas Day (25 Dec) cell in the dashboard calendar */
 html[data-christmas='true'] button[aria-label^='25/12/2026'] {
-  background: linear-gradient(145deg, #e0344f, #8f0a22) !important;
+  background: linear-gradient(145deg, #b91c30, #66081c) !important;
   color: #ffffff !important;
   border: 2px solid #f5c451 !important;
   box-shadow: 0 0 14px rgba(245, 196, 81, 0.55) !important;
