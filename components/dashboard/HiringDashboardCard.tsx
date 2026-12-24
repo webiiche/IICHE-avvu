@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { isPortalLeader } from '@/lib/permissions';
 import { loadPortalShell } from '@/lib/portal-shell';
 import AnimatedDashboardCard from '@/components/dashboard/AnimatedDashboardCard';
 
@@ -11,7 +12,7 @@ export default function HiringDashboardCard({ index = 0 }: { index?: number }) {
   useEffect(() => {
     let cancelled = false;
     void loadPortalShell().then((shell) => {
-      if (!cancelled && shell?.can_access_hiring) setShow(true);
+      if (!cancelled && shell?.can_access_hiring && isPortalLeader(shell.profile)) setShow(true);
     });
 
     return () => {

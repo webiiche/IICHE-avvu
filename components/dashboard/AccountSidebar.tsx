@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { Briefcase, Calendar, ChevronLeft, ClipboardList, LogOut, Megaphone, Moon, Sun, User } from 'lucide-react';
+import { Briefcase, Calendar, CalendarDays, ChevronLeft, ClipboardList, LogOut, Moon, Sun, User, Vote } from 'lucide-react';
+import { isPortalLeader } from '@/lib/permissions';
 import { loadPortalShell } from '@/lib/portal-shell';
 
 const NotificationBell = dynamic(() => import('@/components/dashboard/NotificationBell'), {
@@ -20,9 +21,14 @@ export default function AccountSidebar({
 }) {
   const [portalTheme, setPortalTheme] = useState<'dark-gradient' | 'light-gradient'>('dark-gradient');
   const [showHiring, setShowHiring] = useState(false);
+  const [showElection, setShowElection] = useState(false);
 
   useEffect(() => {
-    void loadPortalShell().then((shell) => setShowHiring(shell?.can_access_hiring === true));
+    void loadPortalShell().then((shell) => {
+      const leader = isPortalLeader(shell?.profile);
+      setShowHiring(leader && shell?.can_access_hiring === true);
+      setShowElection(leader);
+    });
   }, []);
 
   useEffect(() => {
@@ -78,18 +84,20 @@ export default function AccountSidebar({
         <Calendar className="w-5 h-5" aria-hidden />
         <span className="text-[10px] font-medium leading-none">Meetings</span>
       </Link>
-      <Link href="/dashboard/calendar" className={itemClass} title="Calendar">
-        <Calendar className="w-5 h-5" aria-hidden />
-        <span className="text-[10px] font-medium leading-none">Calendar</span>
-      </Link>
-      <Link href="/dashboard/notices" className={itemClass} title="Notice board">
-        <Megaphone className="w-5 h-5" aria-hidden />
-        <span className="text-[10px] font-medium leading-none">Notices</span>
+      <Link href="/dashboard/events" className={itemClass} title="Events">
+        <CalendarDays className="w-5 h-5" aria-hidden />
+        <span className="text-[10px] font-medium leading-none">Events</span>
       </Link>
       {showHiring && (
         <Link href="/dashboard/hiring" className={itemClass} title="Hiring">
           <Briefcase className="w-5 h-5" aria-hidden />
           <span className="text-[10px] font-medium leading-none">Hiring</span>
+        </Link>
+      )}
+      {showElection && (
+        <Link href="/dashboard/election" className={itemClass} title="Office bearers election">
+          <Vote className="w-5 h-5" aria-hidden />
+          <span className="text-[10px] font-medium leading-none">Election</span>
         </Link>
       )}
       <button

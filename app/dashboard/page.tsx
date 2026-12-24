@@ -3,12 +3,10 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import nextDynamic from 'next/dynamic';
 import { Crown, Send, ClipboardList, CalendarPlus } from 'lucide-react';
-import { canManageEcElection, electionCardCopy, formatExecutiveRole } from '@/lib/ec-election';
+import { formatExecutiveRole } from '@/lib/ec-election';
 import { canEditOtherMemberProfiles } from '@/lib/member-profile-edit';
 import { chapterHeaderName, portalRoleBadges } from '@/lib/chapter';
 import { isCurrentOfficePost } from '@/lib/user-approval';
-import { getKickoffSiteUrl } from '@/lib/kickoff';
-import { isEventLogisticsCommittee } from '@/lib/event-logistics';
 import DashboardNav from '@/components/dashboard/DashboardNav';
 import AnimatedDashboardCard from '@/components/dashboard/AnimatedDashboardCard';
 import AnimatedSection from '@/components/dashboard/AnimatedSection';
@@ -76,46 +74,18 @@ export default async function DashboardPage() {
   );
   const committees: any[] = home?.committees ?? [];
   const unreadDmCount: number = home?.unread_messages ?? 0;
-  const electionRow = home?.election ?? null;
   const openProposalCount: number = home?.open_proposals ?? 0;
   const pendingTaskCount: number = home?.pending_tasks ?? 0;
   const isAdmin = ['super_admin', 'secretary'].includes(String(profile.role || '')) || !!profile.is_admin || !!profile.is_faculty;
   const isExecutive = profile.executive_role !== null;
   const isFaculty = profile.is_faculty === true;
-  const isKickoffReferee: boolean = home?.is_referee ?? false;
   const pendingApprovalCount: number =
     (home?.head_approvals ?? 0) +
     (isExecutive ? home?.office_approvals ?? 0 : 0) +
     (isFaculty ? home?.faculty_approvals ?? 0 : 0);
 
   const committeeNames = [...new Set(wingMemberships.map((membership: any) => membershipCommitteeName(membership)))];
-  const election = (electionRow || null) as {
-    tab_visible?: boolean;
-    status?: 'nominations' | 'voting' | 'closed';
-    results_visible?: boolean;
-    contestants_finalized?: boolean;
-  } | null;
-  const electionTabVisible = !!election?.tab_visible;
-  const canManageElection = canManageEcElection(
-    profile,
-    (userMemberships || []).map((m: any) => ({
-      name: Array.isArray(m.committees) ? m.committees[0]?.name : m.committees?.name,
-      position: m.position,
-    })),
-  );
-  const showElectionCard = electionTabVisible || canManageElection;
-  const electionCopy = electionTabVisible
-    ? electionCardCopy(election?.status || null, !!election?.results_visible, !!election?.contestants_finalized)
-    : { title: 'Office bearers', description: 'Election' };
-
   const canEditMemberProfiles = canEditOtherMemberProfiles(profile, userMemberships);
-  const canManageKickoff =
-    isAdmin ||
-    isFaculty ||
-    wingMemberships.some(
-      (m: any) => isEventLogisticsCommittee(membershipCommitteeName(m)) && ['head', 'co_head'].includes(String(m.position)),
-    );
-
   const chatUnreadBadgeTotal = unreadDmCount;
   const hasOpenProposals = openProposalCount > 0;
   const hasPendingTasks = pendingTaskCount > 0;
@@ -216,28 +186,6 @@ export default async function DashboardPage() {
 
         <DashboardEventProgressLoader />
 
-        {showElectionCard && (
-        <AnimatedSection delay={0.15}>
-          <div className="mb-6 sm:mb-8">
-              <Link href="/dashboard/election">
-                <div className="premium-panel rounded-2xl p-4 sm:p-5 hover:shadow-xl transition-all cursor-pointer group border border-transparent hover:border-amber-200">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20">
-                        <Crown className="w-5 h-5 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-gray-900 group-hover:text-amber-700 transition-colors">{electionCopy.title}</h3>
-                        <p className="text-xs text-gray-500">{electionCopy.description}</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-          </div>
-        </AnimatedSection>
-        )}
-
         {isFaculty && (
           <AnimatedSection delay={0.45}>
             <div className="mb-8">
@@ -268,30 +216,6 @@ export default async function DashboardPage() {
               iconColor="purple-600"
               index={6}
             />
-            {(canManageKickoff || isKickoffReferee) && (
-              <AnimatedDashboardCard
-                href="/dashboard/kickoff"
-                iconName="Trophy"
-                title={canManageKickoff ? 'Kickoff Control' : 'Kickoff Referee'}
-                description={canManageKickoff ? 'Manage tournament and live scores' : 'Confirm squads and run live match timer'}
-                gradient
-                gradientFrom="green-600"
-                gradientTo="green-700"
-                index={0}
-              />
-            )}
-            {canManageKickoff && (
-              <AnimatedDashboardCard
-                href="/dashboard/smashoff"
-                iconName="Trophy"
-                title="Smash Off"
-                description="Badminton tournament · scores, standings and live board"
-                gradient
-                gradientFrom="rose-600"
-                gradientTo="rose-700"
-                index={0}
-              />
-            )}
             <AnimatedDashboardCard
               href="/dashboard/documents"
               iconName="Users"
@@ -307,22 +231,6 @@ export default async function DashboardPage() {
               description="Shared by AIChE and IIChE. AIChE executives are eligible."
               iconColor="yellow-600"
               index={3}
-            />
-            <AnimatedDashboardCard
-              href="/events"
-              iconName="Calendar"
-              title="All Events"
-              description="Browse and register for events"
-              iconColor="green-600"
-              index={4}
-            />
-            <AnimatedDashboardCard
-              href={getKickoffSiteUrl()}
-              iconName="Trophy"
-              title="Kickoff"
-              description="Live scores, teams, lineups & points table"
-              iconColor="yellow-600"
-              index={5}
             />
             <HiringDashboardCard index={0} />
             <AnimatedDashboardCard
