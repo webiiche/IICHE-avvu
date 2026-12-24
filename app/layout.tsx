@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
+import './christmas-theme.css';
+import ChristmasTheme from '@/components/ChristmasTheme';
 import { Toaster } from 'react-hot-toast';
 import { buildMetadataIcons } from '@/lib/pwa-icons';
 
@@ -53,6 +55,33 @@ export default function RootLayout({
             __html: `
               (function () {
                 try {
+                  var ist = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+                  var active = ist.getFullYear() === 2026 && ist.getMonth() === 11 && ist.getDate() >= 1 && ist.getDate() <= 25;
+                  if (active) {
+                    if (localStorage.getItem('portal-theme-christmas-backup') === null) {
+                      localStorage.setItem('portal-theme-christmas-backup', localStorage.getItem('portal-theme') || '');
+                    }
+                    localStorage.setItem('portal-theme', 'dark-gradient');
+                    document.documentElement.setAttribute('data-christmas', 'true');
+                    document.documentElement.setAttribute('data-portal-theme', 'dark');
+                  } else {
+                    var backup = localStorage.getItem('portal-theme-christmas-backup');
+                    if (backup !== null) {
+                      if (backup) localStorage.setItem('portal-theme', backup);
+                      else localStorage.removeItem('portal-theme');
+                      localStorage.removeItem('portal-theme-christmas-backup');
+                    }
+                  }
+                } catch (e) {}
+              })();
+            `,
+          }}
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function () {
+                try {
                   var saved = localStorage.getItem('portal-theme');
                   var theme = saved === 'light-gradient' ? 'light' : 'dark';
                   document.documentElement.setAttribute('data-portal-theme', theme);
@@ -65,6 +94,7 @@ export default function RootLayout({
         />
         {children}
         <Toaster position="top-right" />
+        <ChristmasTheme />
       </body>
     </html>
   );

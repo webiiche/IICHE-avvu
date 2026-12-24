@@ -1,0 +1,133 @@
+/*
+ * Christmas theme (additive only).
+ *
+ * Loaded after globals.css and scoped entirely under
+ * html[data-christmas="true"], which the pre-paint inline script in
+ * app/layout.tsx sets only inside the seasonal window
+ * (1–25 Dec 2026 IST, see lib/christmas-theme.ts). Outside that window no
+ * rule here applies and the original portal theme is untouched.
+ *
+ * Background photo: public/christmas-bg.jpg — Christmas tree with red/gold
+ * ornaments and gifts (Unsplash). It sits on .bg-mesh::before with a slight
+ * blur so it reads as a distant festive backdrop, then a red-to-green
+ * gradient tint is blended over it everywhere (main area, top header and
+ * the Alerts/Profile sidebar share the same treatment).
+ */
+
+html[data-christmas='true'] body {
+  background: linear-gradient(120deg, #450a0a, #052e1b) !important;
+}
+
+/* Blurred real Christmas-tree photo behind the whole app */
+html[data-christmas='true'] .bg-mesh {
+  position: relative;
+  isolation: isolate;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+html[data-christmas='true'] .bg-mesh::before {
+  content: '';
+  position: absolute;
+  inset: -24px;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(800px 420px at 12% 0%, rgba(224, 52, 79, 0.34), transparent 60%),
+    radial-gradient(850px 520px at 92% 100%, rgba(20, 154, 82, 0.32), transparent 60%),
+    linear-gradient(120deg, rgba(143, 10, 34, 0.34) 0%, rgba(23, 52, 120, 0.22) 45%, rgba(3, 25, 14, 0.36) 100%),
+    url('/christmas-bg.jpg');
+  background-size: cover;
+  background-position: center 35%;
+  background-repeat: no-repeat;
+  filter: blur(4px) brightness(0.98) saturate(1.12);
+}
+
+/* Light theme removed for everyone while the Christmas theme is active.
+   The toggle button is the one titled "Switch to light/dark" in the sidebar. */
+html[data-christmas='true'] button[title^='Switch to'] {
+  display: none !important;
+}
+
+/* Left sidebar (Alerts / Profile / Forms / …): same red-to-green photo mix,
+   gold text, icons alternating gold / green. */
+html[data-christmas='true'] aside {
+  background-image:
+    linear-gradient(180deg, rgba(143, 10, 34, 0.82) 0%, rgba(69, 10, 10, 0.78) 32%, rgba(3, 25, 14, 0.82) 68%, rgba(15, 107, 58, 0.8) 100%),
+    url('/christmas-bg.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+  border-right: 3px solid #f5c451 !important;
+}
+html[data-christmas='true'] aside,
+html[data-christmas='true'] aside a,
+html[data-christmas='true'] aside button,
+html[data-christmas='true'] aside span {
+  color: #f5c451 !important;
+}
+html[data-christmas='true'] aside a svg,
+html[data-christmas='true'] aside button svg {
+  color: #f5c451 !important;
+}
+html[data-christmas='true'] aside a:nth-of-type(even) svg,
+html[data-christmas='true'] aside button:nth-of-type(even) svg {
+  color: #7bf1a8 !important;
+}
+
+/* Top sticky bar (demo banner on dashboard pages): same red-green photo mix */
+html[data-christmas='true'] .sticky.top-0 {
+  background-image:
+    linear-gradient(90deg, rgba(143, 10, 34, 0.55), rgba(3, 25, 14, 0.55)),
+    url('/christmas-bg.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+  border-bottom: 3px dashed #f5c451;
+}
+
+/* Portal title in the header: gold, with the framed logo icon next to it.
+   The gift box after "SC" and the snow are added by components/ChristmasTheme.tsx. */
+html[data-christmas='true'] a[href='/dashboard'] {
+  color: #f5c451 !important;
+}
+html[data-christmas='true'] a[href='/dashboard'] span,
+html[data-christmas='true'] a[href='/dashboard'] div {
+  color: #f5c451 !important;
+}
+html[data-christmas='true'] a[href='/dashboard'] img {
+  border: 2px solid #f5c451 !important;
+  border-radius: 12px !important;
+  box-shadow:
+    0 0 0 2px rgba(143, 10, 34, 0.55),
+    0 6px 14px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Headings and card/tab names in gold */
+html[data-christmas='true'] main h1,
+html[data-christmas='true'] main h2,
+html[data-christmas='true'] main h3,
+html[data-christmas='true'] main h1 span,
+html[data-christmas='true'] main h2 span,
+html[data-christmas='true'] main h3 span {
+  color: #f5c451 !important;
+}
+html[data-christmas='true'] main a .font-bold {
+  color: #f5c451 !important;
+}
+
+/* Quick-action card icons: red / green / red */
+html[data-christmas='true'] a[href='/dashboard/proposals'] > span > span:first-child {
+  background: linear-gradient(145deg, #e0344f, #8f0a22) !important;
+}
+html[data-christmas='true'] a[href='/dashboard/tasks'] > span > span:first-child {
+  background: linear-gradient(145deg, #149a52, #0f6b3a) !important;
+}
+html[data-christmas='true'] a[href='/dashboard/propose-event'] > span > span:first-child {
+  background: linear-gradient(145deg, #e0344f, #8f0a22) !important;
+}
+
+/* Christmas Day (25 Dec) cell in the dashboard calendar */
+html[data-christmas='true'] button[aria-label^='25/12/2026'] {
+  background: linear-gradient(145deg, #e0344f, #8f0a22) !important;
+  color: #ffffff !important;
+  border: 2px solid #f5c451 !important;
+  box-shadow: 0 0 14px rgba(245, 196, 81, 0.55) !important;
+}
