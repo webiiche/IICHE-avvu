@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { Briefcase, Power, RefreshCw } from 'lucide-react';
-import { isPortalAdmin } from '@/lib/permissions';
+import { isPortalAdmin, isPortalLeader } from '@/lib/permissions';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import GradientText from '@/components/react-bits/GradientText';
 import SecondYearHiringBoard, { type HiringApplicant } from '@/components/hiring/SecondYearHiringBoard';
@@ -46,6 +46,12 @@ export default function DashboardHiringPage() {
     ]);
     if (!profile || (profile as { hiring_portal_only?: boolean }).hiring_portal_only) {
       router.push('/hiring/portal');
+      return;
+    }
+
+    if (!isPortalLeader(profile)) {
+      toast.error('Hiring is for office bearers, HOD, faculty and admins only.');
+      router.push('/dashboard');
       return;
     }
 

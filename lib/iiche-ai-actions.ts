@@ -3,6 +3,7 @@ import { defaultOptionsForFieldType, defaultValidationForFieldType } from '@/lib
 import { isCoHeadPosition, isHeadPosition } from '@/lib/committee-positions';
 import { notifyEC, notifyCommitteeHeads, notifyFaculty } from '@/lib/portal-notify-helpers';
 import { isPortalAdmin } from '@/lib/permissions';
+import { isLeaderOnlyPath, LEADER_ONLY_NOTE } from '@/lib/leader-pages';
 import {
   executiveRoleCountsForProposalEc,
   officeBearerApproverLabel,
@@ -33,6 +34,8 @@ export type IicheAiToolCtx = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   directory: any;
   userId: string;
+  /** Office bearer, HOD, faculty or admin: may be sent to Hiring and Election. */
+  isLeader?: boolean;
   userEmail?: string;
   userName?: string;
   origin: string;
@@ -1421,9 +1424,9 @@ export async function manageElection(ctx: IicheAiToolCtx, args: Record<string, u
     results_visible?: boolean;
     contestants_finalized?: boolean;
   };
-  const go = 'NAVIGATE:/dashboard/election';
+  const go = ctx.isLeader ? 'NAVIGATE:/dashboard/election' : '';
   if (!s?.can_manage) {
-    return `${go} You do not have rights to ${action} the election. Only faculty or Public Relations & HR members can. Opening the election page.`;
+    return `${go} You do not have rights to ${action} the election. Only faculty or Public Relations & HR members can.${ctx.isLeader ? ' Opening the election page.' : ''}`.trim();
   }
   const fn: Record<string, string> = {
     start: 'ec_election_start',
@@ -1785,8 +1788,9 @@ export function resolvePortalPage(query: string): { path: string; label: string;
   return hit || PORTAL_PAGES[PORTAL_PAGES.length - 1];
 }
 
-export async function openPortalPage(_ctx: IicheAiToolCtx, args: Record<string, unknown>): Promise<string> {
+export async function openPortalPage(ctx: IicheAiToolCtx, args: Record<string, unknown>): Promise<string> {
   const page = resolvePortalPage(str(args.page) || str(args.path) || 'dashboard');
+  if (!ctx.isLeader && isLeaderOnlyPath(page.path)) return LEADER_ONLY_NOTE;
   return `NAVIGATE:${page.path} Opening ${page.label} at ${page.path}. ${page.note}`;
 }
 

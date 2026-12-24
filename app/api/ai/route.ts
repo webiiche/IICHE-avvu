@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server';
 import { tryCreateAdminClient } from '@/lib/supabase/admin';
 import { answerIicheAi, type IicheAiMessage } from '@/lib/iiche-ai';
 import { runIicheAiTool, type IicheAiToolCtx } from '@/lib/iiche-ai-actions';
+import { hideLeaderPages } from '@/lib/leader-pages';
+import { isPortalLeader } from '@/lib/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -98,10 +100,17 @@ export async function POST(request: NextRequest) {
       eventTitle?: string;
       rows?: Array<{ name: string; email: string }>;
     } | undefined;
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role, is_admin, is_faculty, executive_role')
+      .eq('id', user.id)
+      .maybeSingle();
+    const isLeader = isPortalLeader(profile);
     const ctx: IicheAiToolCtx = {
       supabase,
       directory: tryCreateAdminClient() ?? supabase,
       userId: user.id,
+      isLeader,
       userEmail: user.email || '',
       userName: String(user.user_metadata?.full_name || user.user_metadata?.name || user.user_metadata?.display_name || '').trim(),
       origin,
@@ -126,9 +135,9 @@ export async function POST(request: NextRequest) {
       currentEventId: body?.currentEventId ? String(body.currentEventId) : null,
     };
 
-    const { reply, provider, navigate, posterDraft: nextDraft, posterUrl, participantDraft } = await answerIicheAi(
-      history,
-      (name, args) => runIicheAiTool(ctx, name, args),
+    const { reply, provider, navigate, posterDraft: nextDraft, posterUrl, participantDraft } = hideLeaderPages(
+      await answerIicheAi(history, (name, args) => runIicheAiTool(ctx, name, args)),
+      isLeader,
     );
     return NextResponse.json({
       reply,
