@@ -8,18 +8,6 @@ function committeeDisplayName(value: CommitteeRef | undefined, fallback?: string
   return String(value?.name || fallback || '');
 }
 
-export function isGraphicsCommitteeMember(
-  memberships:
-    | { committees?: CommitteeRef; name?: string | null }[]
-    | null
-    | undefined,
-): boolean {
-  return (memberships || []).some((m) => {
-    const name = committeeDisplayName(m.committees, m.name).toLowerCase();
-    return name.includes('graphics') || name.includes('multimedia');
-  });
-}
-
 export function isPrCommitteeMember(
   memberships:
     | { committees?: CommitteeRef; name?: string | null }[]
@@ -48,16 +36,6 @@ export function canSendEventParticipantEmail(
   if (profile.is_faculty === true) return true;
   if (isPortalAdmin(profile)) return true;
   return isPrCommitteeMember(memberships);
-}
-
-export function canEditOtherMemberProfiles(
-  profile: { is_admin?: boolean | null; role?: string | null } | null | undefined,
-  memberships:
-    | { committees?: CommitteeRef; name?: string | null }[]
-    | null
-    | undefined,
-): boolean {
-  return isPortalAdmin(profile) || isGraphicsCommitteeMember(memberships);
 }
 
 export function memberAvatarSrc(

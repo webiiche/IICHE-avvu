@@ -155,10 +155,6 @@ export default function PostersPage() {
       <div className="max-w-3xl mx-auto px-4 py-8 relative z-10">
         <p className="text-sm text-gray-600 mb-6">
           Multimedia uploads the poster. The president or vice president approves it, then faculty approves it.
-          {' '}
-          <Link href="/dashboard/member-profiles" className="text-indigo-600 hover:underline">
-            Add member photos and bios
-          </Link>
         </p>
 
         <div className="premium-panel rounded-2xl p-8 shadow-lg">

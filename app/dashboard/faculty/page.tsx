@@ -496,7 +496,7 @@ export default function FacultyDashboard() {
                 </div>
 
                 {/* Quick Actions */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-8">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
                     <QuickAction
                         title="View All Approvals"
                         icon={<CheckCircle className="w-8 h-8" />}
@@ -511,11 +511,6 @@ export default function FacultyDashboard() {
                         title="View Documents"
                         icon={<FileText className="w-8 h-8" />}
                         onClick={() => router.push('/dashboard/documents')}
-                    />
-                    <QuickAction
-                        title="Admin Panel"
-                        icon={<AlertCircle className="w-8 h-8" />}
-                        onClick={() => router.push('/dashboard/admin')}
                     />
                 </div>
 

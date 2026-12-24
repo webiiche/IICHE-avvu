@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { hasAdminAccess, isPortalAdmin } from '@/lib/permissions';
+import { isPortalAdmin } from '@/lib/permissions';
 import { Users, Calendar, Trophy, DollarSign, UserCheck, MessageSquare, FileText, Power, Settings, Image as ImageIcon, ArrowUpCircle } from 'lucide-react';
 import TestEmailCard from '@/components/TestEmailCard';
 import TestPushNotificationCard from '@/components/TestPushNotificationCard';
@@ -22,7 +22,7 @@ export default async function AdminDashboard() {
     .eq('id', user.id)
     .single();
 
-  if (!profile || !(isPortalAdmin(profile) || (profile as any).is_faculty || hasAdminAccess((profile as any).role))) {
+  if (!isPortalAdmin(profile)) {
     redirect('/dashboard');
   }
 

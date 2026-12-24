@@ -8,7 +8,8 @@ import PageHeader from '@/components/PageHeader';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import { createClient } from '@/lib/supabase/client';
-import { canEditOtherMemberProfiles, memberAvatarSrc } from '@/lib/member-profile-edit';
+import { memberAvatarSrc } from '@/lib/member-profile-edit';
+import { isPortalAdmin } from '@/lib/permissions';
 import { EARLIEST_BIRTH_DATE, birthDateError, latestBirthDate, saveBirthDate } from '@/lib/birth-date';
 
 type MemberRow = {
@@ -72,13 +73,10 @@ export default function MemberProfilesPage() {
       return;
     }
 
-    const [{ data: profile }, { data: memberships }] = await Promise.all([
-      supabase.from('profiles').select('is_admin, role').eq('id', user.id).maybeSingle(),
-      supabase.from('committee_members').select('committees(name)').eq('user_id', user.id),
-    ]);
+    const { data: profile } = await supabase.from('profiles').select('is_admin, role').eq('id', user.id).maybeSingle();
 
-    if (!canEditOtherMemberProfiles(profile, memberships as { committees?: { name?: string } }[])) {
-      toast.error('Only Graphics committee or admins can edit member profiles');
+    if (!isPortalAdmin(profile)) {
+      toast.error('Only admins can edit member profiles');
       router.push('/dashboard');
       return;
     }
