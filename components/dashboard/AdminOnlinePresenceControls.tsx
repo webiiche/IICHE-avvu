@@ -13,7 +13,7 @@ type Row = { id: string; name: string };
  * Portal-wide “who is online” for every signed-in member — shown in DashboardNav and PageHeader.
  */
 export default function AdminOnlinePresenceControls() {
-  const { onlineUserIds, currentUserId, ready } = usePortalPresence();
+  const { onlineUserIds, currentUserId, ready, showOnlinePresence } = usePortalPresence();
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
   const [loadingNames, setLoadingNames] = useState(false);
@@ -47,7 +47,7 @@ export default function AdminOnlinePresenceControls() {
     if (next) void loadNames();
   };
 
-  if (!ready || !currentUserId) return null;
+  if (!ready || !currentUserId || !showOnlinePresence) return null;
 
   return (
     <div className="relative">
