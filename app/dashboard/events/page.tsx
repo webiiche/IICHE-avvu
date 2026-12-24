@@ -1,36 +1,11 @@
-import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
 import PageHeader from '@/components/PageHeader';
 import AnimatedDashboardCard from '@/components/dashboard/AnimatedDashboardCard';
+import EventControlCards from '@/components/dashboard/EventControlCards';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
-import { isEventLogisticsCommittee } from '@/lib/event-logistics';
 import { getKickoffSiteUrl } from '@/lib/kickoff';
-import { isPortalAdmin } from '@/lib/permissions';
-
-export const dynamic = 'force-dynamic';
 
 /** Opened from the sidebar: every event page in one place. */
-export default async function EventsHubPage() {
-  const supabase = await createClient();
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session?.user) redirect('/login');
-  const userId = session.user.id;
-
-  const [{ data: profile }, { data: memberships }, { data: referee }] = await Promise.all([
-    supabase.from('profiles').select('role, is_admin, is_faculty').eq('id', userId).maybeSingle(),
-    supabase.from('committee_members').select('position, committees(name)').eq('user_id', userId),
-    supabase.from('kickoff_referees').select('user_id').eq('user_id', userId).maybeSingle(),
-  ]);
-
-  const canManage =
-    isPortalAdmin(profile) ||
-    profile?.is_faculty === true ||
-    ((memberships || []) as any[]).some((m) => {
-      const committee = Array.isArray(m.committees) ? m.committees[0] : m.committees;
-      return isEventLogisticsCommittee(committee?.name) && ['head', 'co_head'].includes(String(m.position));
-    });
-  const isReferee = !!referee;
-
+export default function EventsHubPage() {
   return (
     <div className="min-h-screen bg-mesh relative overflow-hidden">
       <DashboardAtmosphere />
@@ -69,30 +44,7 @@ export default async function EventsHubPage() {
             iconColor="emerald-600"
             index={3}
           />
-          {(canManage || isReferee) && (
-            <AnimatedDashboardCard
-              href="/dashboard/kickoff"
-              iconName="Trophy"
-              title={canManage ? 'Kickoff Control' : 'Kickoff Referee'}
-              description={canManage ? 'Manage tournament and live scores' : 'Confirm squads and run live match timer'}
-              gradient
-              gradientFrom="green-600"
-              gradientTo="green-700"
-              index={4}
-            />
-          )}
-          {canManage && (
-            <AnimatedDashboardCard
-              href="/dashboard/smashoff"
-              iconName="Trophy"
-              title="Smash Off Control"
-              description="Manage players, matches and live scores"
-              gradient
-              gradientFrom="rose-600"
-              gradientTo="rose-700"
-              index={5}
-            />
-          )}
+          <EventControlCards />
         </div>
       </main>
     </div>

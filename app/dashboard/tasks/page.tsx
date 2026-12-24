@@ -10,6 +10,7 @@ import PageHeader from '@/components/PageHeader';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import { formatPortalDate, formatPortalDateTime } from '@/lib/portal-date';
 import { indexPortalDocument } from '@/lib/portal-document-index';
+import { recallPage, rememberPage } from '@/lib/page-memory';
 import { LOGISTICS_TASK_EVENT_STATUSES, canAssignTasksForEvent, eventLogisticsCommitteeId, isPresidentOrVicePresident, logisticsEventStage } from '@/lib/event-logistics';
 
 export default function TasksPage() {
@@ -51,6 +52,19 @@ export default function TasksPage() {
   async function loadData() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return router.push('/login');
+
+    // Only when the page opens; after a change the remembered list is out of date.
+    const remembered = pageLoading ? recallPage<Record<string, any>>('tasks', user.id) : null;
+    if (remembered) {
+      setUserProfile(remembered.userProfile);
+      setIsExecutive(remembered.isExecutive);
+      setUserCommittees(remembered.userCommittees);
+      setTasks(remembered.tasks);
+      setEvents(remembered.events);
+      setCommittees(remembered.committees);
+      setAllUsers(remembered.allUsers);
+      setPageLoading(false);
+    }
 
     const [{ data: profile }, { data: committeesData }, { data: allUsersData }] = await Promise.all([
       supabase
@@ -144,6 +158,11 @@ export default function TasksPage() {
     setAllUsers((allUsersData || []).filter((u: any) => u?.id && u?.name));
     setPageLoading(false);
   }
+
+  useEffect(() => {
+    if (pageLoading || !userProfile?.id) return;
+    rememberPage('tasks', userProfile.id, { userProfile, isExecutive, userCommittees, tasks, events, committees, allUsers });
+  }, [pageLoading, userProfile, isExecutive, userCommittees, tasks, events, committees, allUsers]);
 
   async function handleAssignTask(e: React.FormEvent) {
     e.preventDefault();

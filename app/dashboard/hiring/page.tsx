@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { Briefcase, Power, RefreshCw } from 'lucide-react';
 import { isPortalAdmin, isPortalLeader } from '@/lib/permissions';
+import { recallPage, rememberPage } from '@/lib/page-memory';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import GradientText from '@/components/react-bits/GradientText';
 import SecondYearHiringBoard, { type HiringApplicant } from '@/components/hiring/SecondYearHiringBoard';
@@ -23,6 +24,7 @@ export default function DashboardHiringPage() {
   const supabase = createClient();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const opened = useRef(false);
   const [isActive, setIsActive] = useState(false);
   const [applications, setApplications] = useState<AppRow[]>([]);
   const [committeeNames, setCommitteeNames] = useState<Record<string, string>>({});
@@ -40,9 +42,29 @@ export default function DashboardHiringPage() {
       return;
     }
 
-    const [{ data: profile }, { data: allowed }] = await Promise.all([
+    const fetchApplications = () =>
+      supabase
+        .from('hiring_applications')
+        .select('*')
+        .is('removed_at', null)
+        .order('created_at', { ascending: false });
+    // Only when the page opens; on a refresh the remembered marks are out of date.
+    const remembered = opened.current ? null : recallPage<{ apps: AppRow[]; names: Record<string, string>; active: boolean; rubric: RubricItem[] }>('hiring', user.id);
+    opened.current = true;
+    if (remembered) {
+      setApplications(remembered.apps);
+      setCommitteeNames(remembered.names);
+      setIsActive(remembered.active);
+      setRubric(remembered.rubric);
+      setLoading(false);
+    }
+    // The database returns applications only to people allowed to see them, so everything can load together.
+    const [{ data: profile }, { data: allowed }, { data: settings }, { data: com }, { data: apps }] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', user.id).single(),
       supabase.rpc('can_access_hiring', { p_uid: user.id }),
+      supabase.from('hiring_settings').select('is_active, rubric').single(),
+      supabase.from('committees').select('id, name').eq('type', 'regular').eq('active', true).order('name'),
+      fetchApplications(),
     ]);
     if (!profile || (profile as { hiring_portal_only?: boolean }).hiring_portal_only) {
       router.push('/hiring/portal');
@@ -64,17 +86,6 @@ export default function DashboardHiringPage() {
 
     setCanToggle(admin);
 
-    const fetchApplications = () =>
-      supabase
-        .from('hiring_applications')
-        .select('*')
-        .is('removed_at', null)
-        .order('created_at', { ascending: false });
-    const [{ data: settings }, { data: com }, { data: apps }] = await Promise.all([
-      supabase.from('hiring_settings').select('is_active, rubric').single(),
-      supabase.from('committees').select('id, name').eq('type', 'regular').eq('active', true).order('name'),
-      fetchApplications(),
-    ]);
     const settingsRow = settings as { is_active?: boolean; rubric?: unknown } | null;
     setIsActive(!!settingsRow?.is_active);
     setRubric(normalizeRubric(settingsRow?.rubric));
@@ -85,6 +96,14 @@ export default function DashboardHiringPage() {
     let list = (apps as AppRow[]) || [];
     setApplications(list);
     setLoading(false);
+    if (apps) {
+      rememberPage('hiring', user.id, {
+        apps: list,
+        names: Object.fromEntries(clist.map((c) => [c.id, c.name])),
+        active: !!settingsRow?.is_active,
+        rubric: normalizeRubric(settingsRow?.rubric),
+      });
+    }
 
     // Slow, and rarely changes anything: show the list first, then refresh it.
     if (admin) {

@@ -7,6 +7,9 @@ import { PortalPresenceContext, type PortalPresenceValue } from '@/components/da
 import MustChangePasswordGate from '@/components/auth/MustChangePasswordGate';
 import { isDemoEmail, isDemoModeClient } from '@/lib/demo';
 
+/** When many members arrive together, redraw the online list once a second instead of once per person. */
+const PRESENCE_REDRAW_MS = 1000;
+
 const CHAT_SETUP_KEY = 'portal-chat-setup';
 
 /** Adds the member to the default chat groups. It is slow and rarely changes anything, so once a day is enough. */
@@ -41,6 +44,13 @@ export default function PortalPresenceProvider({ children }: { children: React.R
     let cancelled = false;
     let idleId: number | undefined;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let redrawId: ReturnType<typeof setTimeout> | undefined;
+
+    const redraw = () => {
+      redrawId = undefined;
+      const ids = Object.keys(channelRef.current?.presenceState() ?? {});
+      setOnlineUserIds((prev) => (prev.size === ids.length && ids.every((id) => prev.has(id)) ? prev : new Set(ids)));
+    };
 
     const connect = () => {
       void (async () => {
@@ -77,8 +87,7 @@ export default function PortalPresenceProvider({ children }: { children: React.R
         channelRef.current = ch;
 
         ch.on('presence', { event: 'sync' }, () => {
-          const state = channelRef.current?.presenceState() ?? {};
-          setOnlineUserIds(new Set(Object.keys(state)));
+          if (!cancelled && redrawId === undefined) redrawId = setTimeout(redraw, PRESENCE_REDRAW_MS);
         }).subscribe(async (status: string) => {
           if (status === 'SUBSCRIBED' && channelRef.current) {
             await channelRef.current.track({ user_id: user.id, online_at: new Date().toISOString() });
@@ -104,6 +113,7 @@ export default function PortalPresenceProvider({ children }: { children: React.R
         window.cancelIdleCallback(idleId);
       }
       if (timeoutId) clearTimeout(timeoutId);
+      if (redrawId) clearTimeout(redrawId);
       if (channelRef.current) {
         supabase.removeChannel(channelRef.current);
         channelRef.current = null;

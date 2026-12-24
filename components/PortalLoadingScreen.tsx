@@ -1,12 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { gsap } from 'gsap';
-import { useGSAP } from '@gsap/react';
+import { useEffect, useState } from 'react';
 import DynamicLogo from '@/components/DynamicLogo';
 import { usePortalName } from '@/components/PortalName';
-
-gsap.registerPlugin(useGSAP);
 
 /** Kept for existing call sites; every loader now uses the same brand screen. */
 export type LoaderVariant = 'home' | 'events' | 'community' | 'resources' | 'updates';
@@ -36,7 +32,6 @@ export default function PortalLoadingScreen({
   fullPage = true,
   className = '',
 }: PortalLoadingScreenProps) {
-  const rootRef = useRef<HTMLDivElement | null>(null);
   const portalName = usePortalName();
   const [theme, setTheme] = useState<'dark' | 'light'>(() => readPortalTheme());
   const [progress, setProgress] = useState(12);
@@ -65,34 +60,11 @@ export default function PortalLoadingScreen({
     return () => window.clearInterval(id);
   }, [message]);
 
-  useGSAP(
-    () => {
-      const root = rootRef.current;
-      if (!root) return;
-      const fade = root.querySelectorAll<HTMLElement>('[data-pl-fade]');
-      const ring = root.querySelector<HTMLElement>('[data-pl-ring]');
-      const bar = root.querySelector<HTMLElement>('[data-pl-bar]');
-      gsap.set(fade, { opacity: 0, y: 10 });
-      gsap.set(ring, { opacity: 0, scale: 0.92 });
-      gsap.to(fade, { opacity: 1, y: 0, duration: 0.45, stagger: 0.06, ease: 'power2.out' });
-      gsap.to(ring, { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out' });
-      if (ring) gsap.to(ring, { rotation: 360, duration: 2.4, ease: 'none', repeat: -1 });
-      if (bar) {
-        gsap.fromTo(
-          bar,
-          { backgroundPosition: '0% 50%' },
-          { backgroundPosition: '100% 50%', duration: 1.6, ease: 'none', repeat: -1 },
-        );
-      }
-    },
-    { scope: rootRef },
-  );
-
   const body = (
-    <div ref={rootRef} className={`pl-root pl-variant-home ${className}`.trim()} role="status" aria-live="polite" aria-busy="true">
-      <div data-pl-fade className="pl-home-brand">
+    <div className={`pl-root pl-variant-home ${className}`.trim()} role="status" aria-live="polite" aria-busy="true">
+      <div className="pl-home-brand">
         <div className="pl-home-logo-wrap">
-          <span data-pl-ring className="pl-home-glow-ring" aria-hidden />
+          <span className="pl-home-glow-ring" aria-hidden />
           <DynamicLogo width={72} height={72} className="pl-logo-img pl-logo-lg" />
         </div>
         <p className="pl-brand-name pl-brand-name-lg">
@@ -110,7 +82,7 @@ export default function PortalLoadingScreen({
         <p className="pl-tagline">IGNITE · INNOVATE · INSPIRE</p>
       </div>
 
-      <div data-pl-fade className="pl-skyline" aria-hidden>
+      <div className="pl-skyline" aria-hidden>
         <svg viewBox="0 0 320 72" className="pl-skyline-svg" fill="none">
           <path
             className="pl-skyline-line"
@@ -120,18 +92,18 @@ export default function PortalLoadingScreen({
         </svg>
       </div>
 
-      <p data-pl-fade className="pl-motto">
+      <p className="pl-motto">
         Engineering Solutions. <span>Sustainable</span> Tomorrow.
       </p>
 
-      <div data-pl-fade className="pl-progress-wrap pl-progress-home">
+      <div className="pl-progress-wrap pl-progress-home">
         <div className="pl-progress-track">
-          <div data-pl-bar className="pl-progress-fill" style={{ width: `${Math.max(progress, 28)}%` }} />
+          <div className="pl-progress-fill" style={{ width: `${Math.max(progress, 28)}%` }} />
         </div>
         <p className="pl-progress-label">{message}</p>
       </div>
 
-      <div data-pl-fade className="pl-init" aria-hidden>
+      <div className="pl-init" aria-hidden>
         <div className="pl-init-track">
           <div className="pl-init-fill" />
         </div>

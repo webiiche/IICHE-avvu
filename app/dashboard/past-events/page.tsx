@@ -12,6 +12,7 @@ import toast from 'react-hot-toast';
 import { EXECUTIVE_COMMITTEE_SYNTHETIC_ID } from '@/lib/user-approval';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import { formatPortalDate } from '@/lib/portal-date';
+import { recallPage, rememberPage } from '@/lib/page-memory';
 
 export default function PastEventsPage() {
     const [events, setEvents] = useState<any[]>([]);
@@ -29,32 +30,40 @@ export default function PastEventsPage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) { router.push('/login'); return; }
 
-        const { data: profile } = await supabase
-            .from('profiles')
-            .select('is_admin, is_faculty, executive_role, committee_members(committee_id)')
-            .eq('id', user.id)
-            .maybeSingle();
+        const remembered = recallPage<{ events: any[]; canRestore: boolean }>('past-events', user.id);
+        if (remembered) {
+            setEvents(remembered.events);
+            setCanRestoreToActive(remembered.canRestore);
+            setLoading(false);
+        }
+
+        const [{ data: profile }, { data, error }] = await Promise.all([
+            supabase
+                .from('profiles')
+                .select('is_admin, is_faculty, executive_role, committee_members(committee_id)')
+                .eq('id', user.id)
+                .maybeSingle(),
+            supabase
+                .from('events')
+                .select('*, committees(name)')
+                .or(`status.eq.completed,and(event_date.lt.${new Date().toISOString()},status.in.(active,in_progress,faculty_approved))`)
+                .order('event_date', { ascending: false }),
+        ]);
 
         const roleStr = profile?.executive_role != null ? String(profile.executive_role).trim() : '';
         const onEcRoster = Array.isArray((profile as any)?.committee_members)
             && (profile as any).committee_members.some(
                 (m: { committee_id?: string }) => m.committee_id === EXECUTIVE_COMMITTEE_SYNTHETIC_ID,
             );
-        setCanRestoreToActive(
-            Boolean(profile?.is_admin || profile?.is_faculty || (roleStr !== '') || onEcRoster),
-        );
-
-        const { data, error } = await supabase
-            .from('events')
-            .select('*, committees(name)')
-            .or(`status.eq.completed,and(event_date.lt.${new Date().toISOString()},status.in.(active,in_progress,faculty_approved))`)
-            .order('event_date', { ascending: false });
+        const canRestore = Boolean(profile?.is_admin || profile?.is_faculty || (roleStr !== '') || onEcRoster);
+        setCanRestoreToActive(canRestore);
 
         if (error) {
             console.error('Past events load failed', error.message);
             toast.error('Could not load past events');
         }
-        setEvents(data || []);
+        if (data) rememberPage('past-events', user.id, { events: data, canRestore });
+        setEvents(data || remembered?.events || []);
         setLoading(false);
     }
 

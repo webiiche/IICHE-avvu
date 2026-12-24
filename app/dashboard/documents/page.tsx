@@ -23,6 +23,7 @@ import {
 } from '@/lib/portal-document-index';
 import { isCurrentOfficePost } from '@/lib/user-approval';
 import { onedriveOpenTargets, type OnedriveAccess } from '@/lib/onedrive-libraries';
+import { recallPage, rememberPage } from '@/lib/page-memory';
 
 type CommitteeRow = { id: string; name: string; active?: boolean | null };
 type EventRow = { id: string; title: string; committee_id?: string | null };
@@ -46,7 +47,17 @@ function fileUrlOf(doc: DocRow) {
   return String(doc.file_url || doc.document_url || '').trim();
 }
 
+type Remembered = {
+  documents: DocRow[];
+  folders: FolderRow[];
+  committees: CommitteeRow[];
+  events: EventRow[];
+  userCommitteeIds: string[];
+  driveAccess: OnedriveAccess | null;
+};
+
 export default function DocumentsPage() {
+  const [userId, setUserId] = useState<string | null>(null);
   const [documents, setDocuments] = useState<DocRow[]>([]);
   const [folders, setFolders] = useState<FolderRow[]>([]);
   const [committees, setCommittees] = useState<CommitteeRow[]>([]);
@@ -191,7 +202,19 @@ export default function DocumentsPage() {
         router.push('/login');
         return;
       }
+      setUserId(user.id);
+      const remembered = recallPage<Remembered>('documents', user.id);
+      if (remembered) {
+        setDocuments(remembered.documents);
+        setFolders(remembered.folders);
+        setCommittees(remembered.committees);
+        setEvents(remembered.events);
+        setUserCommitteeIds(remembered.userCommitteeIds);
+        setDriveAccess(remembered.driveAccess);
+        setPageLoading(false);
+      }
 
+      const library = loadLibrary();
       const [{ data: userComs }, { data: allComs }, { data: profile }] = await Promise.all([
         supabase.from('committee_members').select('committee_id, committees(name)').eq('user_id', user.id),
         supabase.from('committees').select('id, name, active').eq('type', 'regular').order('name'),
@@ -216,8 +239,10 @@ export default function DocumentsPage() {
       });
 
       // Show the library first; filing missing uploads is slow and rarely finds anything.
-      await loadLibrary();
+      await library;
       setPageLoading(false);
+      if (recallPage('documents-filed', user.id)) return;
+      rememberPage('documents-filed', user.id, true);
 
       setSyncing(true);
       try {
@@ -239,6 +264,11 @@ export default function DocumentsPage() {
       }
     })();
   }, [loadLibrary, router, supabase]);
+
+  useEffect(() => {
+    if (!userId || pageLoading) return;
+    rememberPage('documents', userId, { documents, folders, committees, events, userCommitteeIds, driveAccess } satisfies Remembered);
+  }, [userId, pageLoading, documents, folders, committees, events, userCommitteeIds, driveAccess]);
 
   function resetToRoot(tab: 'committees' | 'events' = libraryTab) {
     setLibraryTab(tab);

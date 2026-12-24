@@ -1124,25 +1124,10 @@ html[data-portal-theme='dark'] .text-gradient-warm {
 }
 
 
-/* ========== GLOBAL ANIMATED GRADIENT BACKGROUND ========== */
-@keyframes gradient-shift {
-  0% {
-    background-position: 0% 50%;
-  }
-
-  50% {
-    background-position: 100% 50%;
-  }
-
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
+/* ========== GLOBAL GRADIENT BACKGROUND (still: animating the whole screen slowed phones down) ========== */
 body {
   background: linear-gradient(-45deg, #060606, #111111, #1d1d1d, #101010, #000000);
   background-size: 400% 400%;
-  animation: gradient-shift 20s ease infinite;
   min-height: 100vh;
   overflow-x: hidden;
 }
@@ -1727,6 +1712,19 @@ html.chat-viewport-lock body {
   border-right-color: #84cc16;
   opacity: 0.85;
   box-shadow: 0 0 24px rgba(34, 211, 238, 0.25);
+  animation: pl-ring-spin 2.4s linear infinite;
+}
+
+@keyframes pl-ring-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes portal-text-in {
+  from { opacity: 0; transform: translateY(18px); }
+}
+
+.portal-text-in {
+  animation: portal-text-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .pl-skyline {
@@ -1937,6 +1935,7 @@ html.chat-viewport-lock body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .portal-text-in,
   .pl-home-glow-ring,
   .pl-section-arc,
   .pl-init-fill,
@@ -1990,7 +1989,8 @@ html.chat-viewport-lock body {
   to { transform: translate(24px, -30px) scale(1.06); }
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* Phones redraw every blurred panel above a moving orb, so keep the orbs still there. */
+@media (prefers-reduced-motion: reduce), (hover: none), (max-width: 768px) {
   .rb-gradient-orb-a,
   .rb-gradient-orb-b,
   .rb-gradient-orb-c {

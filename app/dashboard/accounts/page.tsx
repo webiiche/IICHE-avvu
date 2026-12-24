@@ -17,6 +17,7 @@ import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import GradientText from '@/components/react-bits/GradientText';
 import GsapText from '@/components/react-bits/GsapText';
 import { usePortalName } from '@/components/PortalName';
+import { recallPage, rememberPage } from '@/lib/page-memory';
 
 interface Transaction {
   id: string;
@@ -67,10 +68,18 @@ export default function StatementOfAccountsPage() {
       .order('created_at', { ascending: true });
     if (filterYear !== 'all') query = query.eq('year', parseInt(filterYear, 10));
     if (filterEvent !== 'all') query = query.eq('event', filterEvent);
-    const { data: txns } = await query;
-    const { data: summaryData }: { data: any } = await supabase.rpc('get_finance_summary');
-    setTransactions(sortStatementRows(txns || []));
-    if (summaryData && summaryData.length > 0) setSummary(summaryData[0]);
+    const [{ data: txns }, { data: summaryData }, { data: { user } }] = await Promise.all([
+      query,
+      supabase.rpc('get_finance_summary') as PromiseLike<{ data: any }>,
+      supabase.auth.getUser(),
+    ]);
+    const rows = sortStatementRows(txns || []);
+    setTransactions(rows);
+    const total = summaryData?.[0];
+    if (total) setSummary(total);
+    if (user && txns && total && filterYear === 'all' && filterEvent === 'all') {
+      rememberPage('accounts', user.id, { rows, total });
+    }
   }, [supabase, filterYear, filterEvent]);
 
   const renumberLedger = useCallback(async () => {
@@ -99,11 +108,28 @@ export default function StatementOfAccountsPage() {
         return;
       }
 
-      const { data: profile }: { data: any } = await supabase
-        .from('profiles')
-        .select('executive_role, role, is_faculty, is_admin')
-        .eq('id', user.id)
-        .single();
+      const isFirstLoad = !initialLoadDoneRef.current;
+      const remembered = isFirstLoad
+        ? recallPage<{ rows: Transaction[]; total: Summary }>('accounts', user.id)
+        : null;
+      if (remembered) {
+        setTransactions(remembered.rows);
+        setSummary(remembered.total);
+        setLoading(false);
+      } else if (isFirstLoad) {
+        setLoading(true);
+      } else {
+        setTableRefreshing(true);
+      }
+
+      const [{ data: profile }] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('executive_role, role, is_faculty, is_admin')
+          .eq('id', user.id)
+          .single() as PromiseLike<{ data: any }>,
+        fetchStatements(),
+      ]);
 
       if (cancelled) return;
 
@@ -114,17 +140,6 @@ export default function StatementOfAccountsPage() {
 
       // Any signed-in user with a profile may view (RLS also allows all authenticated SELECT).
       setCanManage(canManageStatementOfAccounts(profile));
-
-      const isFirstLoad = !initialLoadDoneRef.current;
-      if (isFirstLoad) {
-        setLoading(true);
-      } else {
-        setTableRefreshing(true);
-      }
-
-      await fetchStatements();
-
-      if (cancelled) return;
 
       initialLoadDoneRef.current = true;
       setLoading(false);

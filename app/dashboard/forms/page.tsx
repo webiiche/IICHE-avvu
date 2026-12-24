@@ -11,6 +11,7 @@ import { publicFormUrl } from '@/lib/form-public-access';
 import PageHeader from '@/components/PageHeader';
 import { canManageForm, canViewFormResponses, isFormTestMode, isFormBeforeStart, isFormPastDeadline } from '@/lib/form-access';
 import { withTimeout } from '@/lib/with-timeout';
+import { recallPage, rememberPage } from '@/lib/page-memory';
 import GradientMesh from '@/components/react-bits/GradientMesh';
 
 const container = {
@@ -88,9 +89,18 @@ export default function FormsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (currentUserId && !loading && forms.length > 0) rememberPage('forms', currentUserId, { forms, profile });
+  }, [currentUserId, loading, forms, profile]);
+
   async function fetchFormsForUser(user: { id: string }) {
-    setLoading(true);
     setCurrentUserId(user.id);
+    const remembered = recallPage<{ forms: any[]; profile: typeof profile }>('forms', user.id);
+    if (remembered) {
+      setForms(remembered.forms);
+      setProfile(remembered.profile);
+    }
+    setLoading(!remembered);
     try {
       type FormRow = {
         id: string;
@@ -152,19 +162,22 @@ export default function FormsPage() {
 
       if (!formsData) {
         if (formsError) toast.error(formsError.message || 'Failed to load forms');
-        setForms([]);
+        if (!remembered) setForms([]);
         return;
       }
 
       // Paint list immediately — counts load in the background
-      const baseRows = formsData.map((f: any) => ({
-        ...f,
-        response_count: 0,
-        live_count: 0,
-        test_count: 0,
-        can_view_responses: true,
-        computed_status: getFormStatus(f),
-      }));
+      const baseRows = formsData.map((f: any) => {
+        const before = remembered?.forms.find((row) => row.id === f.id);
+        return {
+          ...f,
+          response_count: before?.response_count ?? 0,
+          live_count: before?.live_count ?? 0,
+          test_count: before?.test_count ?? 0,
+          can_view_responses: before?.can_view_responses ?? true,
+          computed_status: getFormStatus(f),
+        };
+      });
       setForms(baseRows);
       setLoading(false);
 
@@ -231,7 +244,7 @@ export default function FormsPage() {
     } catch (err) {
       console.error('fetchForms', err);
       toast.error('Could not load forms');
-      setForms([]);
+      if (!remembered) setForms([]);
     } finally {
       setLoading(false);
     }

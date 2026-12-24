@@ -3,6 +3,7 @@
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import { useEffect, useRef, useState, Suspense } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { recallPage, rememberPage } from '@/lib/page-memory';
 import { useRouter, useSearchParams } from 'next/navigation';
 import PageHeader from '@/components/PageHeader';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
@@ -120,9 +121,23 @@ function ProposalsPageClient() {
   useEffect(() => { loadProposals(); }, []);
 
   async function loadProposals() {
-    setPageLoading(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return router.push('/login');
+    // Only when the page opens; after a change the remembered list is out of date.
+    const remembered = pageLoading ? recallPage<Record<string, any>>('proposals', user.id) : null;
+    if (remembered) {
+      setWorkflowConfig(remembered.workflowConfig);
+      setUserProfile(remembered.userProfile);
+      setUserCommittees(remembered.userCommittees);
+      setProposals(remembered.proposals);
+      setEcApprovals(remembered.ecApprovals);
+      setProfilesMap(remembered.profilesMap);
+      if (!defaultFilterApplied.current) {
+        defaultFilterApplied.current = true;
+        if (!searchParams.get('status')) setStatusFilter(defaultStatusFilter(remembered.userProfile));
+      }
+    }
+    setPageLoading(!remembered);
     const [{ data: configData }, { data: profile }, { data }, { data: profiles }] = await Promise.all([
       supabase.from('workflow_config').select('*').eq('workflow_type', 'approval_thresholds').maybeSingle(),
       supabase.from('profiles').select('*, committee_members(position, committee_id)').eq('id', user.id).single(),
@@ -155,6 +170,11 @@ function ProposalsPageClient() {
     }
     setPageLoading(false);
   }
+
+  useEffect(() => {
+    if (pageLoading || !userProfile?.id || proposals.length === 0) return;
+    rememberPage('proposals', userProfile.id, { workflowConfig, userProfile, userCommittees, proposals, ecApprovals, profilesMap });
+  }, [pageLoading, workflowConfig, userProfile, userCommittees, proposals, ecApprovals, profilesMap]);
 
   async function fetchProposalThresholds() {
     const { data } = await supabase.from('workflow_config').select('config').eq('workflow_type', 'approval_thresholds').maybeSingle();
