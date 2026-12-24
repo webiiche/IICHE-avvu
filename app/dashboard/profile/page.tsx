@@ -7,6 +7,7 @@ import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
+import { clearPortalShell, loadPortalShell } from '@/lib/portal-shell';
 import toast from 'react-hot-toast';
 import { Camera, Save } from 'lucide-react';
 import { EARLIEST_BIRTH_DATE, birthDateError, latestBirthDate, saveBirthDate } from '@/lib/birth-date';
@@ -52,19 +53,9 @@ export default function ProfilePage() {
       return;
     }
 
-    const [{ data }, birth] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', user.id).single(),
-      supabase.from('member_birth_dates').select('date_of_birth').eq('user_id', user.id).maybeSingle(),
-    ]);
-
-    if (birth.error) {
-      console.error('Date of birth load error:', birth.error);
-    } else {
-      const saved = birth.data?.date_of_birth || '';
-      setBirthDate(saved);
-      setSavedBirthDate(saved);
-    }
-
+    // The sidebar has usually loaded this already, so the page opens without waiting.
+    const birthRequest = supabase.from('member_birth_dates').select('date_of_birth').eq('user_id', user.id).maybeSingle().then((r) => r);
+    const data = (await loadPortalShell())?.profile;
     if (data) {
       setProfile(data);
       setName((data as any).name);
@@ -72,6 +63,15 @@ export default function ProfilePage() {
       setEmail((data as any).email);
       setDescription((data as any).description || '');
       setPhotoUrl((data as any).avatar_url || '');
+    }
+
+    const birth = await birthRequest;
+    if (birth.error) {
+      console.error('Date of birth load error:', birth.error);
+    } else {
+      const saved = birth.data?.date_of_birth || '';
+      setBirthDate(saved);
+      setSavedBirthDate(saved);
     }
   };
 
@@ -129,6 +129,7 @@ export default function ProfilePage() {
         .eq('id', user.id);
 
       if (error) throw error;
+      clearPortalShell();
 
       if (savedBirthDate !== null && birthDate !== savedBirthDate) {
         await saveBirthDate(supabase, user.id, birthDate);
@@ -237,11 +238,11 @@ export default function ProfilePage() {
                 onChange={(e) => setBirthDate(e.target.value)}
                 className={`${inputClass} disabled:opacity-50`}
               />
-              <p className="mt-1 text-xs text-gray-500">
-                {savedBirthDate === null
-                  ? 'Date of birth is not available right now'
-                  : 'Optional. Only portal members can see this, and the notice board will wish you on your birthday'}
-              </p>
+              {savedBirthDate === null && (
+                <p className="mt-1 text-xs text-gray-500">
+                  Date of birth is not available right now
+                </p>
+              )}
             </div>
 
             <div>
