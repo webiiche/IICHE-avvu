@@ -21,6 +21,7 @@ export default function ProfilePage() {
   const [birthDate, setBirthDate] = useState('');
   // null until loaded, so a failed load can never overwrite a saved date.
   const [savedBirthDate, setSavedBirthDate] = useState<string | null>(null);
+  const [birthDateFailed, setBirthDateFailed] = useState(false);
   const [password, setPassword] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoUrl, setPhotoUrl] = useState('');
@@ -68,6 +69,7 @@ export default function ProfilePage() {
     const birth = await birthRequest;
     if (birth.error) {
       console.error('Date of birth load error:', birth.error);
+      setBirthDateFailed(true);
     } else {
       const saved = birth.data?.date_of_birth || '';
       setBirthDate(saved);
@@ -238,7 +240,7 @@ export default function ProfilePage() {
                 onChange={(e) => setBirthDate(e.target.value)}
                 className={`${inputClass} disabled:opacity-50`}
               />
-              {savedBirthDate === null && (
+              {birthDateFailed && (
                 <p className="mt-1 text-xs text-gray-500">
                   Date of birth is not available right now
                 </p>
