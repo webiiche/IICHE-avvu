@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Camera, Save } from 'lucide-react';
+import { EARLIEST_BIRTH_DATE, birthDateError, latestBirthDate, saveBirthDate } from '@/lib/birth-date';
 
 export default function ProfilePage() {
   const [profile, setProfile] = useState<any>(null);
@@ -16,6 +17,9 @@ export default function ProfilePage() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [description, setDescription] = useState('');
+  const [birthDate, setBirthDate] = useState('');
+  // null until loaded, so a failed load can never overwrite a saved date.
+  const [savedBirthDate, setSavedBirthDate] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoUrl, setPhotoUrl] = useState('');
@@ -48,11 +52,18 @@ export default function ProfilePage() {
       return;
     }
 
-    const { data } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .single();
+    const [{ data }, birth] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', user.id).single(),
+      supabase.from('member_birth_dates').select('date_of_birth').eq('user_id', user.id).maybeSingle(),
+    ]);
+
+    if (birth.error) {
+      console.error('Date of birth load error:', birth.error);
+    } else {
+      const saved = birth.data?.date_of_birth || '';
+      setBirthDate(saved);
+      setSavedBirthDate(saved);
+    }
 
     if (data) {
       setProfile(data);
@@ -77,6 +88,11 @@ export default function ProfilePage() {
   };
 
   const handleSave = async () => {
+    const birthError = birthDateError(birthDate);
+    if (birthError) {
+      toast.error(birthError);
+      return;
+    }
     setLoading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -113,6 +129,11 @@ export default function ProfilePage() {
         .eq('id', user.id);
 
       if (error) throw error;
+
+      if (savedBirthDate !== null && birthDate !== savedBirthDate) {
+        await saveBirthDate(supabase, user.id, birthDate);
+        setSavedBirthDate(birthDate);
+      }
 
       if (email !== profile.email) {
         const { error: emailError } = await supabase.auth.updateUser({
@@ -201,6 +222,26 @@ export default function ProfilePage() {
                 onChange={(e) => setEmail(e.target.value)}
                 className={inputClass}
               />
+            </div>
+
+            <div>
+              <label htmlFor="birth-date" className="block text-sm font-medium text-gray-700 mb-2">Date of Birth</label>
+              <input
+                id="birth-date"
+                type="date"
+                autoComplete="bday"
+                min={EARLIEST_BIRTH_DATE}
+                max={latestBirthDate()}
+                value={birthDate}
+                disabled={savedBirthDate === null}
+                onChange={(e) => setBirthDate(e.target.value)}
+                className={`${inputClass} disabled:opacity-50`}
+              />
+              <p className="mt-1 text-xs text-gray-500">
+                {savedBirthDate === null
+                  ? 'Date of birth is not available right now'
+                  : 'Optional. Only portal members can see this, not the public'}
+              </p>
             </div>
 
             <div>

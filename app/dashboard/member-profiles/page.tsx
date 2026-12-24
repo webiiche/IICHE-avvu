@@ -9,6 +9,7 @@ import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import { createClient } from '@/lib/supabase/client';
 import { canEditOtherMemberProfiles, memberAvatarSrc } from '@/lib/member-profile-edit';
+import { EARLIEST_BIRTH_DATE, birthDateError, latestBirthDate, saveBirthDate } from '@/lib/birth-date';
 
 type MemberRow = {
   id: string;
@@ -31,6 +32,9 @@ export default function MemberProfilesPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [birthDate, setBirthDate] = useState('');
+  // null when they could not be loaded, so saving never overwrites a date we did not see.
+  const [birthDates, setBirthDates] = useState<Record<string, string> | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
@@ -55,6 +59,7 @@ export default function MemberProfilesPage() {
     if (!selected) return;
     setName(selected.name || '');
     setDescription(selected.description || '');
+    setBirthDate(birthDates?.[selected.id] || '');
     setPhotoFile(null);
     setPreviewUrl(null);
   }, [selectedId]);
@@ -78,10 +83,13 @@ export default function MemberProfilesPage() {
       return;
     }
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, name, email, username, description, avatar_url, profile_photo, committee_members(position, committees(name))')
-      .order('name');
+    const [{ data, error }, births] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select('id, name, email, username, description, avatar_url, profile_photo, committee_members(position, committees(name))')
+        .order('name'),
+      supabase.from('member_birth_dates').select('user_id, date_of_birth'),
+    ]);
 
     if (error) {
       toast.error(error.message);
@@ -89,6 +97,12 @@ export default function MemberProfilesPage() {
       return;
     }
 
+    if (births.error) console.error('Date of birth load error:', births.error);
+    setBirthDates(
+      births.error
+        ? null
+        : Object.fromEntries((births.data || []).map((b) => [b.user_id as string, b.date_of_birth as string])),
+    );
     setMembers((data || []) as MemberRow[]);
     setLoading(false);
   }
@@ -111,6 +125,11 @@ export default function MemberProfilesPage() {
 
   async function save() {
     if (!selected) return;
+    const birthError = birthDateError(birthDate);
+    if (birthError) {
+      toast.error(birthError);
+      return;
+    }
     setSaving(true);
     try {
       let avatarPath = selected.avatar_url || '';
@@ -136,6 +155,9 @@ export default function MemberProfilesPage() {
         .eq('id', selected.id);
 
       if (error) throw error;
+      if (birthDates && birthDate !== (birthDates[selected.id] || '')) {
+        await saveBirthDate(supabase, selected.id, birthDate);
+      }
       toast.success(`Updated ${name.trim() || 'member'} profile`);
       setPhotoFile(null);
       await load();
@@ -219,6 +241,23 @@ export default function MemberProfilesPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Full name</label>
                 <input value={name} onChange={(e) => setName(e.target.value)} className="w-full px-4 py-2.5 rounded-xl premium-input border border-white/60 bg-white/70 outline-none" />
+              </div>
+              <div>
+                <label htmlFor="member-birth-date" className="block text-sm font-medium text-gray-700 mb-2">Date of birth</label>
+                <input
+                  id="member-birth-date"
+                  type="date"
+                  autoComplete="off"
+                  min={EARLIEST_BIRTH_DATE}
+                  max={latestBirthDate()}
+                  value={birthDate}
+                  disabled={!birthDates}
+                  onChange={(e) => setBirthDate(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl premium-input border border-white/60 bg-white/70 outline-none disabled:opacity-50"
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  {birthDates ? 'Only portal members can see this, not the public' : 'Date of birth is not available right now'}
+                </p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Bio</label>

@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Mail, Phone, User, Award, Calendar, ArrowLeft } from 'lucide-react';
+import { Mail, Phone, User, Award, Cake, Calendar, ArrowLeft } from 'lucide-react';
 import PortalName from '@/components/PortalName';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import GradientText from '@/components/react-bits/GradientText';
@@ -32,6 +32,17 @@ export default async function PublicProfilePage({ params }: { params: { id: stri
       committee:committees(id, name, type)
     `)
     .eq('user_id', params.id);
+
+  // The database returns this to approved members only.
+  let birthDate: string | null = null;
+  if (isLoggedIn) {
+    const { data: birth } = await (supabase as any)
+      .from('member_birth_dates')
+      .select('date_of_birth')
+      .eq('user_id', params.id)
+      .maybeSingle();
+    birthDate = birth?.date_of_birth ?? null;
+  }
 
   let avatarUrl: string | null = null;
   if (profile.avatar_url) {
@@ -137,6 +148,16 @@ export default async function PublicProfilePage({ params }: { params: { id: stri
                     <a href={`tel:${(profile as any).phone}`} className="text-gray-900 hover:text-teal-700">
                       {(profile as any).phone}
                     </a>
+                  </div>
+                </div>
+              )}
+
+              {birthDate && (
+                <div className="flex items-center gap-3 p-4 bg-white/60 rounded-xl border border-white/80">
+                  <Cake className="w-5 h-5 text-teal-600 shrink-0" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase font-semibold">Date of Birth</p>
+                    <p className="text-gray-900">{formatPortalDate(birthDate)}</p>
                   </div>
                 </div>
               )}
