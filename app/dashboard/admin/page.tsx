@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { isPortalAdmin } from '@/lib/permissions';
-import { Users, Calendar, Trophy, DollarSign, UserCheck, MessageSquare, FileText, Power, Settings, Image as ImageIcon, ArrowUpCircle } from 'lucide-react';
+import { Users, Calendar, Trophy, Gift, DollarSign, UserCheck, MessageSquare, FileText, Power, Settings, Image as ImageIcon, ArrowUpCircle } from 'lucide-react';
 import TestEmailCard from '@/components/TestEmailCard';
 import TestPushNotificationCard from '@/components/TestPushNotificationCard';
 import AdminOnlinePresenceControls from '@/components/dashboard/AdminOnlinePresenceControls';
@@ -80,6 +80,7 @@ export default async function AdminDashboard() {
           <AdminCard href="/dashboard/workflow-config" icon={<Settings />} title="Workflow Config" desc="Configure approval workflows" color="indigo" />
           <AdminCard href="/dashboard/kickoff" icon={<Trophy />} title="Kickoff Control" desc="Tournament management" color="green" />
           <AdminCard href="/dashboard/smashoff" icon={<Trophy />} title="Smash Off Control" desc="Badminton tournament management" color="blue" />
+          <AdminCard href="/dashboard/admin/gifts" icon={<Gift />} title="Gift messages" desc="Christmas gift messages, with sender and receiver" color="pink" />
         </div>
 
         <div className="grid md:grid-cols-2 gap-6">

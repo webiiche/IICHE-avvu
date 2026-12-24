@@ -1,7 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
+
+// Loaded only for members who see the Christmas theme.
+const ChristmasGift = dynamic(() => import('@/components/ChristmasGift'), { ssr: false });
 
 /**
  * Christmas theme effects (additive only — see app/christmas-theme.css for
@@ -55,6 +59,7 @@ export default function ChristmasTheme() {
   const [giftOpen, setGiftOpen] = useState(false);
   const [active, setActive] = useState(false);
   const pathname = usePathname();
+  const closeGift = useCallback(() => setGiftOpen(false), []);
 
   // Signing in or out always ends on another page, so checking on every page change is enough.
   useEffect(() => {
@@ -149,53 +154,7 @@ export default function ChristmasTheme() {
     };
   }, [active]);
 
-  if (!giftOpen) return null;
+  if (!active) return null;
 
-  const closeGift = () => setGiftOpen(false);
-
-  return (
-    <div
-      className="xmas-gift-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Christmas gift"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) closeGift();
-      }}
-    >
-      <div className="xmas-gift-card">
-        <div className="xmas-gift-card-inner" aria-hidden="true" />
-        <button type="button" className="xmas-gift-card-close" aria-label="Close" onClick={closeGift}>
-          ✕
-        </button>
-        <div className="xmas-gift-card-bow" aria-hidden="true">
-          <svg width="72" height="48" viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="xmasGiftCardBow" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#ff7d92" />
-                <stop offset="1" stopColor="#8f0a22" />
-              </linearGradient>
-            </defs>
-            <polygon points="52,42 30,76 44,66 56,78" fill="#8f0a22" />
-            <polygon points="68,42 90,76 76,66 64,78" fill="#8f0a22" />
-            <path d="M56 38 C34 10 6 16 10 34 C13 50 38 52 56 44 Z" fill="url(#xmasGiftCardBow)" stroke="#7d0a20" strokeWidth="1.6" />
-            <path d="M64 38 C86 10 114 16 110 34 C107 50 82 52 64 44 Z" fill="url(#xmasGiftCardBow)" stroke="#7d0a20" strokeWidth="1.6" />
-            <rect x="50" y="30" width="20" height="22" rx="8" fill="#a30d29" stroke="#5c0515" strokeWidth="1.5" />
-          </svg>
-        </div>
-        <h2 className="xmas-gift-card-title">Merry Christmas!</h2>
-        <p className="xmas-gift-card-text">
-          Wishing you a Christmas filled with warmth, laughter and new beginnings.
-        </p>
-        <p className="xmas-gift-card-text">
-          Thank you for being part of the IIChE AVVU SC family. May your holidays be joyful and
-          your New Year bright!
-        </p>
-        <p className="xmas-gift-card-sign">— WEB DEVELOPMENT TEAM —</p>
-        <button type="button" className="xmas-gift-card-ok" onClick={closeGift}>
-          Close Gift
-        </button>
-      </div>
-    </div>
-  );
+  return <ChristmasGift open={giftOpen} onClose={closeGift} />;
 }
