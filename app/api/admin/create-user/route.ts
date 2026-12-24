@@ -9,7 +9,8 @@ const ASSIGNABLE_POSITIONS = new Set(['head', 'co_head', 'member']);
 
 export async function POST(request: Request) {
   try {
-    const denied = await requirePortalAdmin({ allowFaculty: true });
+    // Accounts made here are already approved, and only admins approve new users.
+    const denied = await requirePortalAdmin();
     if (denied) return denied;
 
     const body = await request.json().catch(() => ({}));

@@ -3,6 +3,7 @@
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { isPortalAdmin } from '@/lib/permissions';
 import { useRouter } from 'next/navigation';
 import {
     DollarSign,
@@ -516,11 +517,13 @@ export default function FacultyDashboard() {
 
                 {/* Admin-Level Actions */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
-                    <QuickAction
-                        title="Approve New Users"
-                        icon={<CheckCircle className="w-8 h-8" />}
-                        onClick={() => router.push('/dashboard/admin/approvals')}
-                    />
+                    {isPortalAdmin(profile) && (
+                        <QuickAction
+                            title="Approve New Users"
+                            icon={<CheckCircle className="w-8 h-8" />}
+                            onClick={() => router.push('/dashboard/admin/approvals')}
+                        />
+                    )}
                     <QuickAction
                         title="Manage Tasks"
                         icon={<TrendingUp className="w-8 h-8" />}

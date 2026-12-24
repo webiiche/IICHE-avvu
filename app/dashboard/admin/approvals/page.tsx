@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import ApprovalActions from '@/components/dashboard/ApprovalActions';
+import { isPortalAdmin } from '@/lib/permissions';
 
 export default async function UserApprovalsPage() {
   const supabase = await createClient();
@@ -15,7 +16,7 @@ export default async function UserApprovalsPage() {
     .eq('id', user.id)
     .single();
 
-  if (!profile || ((profile as any).role !== 'super_admin' && (profile as any).role !== 'faculty_advisor' && !(profile as any).is_faculty)) {
+  if (!isPortalAdmin(profile)) {
     redirect('/dashboard');
   }
 

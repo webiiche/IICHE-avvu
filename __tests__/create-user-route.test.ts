@@ -56,6 +56,12 @@ describe('POST /api/admin/create-user', () => {
     expect(state.createUser).not.toHaveBeenCalled();
   });
 
+  it('rejects faculty who are not admins', async () => {
+    state.profile = { is_admin: false, is_faculty: true, role: 'faculty_advisor' };
+    expect((await call()).status).toBe(403);
+    expect(state.createUser).not.toHaveBeenCalled();
+  });
+
   it('refuses privileged roles even for an admin', async () => {
     expect((await call('super_admin')).status).toBe(400);
     expect(state.createUser).not.toHaveBeenCalled();

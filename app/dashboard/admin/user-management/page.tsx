@@ -22,11 +22,13 @@ import { officeBearerChoices } from '@/lib/user-approval';
 import { wingRoleLabel } from '@/lib/chapter';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import { canManageMemberPasswords } from '@/lib/member-password';
+import { isPortalAdmin } from '@/lib/permissions';
 
 export default function UserManagementPage() {
     const [users, setUsers] = useState<any[]>([]);
     const [filteredUsers, setFilteredUsers] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [canApprove, setCanApprove] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [roleFilter, setRoleFilter] = useState<string>('all');
     const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -67,6 +69,7 @@ export default function UserManagementPage() {
             return router.push('/dashboard');
         }
 
+        setCanApprove(isPortalAdmin(profile));
         await loadUsers();
         setLoading(false);
     }
@@ -253,7 +256,7 @@ export default function UserManagementPage() {
             </div>
 
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                {users.filter((u) => !u.approved).length > 0 && (
+                {canApprove && users.filter((u) => !u.approved).length > 0 && (
                     <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                         <span className="font-semibold">{users.filter((u) => !u.approved).length} user(s)</span>{' '}
                         need signup approval (same queue as User Approvals).{' '}

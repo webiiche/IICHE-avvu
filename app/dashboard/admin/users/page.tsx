@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import UserTable from '@/components/dashboard/UserTable';
 import { canManageMemberPasswords } from '@/lib/member-password';
+import { isPortalAdmin } from '@/lib/permissions';
 
 export default async function UserManagementPage() {
   const supabase = await createClient();
@@ -49,7 +50,7 @@ export default async function UserManagementPage() {
       </nav>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {pendingUsers.length > 0 && (
+        {isPortalAdmin(profile) && pendingUsers.length > 0 && (
           <div className="glass rounded-2xl p-6 mb-8 border-l-4 border-amber-500 glow-amber">
             <h2 className="text-xl font-bold text-gradient-warm mb-4">⏳ Pending user sign-ups ({pendingUsers.length})</h2>
             <div className="space-y-3">

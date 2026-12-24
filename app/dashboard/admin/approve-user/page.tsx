@@ -12,6 +12,7 @@ import {
   parseExecutiveOffice,
 } from '@/lib/user-approval';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
+import { isPortalAdmin } from '@/lib/permissions';
 
 function ApproveUserContent() {
   const [user, setUser] = useState<any>(null);
@@ -32,6 +33,15 @@ function ApproveUserContent() {
 
   async function fetchData() {
     if (!userId) return;
+
+    const { data: { user: viewer } } = await supabase.auth.getUser();
+    if (!viewer) return router.replace('/login');
+    const { data: viewerProfile } = await supabase
+      .from('profiles')
+      .select('is_admin, role')
+      .eq('id', viewer.id)
+      .single();
+    if (!isPortalAdmin(viewerProfile)) return router.replace('/dashboard');
 
     const { data: userData } = await supabase.from('profiles').select('*').eq('id', userId).single();
 
