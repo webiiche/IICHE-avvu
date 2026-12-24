@@ -61,7 +61,11 @@ export async function POST() {
       if (pwErr) throw pwErr;
     }
 
-    // Plain member with no admin rights: these credentials are public, and the read-only limit is only in app code.
+    // Plain member with no admin rights. These credentials are public by design
+    // (demo login hands them to any caller), so read-only must not rely on the
+    // browser wrapper alone: middleware blocks demo sessions on all /api writes,
+    // key write routes reject the demo account server-side (lib/demo-guard),
+    // and migration 343 denies demo writes in Postgres RLS as well.
     const { error: profileErr } = await admin.from('profiles').upsert(
       {
         id: demoUserId,

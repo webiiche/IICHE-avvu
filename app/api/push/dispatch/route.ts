@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { sendWebPushToUsers } from '@/lib/push/send-web-push';
+import { rejectDemoUser } from '@/lib/demo-guard';
 
 type DispatchItem = {
   userId: string;
@@ -17,6 +18,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  // The demo account is public: it must never be able to push arbitrary
+  // notifications to members. Normal members use this route (via
+  // portal-notifications-client) after inserting portal notifications, so
+  // non-demo signed-in users keep working; inputs are validated below.
+  const demoDenied = rejectDemoUser(user);
+  if (demoDenied) return demoDenied;
+
   let body: { items?: DispatchItem[]; userIds?: string[]; title?: string; body?: string; url?: string };
   try {
     body = await request.json();
@@ -24,18 +32,44 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
-  const batches: DispatchItem[] = [];
+  const rawItems: DispatchItem[] = [];
 
   if (body.items?.length) {
-    batches.push(...body.items);
+    rawItems.push(...body.items);
   } else if (body.userIds?.length && body.title && body.body) {
     for (const userId of body.userIds) {
-      batches.push({ userId, title: body.title, body: body.body, url: body.url });
+      rawItems.push({ userId, title: body.title, body: body.body, url: body.url });
     }
   }
 
-  if (!batches.length) {
+  if (!rawItems.length) {
     return NextResponse.json({ error: 'Nothing to dispatch' }, { status: 400 });
+  }
+  if (rawItems.length > 1000) {
+    return NextResponse.json({ error: 'Too many recipients in one dispatch' }, { status: 400 });
+  }
+
+  // Validate every item server-side: portal notification links are internal
+  // paths, never external URLs (avoids using push as a phishing channel).
+  const batches: DispatchItem[] = [];
+  for (const item of rawItems) {
+    const userId = typeof item?.userId === 'string' ? item.userId.trim() : '';
+    const title = typeof item?.title === 'string' ? item.title.trim().slice(0, 150) : '';
+    const text = typeof item?.body === 'string' ? item.body.trim().slice(0, 400) : '';
+    if (!userId || !title || !text) continue;
+    const url =
+      typeof item.url === 'string' &&
+      item.url.startsWith('/') &&
+      !item.url.startsWith('//') &&
+      item.url.length <= 500
+        ? item.url
+        : undefined;
+    const tag = typeof item.tag === 'string' ? item.tag.trim().slice(0, 64) || undefined : undefined;
+    batches.push({ userId, title, body: text, url, tag });
+  }
+
+  if (!batches.length) {
+    return NextResponse.json({ error: 'Nothing valid to dispatch' }, { status: 400 });
   }
 
   let sent = 0;

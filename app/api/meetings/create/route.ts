@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { nanoid } from 'nanoid';
 import { sendMeetingInvitationEmails } from '@/lib/send-meeting-invites';
 import { isCoHeadPosition, isHeadPosition } from '@/lib/committee-positions';
+import { rejectDemoUser } from '@/lib/demo-guard';
 
 /** Client may supply the same id shown in the schedule form so preview URL === saved meeting link. */
 const ROOM_ID_PATTERN = /^[A-Za-z0-9_-]{10,64}$/;
@@ -74,6 +75,9 @@ export async function POST(request: Request) {
         if (authError || !user) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
+
+        const demoDenied = rejectDemoUser(user);
+        if (demoDenied) return demoDenied;
 
         const body: CreateMeetingRequest = await request.json();
 

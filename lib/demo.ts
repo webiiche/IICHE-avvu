@@ -6,11 +6,20 @@ export const DEMO_NAME = 'Demo Visitor';
 export const DEMO_FLAG_COOKIE = 'portal-demo';
 export const DEMO_FLAG_LS = 'portal-demo';
 
-/** Default password used when auto-provisioning the demo Auth user (override with DEMO_PASSWORD). */
-export const DEMO_PASSWORD_DEFAULT = 'DemoPortalVisit2026!';
-
+/**
+ * The demo password must come from the DEMO_PASSWORD env var (server-side only,
+ * e.g. Vercel env). Never hardcode a fallback: this repo is public and the demo
+ * login endpoint returns these credentials to any caller by design, so a
+ * committed default is a known credential for anyone. Server-side demo blocks
+ * (middleware + route guards + RLS migration 343) keep the account read-only
+ * even though the password is handed out at demo login.
+ */
 export function getDemoPassword(): string {
-  return process.env.DEMO_PASSWORD || DEMO_PASSWORD_DEFAULT;
+  const password = process.env.DEMO_PASSWORD || '';
+  if (!password) {
+    throw new Error('Demo login is not configured: set DEMO_PASSWORD in the server environment');
+  }
+  return password;
 }
 
 export function isDemoEmail(email?: string | null): boolean {

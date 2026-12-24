@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { isDemoEmail } from '@/lib/demo';
 
 type ProfileGate = {
   hiring_portal_only?: boolean | null;
@@ -10,6 +11,11 @@ type ProfileGate = {
 const AUTH_BUDGET_MS = 2500;
 const GATE_COOKIE = 'iiche_gate';
 const GATE_MAX_AGE = 60 * 10;
+
+// API write routes the public demo account may still call: starting a demo
+// visit, and signing out. Every other /api mutation with a demo session is
+// rejected here (server-side), not just by the browser demo fetch wrapper.
+const DEMO_WRITE_EXEMPT = new Set(['/api/demo/login', '/api/auth/signout']);
 
 function rememberGate(response: NextResponse, userId: string) {
   response.cookies.set(GATE_COOKIE, userId, {
@@ -68,6 +74,47 @@ function needsAuthGate(path: string): boolean {
 
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
+
+  // Demo write guard: the demo login is public, so a demo session must not be
+  // able to mutate anything through ANY /api route (including service-role
+  // backed ones the browser wrapper cannot see). Reads stay untouched: the
+  // demo UI's own data restrictions handle those, and pages need them to load.
+  // Only runs for cookie-bearing writes; unauthenticated calls keep their
+  // existing route-level handling, and a timed-out check fails open to the
+  // route's own auth + demo guards.
+  const isApiWrite =
+    path.startsWith('/api/') &&
+    !['GET', 'HEAD', 'OPTIONS'].includes(request.method) &&
+    !DEMO_WRITE_EXEMPT.has(path);
+  if (isApiWrite && hasSupabaseAuthCookie(request)) {
+    try {
+      if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+        const demoCheckClient = createServerClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL,
+          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+          {
+            cookies: {
+              get(name: string) {
+                return request.cookies.get(name)?.value;
+              },
+              set() {},
+              remove() {},
+            },
+          },
+        );
+        const verified = await withBudget(demoCheckClient.auth.getUser());
+        const demoUser = verified?.data.user ?? null;
+        if (demoUser && isDemoEmail(demoUser.email)) {
+          return NextResponse.json(
+            { error: 'Forbidden: the demo account is read-only' },
+            { status: 403 },
+          );
+        }
+      }
+    } catch {
+      // Fail open to the route handler's own auth checks.
+    }
+  }
 
   // Public form fill: never touch Auth / profiles (avoids Edge stampede + 504).
   if (path === '/forms' || path.startsWith('/forms/')) {

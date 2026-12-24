@@ -89,6 +89,7 @@ function baseMeeting(overrides: Record<string, any> = {}) {
     committee_id: null,
     agenda: 'Discuss progress',
     creator: { name: 'Admin', email: 'admin@test.com' },
+    created_by: 'user-1',
     committee: null,
     ...overrides,
   };
@@ -113,6 +114,45 @@ describe('/api/meetings/send-invites', () => {
 
     const res = await POST(makeRequest({ meetingId: 'meeting-1' }));
     expect(res.status).toBe(401);
+  });
+
+  it('returns 403 for the public demo account and sends nothing', async () => {
+    mockSupabase.auth.getUser.mockResolvedValue({
+      data: { user: { id: 'demo-id', email: 'demo@iiche-avvu.local' } },
+      error: null,
+    });
+    mockFromHandlers = {
+      meetings: () => createQueryBuilder(baseMeeting(), null),
+    };
+
+    const res = await POST(makeRequest({ meetingId: 'meeting-1' }));
+    expect(res.status).toBe(403);
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it('returns 403 for a signed-in user who is not creator, manager or participant', async () => {
+    mockFromHandlers = {
+      meetings: () => createQueryBuilder(baseMeeting({ created_by: 'someone-else', participants: [] }), null),
+      meeting_participants: () => createQueryBuilder([], null),
+      profiles: () => createQueryBuilder([], null),
+    };
+
+    const res = await POST(makeRequest({ meetingId: 'meeting-1' }));
+    expect(res.status).toBe(403);
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it('allows a meeting participant who is not the creator', async () => {
+    mockFromHandlers = {
+      meetings: () =>
+        createQueryBuilder(baseMeeting({ created_by: 'someone-else', participants: ['user-1'] }), null),
+      meeting_participants: () =>
+        createQueryBuilder([{ profiles: { name: 'Alice', email: 'alice@test.com' } }], null),
+    };
+
+    const res = await POST(makeRequest({ meetingId: 'meeting-1' }));
+    expect(res.status).toBe(200);
+    expect(mockSend).toHaveBeenCalled();
   });
 
   it('returns 404 when meeting is not found', async () => {

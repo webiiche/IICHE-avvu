@@ -123,6 +123,17 @@ describe('/api/meetings/create', () => {
             expect(json.error).toBe('Unauthorized');
         });
 
+        it('returns 403 for the public demo account before any meeting write', async () => {
+            mockSupabase.auth.getUser.mockResolvedValue({
+                data: { user: { id: 'demo-id', email: 'demo@iiche-avvu.local' } },
+                error: null,
+            });
+
+            const res = await POST(makeRequest(validBody()));
+            expect(res.status).toBe(403);
+            expect(mockSupabase.from).not.toHaveBeenCalledWith('meetings');
+        });
+
         it('returns 400 when title is missing', async () => {
             const res = await POST(makeRequest(validBody({ title: '' })));
             expect(res.status).toBe(400);
