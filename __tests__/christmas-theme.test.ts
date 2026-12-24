@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isChristmasThemeActive, getISTDateParts } from '@/lib/christmas-theme';
+import { isChristmasDay, isChristmasThemeActive, getISTDateParts } from '@/lib/christmas-theme';
 
 // IST is UTC+5:30, so 25 Dec 23:59 IST = 25 Dec 18:29 UTC.
 describe('christmas theme window (IST)', () => {
@@ -33,5 +33,17 @@ describe('christmas theme window (IST)', () => {
       month: 12,
       day: 26,
     });
+  });
+});
+
+describe('christmas day wish (IST)', () => {
+  it.each([
+    ['2026-12-24T18:29:59Z', false], // 24 Dec 23:59 IST
+    ['2026-12-24T18:30:00Z', true], // 25 Dec 00:00 IST
+    ['2026-12-25T18:29:59Z', true], // 25 Dec 23:59 IST
+    ['2026-12-25T18:30:00Z', false], // 26 Dec 00:00 IST
+    ['2027-12-25T06:00:00Z', false],
+  ])('%s -> %s', (time, expected) => {
+    expect(isChristmasDay(new Date(time))).toBe(expected);
   });
 });

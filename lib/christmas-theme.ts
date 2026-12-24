@@ -36,3 +36,8 @@ export function isChristmasThemeActive(date: Date = new Date()): boolean {
     day <= CHRISTMAS_THEME_END_DAY
   );
 }
+
+/** 25 December 2026 only, from midnight to midnight IST. */
+export function isChristmasDay(date: Date = new Date()): boolean {
+  return isChristmasThemeActive(date) && getISTDateParts(date).day === 25;
+}
