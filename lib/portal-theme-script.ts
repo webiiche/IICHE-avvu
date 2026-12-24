@@ -3,12 +3,13 @@ import { DEMO_FLAG_COOKIE } from '@/lib/demo';
 /**
  * Sets the theme before the first paint, and again on every page change (components/ChristmasTheme.tsx).
  * Christmas (1 to 25 Dec 2026 IST, see lib/christmas-theme.ts) is only for signed-in members. Visitors,
- * the demo, the sign-in pages and all Kickoff and Smash Off pages keep the normal theme, with the light or dark choice saved before Christmas.
+ * the demo, the sign-in pages, forms being filled in and all Kickoff and Smash Off pages keep the normal theme, with the light or dark choice saved before Christmas.
  */
 export const portalThemeScript = `
 (function () {
   function hasChristmas() {
-    if (/^\\/(login|signup|reset-password|(dashboard\\/)?(kickoff|smashoff))(\\/|$)/.test(location.pathname)) return false;
+    if (/^\\/(login|signup|reset-password|forms|(dashboard\\/)?(kickoff|smashoff))(\\/|$)/.test(location.pathname)) return false;
+    if (/^\\/dashboard\\/forms\\/[0-9a-f-]{36}\\/?$/.test(location.pathname)) return false;
     var names = document.cookie.split(';').map(function (c) { return c.trim(); });
     if (names.indexOf('${DEMO_FLAG_COOKIE}=1') >= 0) return false;
     return names.some(function (c) { return /^sb-.+-auth-token(\\.0)?=./.test(c); });

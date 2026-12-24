@@ -39,6 +39,14 @@ describe('portal theme', () => {
     expect(run({ path: '/dashboard/events', cookie: member }).christmas).toBe(true);
   });
 
+  it('keeps a form being filled in normal, but not the form lists', () => {
+    const id = '0a1b2c3d-0000-4000-8000-00000000000f';
+    for (const path of ['/forms/' + id, '/dashboard/forms/' + id]) expect(run({ path, cookie: member }).christmas).toBe(false);
+    for (const path of ['/dashboard/forms', '/dashboard/forms/create', '/dashboard/forms/' + id + '/responses']) {
+      expect(run({ path, cookie: member }).christmas).toBe(true);
+    }
+  });
+
   it('ends after 25 December in India', () => {
     expect(run({ cookie: member, date: '2026-12-25T18:29:00Z' }).christmas).toBe(true);
     expect(run({ cookie: member, date: '2026-12-25T18:31:00Z' }).christmas).toBe(false);
