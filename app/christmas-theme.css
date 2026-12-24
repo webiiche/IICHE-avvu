@@ -113,6 +113,15 @@ html[data-christmas='true'] h3 span {
 html[data-christmas='true'] a .font-bold {
   color: #f5c451 !important;
 }
+/* Card titles inside premium cards/panels: globals.css forces
+   .text-gray-900 to near-white under the dark theme, so this needs
+   higher specificity than that rule to turn the names gold. */
+html[data-christmas='true'][data-portal-theme='dark'] .premium-card .text-gray-900,
+html[data-christmas='true'][data-portal-theme='dark'] .premium-panel .text-gray-900,
+html[data-christmas='true'][data-portal-theme='dark'] .premium-card h3,
+html[data-christmas='true'][data-portal-theme='dark'] .premium-panel h3 {
+  color: #f5c451 !important;
+}
 
 /* Quick-action card icons: red / green / red */
 html[data-christmas='true'] a[href='/dashboard/proposals'] > span > span:first-child {
