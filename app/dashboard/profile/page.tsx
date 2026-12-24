@@ -240,7 +240,7 @@ export default function ProfilePage() {
               <p className="mt-1 text-xs text-gray-500">
                 {savedBirthDate === null
                   ? 'Date of birth is not available right now'
-                  : 'Optional. Only portal members can see this, not the public'}
+                  : 'Optional. Only portal members can see this, and the notice board will wish you on your birthday'}
               </p>
             </div>
 

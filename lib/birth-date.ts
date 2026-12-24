@@ -25,3 +25,43 @@ export async function saveBirthDate(supabase: SupabaseClient, userId: string, va
     : await table.delete().eq('user_id', userId);
   if (error) throw error;
 }
+
+export type BirthdayMember = { id: string; name: string };
+
+/**
+ * Every date of birth whose birthday is today in IST, one per year since 1900.
+ * People born on 29 February are wished on 28 February in other years.
+ */
+export function birthDatesForToday(now: Date = new Date()): string[] {
+  const today = latestBirthDate(now);
+  const thisYear = Number(today.slice(0, 4));
+  const days = [today.slice(5)];
+  if (days[0] === '02-28' && !parsePortalDate(`${thisYear}-02-29`)) days.push('02-29');
+
+  const dates: string[] = [];
+  for (let year = Number(EARLIEST_BIRTH_DATE.slice(0, 4)); year < thisYear; year += 1) {
+    for (const day of days) {
+      const date = `${year}-${day}`;
+      if (parsePortalDate(date)) dates.push(date);
+    }
+  }
+  return dates;
+}
+
+/** Approved members with a birthday today. The birth date itself is not fetched. */
+export async function loadBirthdaysToday(supabase: SupabaseClient): Promise<BirthdayMember[]> {
+  const { data, error } = await supabase
+    .from('member_birth_dates')
+    .select('user_id, member:profiles(name, approved, role)')
+    .in('date_of_birth', birthDatesForToday());
+  if (error) {
+    console.error('Birthday load error:', error);
+    return [];
+  }
+  type Member = { name?: string | null; approved?: boolean | null; role?: string | null };
+  return ((data || []) as { user_id: string; member: Member | Member[] | null }[])
+    .map((row) => ({ id: row.user_id, member: Array.isArray(row.member) ? row.member[0] : row.member }))
+    .filter(({ member }) => !!member?.name?.trim() && (member.approved === true || member.role === 'super_admin'))
+    .map(({ id, member }) => ({ id, name: member!.name!.trim() }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}

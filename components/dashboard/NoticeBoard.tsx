@@ -9,6 +9,7 @@ import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import { formatPortalDate } from '@/lib/portal-date';
 import NoticeApprovalFeed from '@/components/dashboard/NoticeApprovalFeed';
+import { loadBirthdaysToday, type BirthdayMember } from '@/lib/birth-date';
 
 export type Notice = {
   id: string;
@@ -38,6 +39,7 @@ export default function NoticeBoard({ embedded = false, initialNotices }: { embe
   const [posting, setPosting] = useState(false);
   const [message, setMessage] = useState('');
   const [queueCount, setQueueCount] = useState(0);
+  const [birthdays, setBirthdays] = useState<BirthdayMember[]>([]);
 
   async function load(known?: Notice[]) {
     const { data: { user } } = await supabase.auth.getUser();
@@ -62,6 +64,14 @@ export default function NoticeBoard({ embedded = false, initialNotices }: { embe
   useEffect(() => {
     void load(initialNotices);
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadBirthdaysToday(supabase).then((members) => {
+      if (!cancelled) setBirthdays(members);
+    });
+    return () => { cancelled = true; };
+  }, [supabase]);
 
   async function postNotice() {
     const nextTitle = title.trim();
@@ -101,8 +111,21 @@ export default function NoticeBoard({ embedded = false, initialNotices }: { embe
   const noticesBlock = (
     <div className="space-y-3">
       {embedded ? <NoticeApprovalFeed onCount={setQueueCount} /> : null}
+      {birthdays.length > 0 && (
+        <ul className="space-y-3">
+          {birthdays.map((member) => (
+            <li key={member.id} className="premium-panel rounded-2xl p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-indigo-700">Birthday today</p>
+              <h2 className="font-bold text-gray-900 mt-1 break-words">🎂 Happy Birthday, {member.name}!</h2>
+              <p className="text-sm text-gray-800 mt-3 break-words">
+                Wishing you a wonderful day and a great year ahead, from everyone at AIChE and IIChE AVVU SC. 🎉
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
       {notices.length === 0 ? (
-        queueCount === 0 ? <div className="premium-panel rounded-2xl p-4 sm:p-6 text-sm text-gray-500">No notices yet.</div> : null
+        queueCount === 0 && birthdays.length === 0 ? <div className="premium-panel rounded-2xl p-4 sm:p-6 text-sm text-gray-500">No notices yet.</div> : null
       ) : (
         <ul className="space-y-3">
           {notices.map((notice) => (
