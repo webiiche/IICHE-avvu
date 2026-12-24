@@ -10,7 +10,7 @@ import {
   attendanceSlotMismatch,
 } from '@/lib/event-participant-groups';
 import { dummyCheckInPayload, outlookAddressList, participantCampusOutlookEmail, participantCheckInPayload, participantMailFromRosterField, participantMatchesLookup, remainingEmailsAfterSend, resolveParticipantSendEmail } from '@/lib/event-participant-qr';
-import { buildEventParticipantEmail, draftParticipantInviteMessage } from '@/lib/event-participant-email-builder';
+import { CHECK_IN_QR_SRC, buildEventParticipantEmail, draftParticipantInviteMessage } from '@/lib/event-participant-email-builder';
 
 describe('parseBulkParticipantLines', () => {
   it('parses name-only lines and CSV with emails', () => {
@@ -283,16 +283,16 @@ describe('draftParticipantInviteMessage', () => {
     ).toContain('https://example.com/e/1/my-qr');
   });
 
-  it('embeds poster and QR by https URL and has no View event button', () => {
+  it('shows the poster and QR and has no View event button', () => {
     const html = buildEventParticipantEmail({
       event: { id: 'e1', title: 'ACE Orientation' },
       subject: 'Invite',
       bodyHtml: '<p>Hello</p>',
       posterUrl: 'https://example.com/poster.png',
-      checkInQrDataUrl: 'https://example.com/qr.png',
+      checkInQrSrc: CHECK_IN_QR_SRC,
     });
     expect(html).toContain('https://example.com/poster.png');
-    expect(html).toContain('https://example.com/qr.png');
+    expect(html).toContain('src="cid:check-in-qr"');
     expect(html.toLowerCase()).not.toContain('view event');
   });
 });

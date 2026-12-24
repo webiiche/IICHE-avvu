@@ -217,7 +217,19 @@ export type OutlookFileAttachment = {
   filename: string;
   content: Buffer;
   contentType: string;
+  /** Set when the HTML shows this file with src="cid:...". */
+  contentId?: string;
 };
+
+export function toGraphAttachments(files: OutlookFileAttachment[]) {
+  return files.map((file) => ({
+    '@odata.type': '#microsoft.graph.fileAttachment',
+    name: file.filename,
+    contentType: file.contentType,
+    contentBytes: file.content.toString('base64'),
+    ...(file.contentId ? { contentId: file.contentId, isInline: true } : {}),
+  }));
+}
 
 export async function sendOutlookMail(opts: {
   userId: string;
@@ -234,12 +246,7 @@ export async function sendOutlookMail(opts: {
     toRecipients: [{ emailAddress: { address: opts.to } }],
   };
   if (opts.attachments?.length) {
-    message.attachments = opts.attachments.map((file) => ({
-      '@odata.type': '#microsoft.graph.fileAttachment',
-      name: file.filename,
-      contentType: file.contentType,
-      contentBytes: file.content.toString('base64'),
-    }));
+    message.attachments = toGraphAttachments(opts.attachments);
   }
 
   let lastError = 'Failed to send via Outlook';

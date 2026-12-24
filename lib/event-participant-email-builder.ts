@@ -54,6 +54,23 @@ Regards,
 AIChE and IIChE AVVU SC`;
 }
 
+export type EmailFile = { filename: string; content: Buffer; contentType: string; contentId?: string };
+
+const CHECK_IN_QR_CONTENT_ID = 'check-in-qr';
+export const CHECK_IN_QR_SRC = `cid:${CHECK_IN_QR_CONTENT_ID}`;
+
+/**
+ * The QR travels inside the mail, because many inboxes and campus networks block linked images.
+ * The second copy is a normal attachment to open if the inbox still hides the picture.
+ */
+export function checkInQrAttachments(filename: string, png: Buffer): EmailFile[] {
+  const file = { content: png, contentType: 'image/png' };
+  return [
+    { ...file, filename: 'check-in-qr.png', contentId: CHECK_IN_QR_CONTENT_ID },
+    { ...file, filename },
+  ];
+}
+
 export function buildEventParticipantEmail(options: {
   event: {
     id: string;
@@ -63,10 +80,10 @@ export function buildEventParticipantEmail(options: {
   };
   subject: string;
   bodyHtml: string;
-  checkInQrDataUrl?: string;
+  checkInQrSrc?: string;
   posterUrl?: string;
 }): string {
-  const { event, bodyHtml, checkInQrDataUrl, posterUrl } = options;
+  const { event, bodyHtml, checkInQrSrc, posterUrl } = options;
 
   let dateLine = '';
   if (event.event_date) {
@@ -100,10 +117,10 @@ export function buildEventParticipantEmail(options: {
       }
 
       ${
-        checkInQrDataUrl
+        checkInQrSrc
           ? `<div style="text-align:center;margin:24px 0;padding:16px;background:#eef2ff;border-radius:12px;">
         <p style="margin:0 0 12px;font-weight:600;color:#312e81;">Your check-in QR</p>
-        <img src="${checkInQrDataUrl}" alt="Check-in QR" width="220" height="220" style="display:block;margin:0 auto;background:#ffffff;padding:8px;border-radius:8px;" />
+        <img src="${checkInQrSrc}" alt="Check-in QR" width="220" height="220" style="display:block;margin:0 auto;background:#ffffff;padding:8px;border-radius:8px;" />
         <p style="margin:12px 0 0;font-size:13px;color:#4338ca;">Show this at the venue. If the image does not load, open the attached PNG.</p>
       </div>`
           : ''
