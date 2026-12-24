@@ -32,7 +32,7 @@ export default function EventsHubPage() {
             href="/smashoff"
             iconName="Trophy"
             title="Smash Off"
-            description="Badminton tournament · scores and standings"
+            description="Women's badminton · live scores, players & points table"
             iconColor="red-600"
             index={2}
           />

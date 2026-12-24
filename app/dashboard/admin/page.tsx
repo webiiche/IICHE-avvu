@@ -79,6 +79,7 @@ export default async function AdminDashboard() {
           <AdminCard href="/dashboard/proposals" icon={<FileText />} title="All Proposals" desc="View and manage all proposals" color="cyan" />
           <AdminCard href="/dashboard/workflow-config" icon={<Settings />} title="Workflow Config" desc="Configure approval workflows" color="indigo" />
           <AdminCard href="/dashboard/kickoff" icon={<Trophy />} title="Kickoff Control" desc="Tournament management" color="green" />
+          <AdminCard href="/dashboard/smashoff" icon={<Trophy />} title="Smash Off Control" desc="Badminton tournament management" color="blue" />
         </div>
 
         <div className="grid md:grid-cols-2 gap-6">

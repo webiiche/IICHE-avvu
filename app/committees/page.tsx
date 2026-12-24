@@ -54,6 +54,7 @@ export default async function CommitteesPage() {
               <Link href="/committees" className="text-indigo-600 font-medium">Wings</Link>
               <Link href="/events" className="text-gray-600 hover:text-indigo-600 transition">Events</Link>
               <Link href="/kickoff" className="text-gray-600 hover:text-indigo-600 transition">Kickoff</Link>
+              <Link href="/smashoff" className="text-gray-600 hover:text-indigo-600 transition">Smash Off</Link>
               {isLoggedIn ? (
                 <Link href="/dashboard" className="btn-gradient-blue px-4 py-2 rounded-xl font-semibold">Dashboard</Link>
               ) : (

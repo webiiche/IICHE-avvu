@@ -1,0 +1,77 @@
+/* Public Smash Off pages: a badminton court version of the Kick Off site. */
+.smash-site { --line: rgba(190, 225, 255, 0.22); --accent: #ffd84d; --cool: #7fd4ff; min-height: 100vh; display: flex; flex-direction: column; color: #e8f3fc; background: #04172a repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 90px, transparent 90px 180px); }
+.smash-wrap { width: 100%; max-width: 1152px; margin: 0 auto; padding: 0 16px; }
+.smash-main { flex: 1; padding-top: 28px; padding-bottom: 48px; }
+.smash-site h1, .smash-site h2, .smash-site h3, .smash-brand strong, .smash-nav a, .smash-btn { font-family: var(--font-smash), Impact, sans-serif; }
+.smash-site h1, .smash-site h2, .smash-site h3 { color: #ffffff; font-weight: 700; line-height: 1.15; }
+.smash-site h2 { font-size: 21px; }
+.smash-site h3 { font-size: 18px; }
+
+.smash-header { border-bottom: 2px solid var(--line); background: rgba(2, 13, 25, 0.85); padding: 10px 0 12px; }
+.smash-brand { display: inline-flex; align-items: center; gap: 12px; }
+.smash-brand strong { display: block; font-size: 19px; text-transform: uppercase; color: #ffffff; }
+.smash-brand small { display: block; font-size: 11px; color: var(--cool); }
+.smash-shuttle { font-size: 32px; line-height: 1; }
+.smash-navrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.smash-nav { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: rgba(0, 0, 0, 0.35); }
+.smash-nav a { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 8px; font-size: 14px; text-transform: uppercase; color: #d4e7f6; }
+.smash-nav a:hover { background: rgba(255, 255, 255, 0.08); }
+.smash-nav a[aria-current='page'] { background: var(--accent); color: #06233c; }
+.smash-nav svg, .smash-sync svg { width: 15px; height: 15px; }
+.smash-sync { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 600; color: #b9d3e6; }
+.smash-sync.is-live { border-color: #35c98a; color: #7ff0bd; background: rgba(20, 120, 80, 0.3); }
+
+.smash-panel { border: 1px solid var(--line); border-radius: 16px; background: rgba(9, 41, 68, 0.75); padding: 18px 20px; }
+.smash-empty { padding: 34px 20px; text-align: center; color: #a9c3d6; font-size: 14px; }
+.smash-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 22px; border-radius: 12px; font-size: 16px; text-transform: uppercase; color: #06233c; background: var(--accent); }
+.smash-btn:hover { background: #ffe58a; }
+.smash-btn:disabled { opacity: 0.55; }
+.smash-btn.is-ghost { background: rgba(0, 0, 0, 0.45); color: #ffffff; border: 1px solid var(--line); }
+.smash-link { font-size: 13px; color: var(--cool); }
+.smash-link:hover { text-decoration: underline; }
+.smash-kicker { font-size: 13px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); }
+.smash-lead { max-width: 680px; color: #d4e4f1; line-height: 1.6; white-space: pre-line; }
+.smash-chip { display: inline-block; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(0, 0, 0, 0.4); color: #e8f3fc; }
+.smash-chip.is-live { background: #d92121; border-color: #d92121; }
+
+.smash-hero { position: relative; overflow: hidden; border: 2px solid var(--line); border-radius: 24px; padding: 40px 36px; background: linear-gradient(120deg, #05203a, #0a4a68); }
+.smash-hero > * { position: relative; }
+.smash-hero h1 { font-size: clamp(38px, 7vw, 66px); text-transform: uppercase; }
+.smash-court { position: absolute; right: -10px; top: 24px; bottom: 24px; width: 46%; opacity: 0.35; }
+@media (max-width: 767px) { .smash-hero { padding: 26px 20px; } .smash-court { width: 80%; opacity: 0.12; } }
+
+.smash-banner { display: flex; align-items: center; gap: 16px; border-radius: 18px; padding: 18px 22px; color: #3a2700; background: linear-gradient(100deg, #ffd84d, #ffb938); }
+.smash-banner svg { width: 38px; height: 38px; flex: none; }
+.smash-banner p { font-size: 13px; }
+.smash-banner strong { display: block; font-family: var(--font-smash), Impact, sans-serif; font-size: 26px; line-height: 1.2; }
+
+.smash-match { padding: 14px 16px; }
+.smash-match.is-live { border-color: #ff6b6b; }
+.smash-match-meta { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 12px; color: #a9c9df; }
+.smash-badge { flex: none; height: fit-content; padding: 2px 9px; border-radius: 999px; font-weight: 700; background: rgba(255, 255, 255, 0.12); color: #e8f3fc; }
+.smash-badge.is-live { background: #d92121; color: #ffffff; }
+.smash-side { display: flex; align-items: center; gap: 6px; padding: 5px 0; }
+.smash-side-name { flex: 1; min-width: 0; font-weight: 600; color: #e8f3fc; overflow-wrap: anywhere; }
+.smash-side.is-winner .smash-side-name { color: var(--accent); }
+.smash-serving { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; background: var(--accent); color: #06233c; }
+.smash-game { width: 34px; padding: 3px 0; border-radius: 7px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; color: #a9c3d6; background: rgba(0, 0, 0, 0.3); }
+.smash-game.is-won { color: #ffffff; background: rgba(127, 212, 255, 0.28); }
+.smash-game.is-current { color: #06233c; background: #ffffff; }
+.smash-match-note { margin-top: 7px; font-size: 12px; color: #a9c3d6; }
+
+.smash-tablewrap { overflow-x: auto; }
+.smash-tablewrap h3 { margin-bottom: 8px; }
+.smash-tablewrap table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.smash-tablewrap th { padding: 6px; font-size: 12px; font-weight: 600; color: #a9c9df; text-align: center; }
+.smash-tablewrap td { padding: 9px 6px; border-top: 1px solid rgba(190, 225, 255, 0.12); text-align: center; color: #dcebf7; }
+.smash-tablewrap .is-name { text-align: left; font-weight: 600; min-width: 110px; }
+.smash-tablewrap td strong { color: var(--accent); }
+
+.smash-input { width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 15px; color: #ffffff; background: rgba(0, 0, 0, 0.4); }
+.smash-input::placeholder { color: #8eabbf; }
+.smash-label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; color: #cfe2f0; }
+.smash-filter { padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; color: #cfe2f0; }
+.smash-filter[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #06233c; }
+.smash-step { font-family: var(--font-smash), Impact, sans-serif; font-size: 30px; font-weight: 700; color: var(--accent); }
+.smash-footer { border-top: 2px solid var(--line); padding: 22px 16px; text-align: center; font-size: 12px; color: #9db8cb; }
+.smash-site a:focus-visible, .smash-site button:focus-visible, .smash-site input:focus-visible { outline: 3px solid var(--cool); outline-offset: 2px; }

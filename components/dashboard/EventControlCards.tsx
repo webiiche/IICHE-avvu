@@ -7,11 +7,11 @@ import { isEventLogisticsCommittee } from '@/lib/event-logistics';
 import { isPortalAdmin } from '@/lib/permissions';
 import { recallPage, rememberPage } from '@/lib/page-memory';
 
-type Access = { canManage: boolean; isReferee: boolean };
+type Access = { canManage: boolean; isReferee: boolean; isUmpire: boolean };
 
 /** Kickoff and Smash Off controls. Only shows links; the pages and the database check access themselves. */
 export default function EventControlCards() {
-  const [access, setAccess] = useState<Access>({ canManage: false, isReferee: false });
+  const [access, setAccess] = useState<Access>({ canManage: false, isReferee: false, isUmpire: false });
 
   useEffect(() => {
     let cancelled = false;
@@ -22,10 +22,11 @@ export default function EventControlCards() {
       const remembered = recallPage<Access>('event-controls', user.id);
       if (remembered) setAccess(remembered);
 
-      const [{ data: profile, error }, { data: memberships }, { data: referee }] = await Promise.all([
+      const [{ data: profile, error }, { data: memberships }, { data: referee }, { data: umpire }] = await Promise.all([
         supabase.from('profiles').select('role, is_admin, is_faculty').eq('id', user.id).maybeSingle(),
         supabase.from('committee_members').select('position, committees(name)').eq('user_id', user.id),
         supabase.from('kickoff_referees').select('user_id').eq('user_id', user.id).maybeSingle(),
+        supabase.from('smashoff_umpires').select('user_id').eq('user_id', user.id).maybeSingle(),
       ]);
       if (error || cancelled) return;
       const canManage =
@@ -35,7 +36,7 @@ export default function EventControlCards() {
           const committee = Array.isArray(m.committees) ? m.committees[0] : m.committees;
           return isEventLogisticsCommittee(committee?.name) && ['head', 'co_head'].includes(String(m.position));
         });
-      const next = { canManage, isReferee: !!referee };
+      const next = { canManage, isReferee: !!referee, isUmpire: !!umpire };
       rememberPage('event-controls', user.id, next);
       setAccess(next);
     })();
@@ -44,7 +45,7 @@ export default function EventControlCards() {
     };
   }, []);
 
-  const { canManage, isReferee } = access;
+  const { canManage, isReferee, isUmpire } = access;
   return (
     <>
       {(canManage || isReferee) && (
@@ -59,15 +60,15 @@ export default function EventControlCards() {
           index={0}
         />
       )}
-      {canManage && (
+      {(canManage || isUmpire) && (
         <AnimatedDashboardCard
           href="/dashboard/smashoff"
           iconName="Trophy"
-          title="Smash Off Control"
-          description="Manage players, matches and live scores"
+          title={canManage ? 'Smash Off Control' : 'Smash Off Umpire'}
+          description={canManage ? 'Manage tournament and live scores' : 'Run the toss and score matches point by point'}
           gradient
-          gradientFrom="rose-600"
-          gradientTo="rose-700"
+          gradientFrom="blue-600"
+          gradientTo="blue-700"
           index={1}
         />
       )}

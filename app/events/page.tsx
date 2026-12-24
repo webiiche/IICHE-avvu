@@ -26,6 +26,7 @@ export default async function EventsPage() {
               <Link href="/committees" className="text-gray-700 hover:text-blue-600">Wings</Link>
               <Link href="/events" className="text-blue-600 font-medium">Events</Link>
               <Link href="/kickoff" className="text-gray-700 hover:text-blue-600">Kickoff</Link>
+              <Link href="/smashoff" className="text-gray-700 hover:text-blue-600">Smash Off</Link>
               <Link href="/login" className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Login</Link>
             </div>
           </div>
