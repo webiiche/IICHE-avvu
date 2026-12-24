@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { portalThemeScript } from '@/lib/portal-theme-script';
+
+/** Runs the theme script as a browser would and reports what the page looks like. */
+function run({ path = '/', cookie = '', date = '2026-12-24T10:00:00Z', stored = {} as Record<string, string> }) {
+  vi.useFakeTimers({ now: new Date(date) });
+  const attrs: Record<string, string> = {};
+  const localStorage = {
+    getItem: (k: string) => stored[k] ?? null,
+    setItem: (k: string, v: string) => void (stored[k] = v),
+    removeItem: (k: string) => void delete stored[k],
+  };
+  const documentElement = {
+    setAttribute: (k: string, v: string) => void (attrs[k] = v),
+    removeAttribute: (k: string) => void delete attrs[k],
+  };
+  new Function('window', 'document', 'location', 'localStorage', portalThemeScript)({}, { cookie, documentElement }, { pathname: path }, localStorage);
+  return { christmas: attrs['data-christmas'] === 'true', theme: attrs['data-portal-theme'], stored };
+}
+
+const member = 'a=1; sb-abc-auth-token.0=base64-x; sb-abc-auth-token.1=y';
+
+describe('portal theme', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('shows Christmas to signed-in members only', () => {
+    expect(run({ path: '/dashboard', cookie: member }).christmas).toBe(true);
+    expect(run({ path: '/', cookie: 'sb-abc-auth-token=base64-x' }).christmas).toBe(true);
+    expect(run({ path: '/' }).christmas).toBe(false);
+    expect(run({ path: '/login', cookie: member }).christmas).toBe(false);
+    expect(run({ path: '/dashboard', cookie: `${member}; portal-demo=1` }).christmas).toBe(false);
+    expect(run({ path: '/', cookie: 'sb-abc-auth-token-code-verifier=x; sb-abc-auth-token=' }).christmas).toBe(false);
+  });
+
+  it('keeps Kickoff and Smash Off pages normal, also for members', () => {
+    for (const path of ['/kickoff', '/kickoff/schedule', '/smashoff', '/smashoff/me', '/dashboard/kickoff', '/dashboard/smashoff']) {
+      expect(run({ path, cookie: member }).christmas).toBe(false);
+    }
+    expect(run({ path: '/dashboard/events', cookie: member }).christmas).toBe(true);
+  });
+
+  it('ends after 25 December in India', () => {
+    expect(run({ cookie: member, date: '2026-12-25T18:29:00Z' }).christmas).toBe(true);
+    expect(run({ cookie: member, date: '2026-12-25T18:31:00Z' }).christmas).toBe(false);
+  });
+
+  it('gives back the saved light theme after signing out', () => {
+    const stored = { 'portal-theme': 'light-gradient' };
+    expect(run({ cookie: member, stored }).theme).toBe('dark');
+    expect(run({ stored }).theme).toBe('light');
+    expect(stored).toEqual({ 'portal-theme': 'light-gradient' });
+  });
+});

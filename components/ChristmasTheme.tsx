@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { isChristmasThemeActive } from '@/lib/christmas-theme';
+import { usePathname } from 'next/navigation';
 
 /**
  * Christmas theme effects (additive only — see app/christmas-theme.css for
  * the stylesheet half). This component handles the two bits CSS cannot do:
  * the falling snow canvas and the gift box placed after "SC" in the portal
- * title. It only runs inside the seasonal window (lib/christmas-theme.ts);
- * outside it, it renders nothing and cleans up after itself, leaving the
+ * title. It only runs for signed-in members inside the seasonal window
+ * (lib/portal-theme-script.ts); otherwise it renders nothing and cleans up after itself, leaving the
  * original portal exactly as it was.
  */
 
@@ -53,18 +53,22 @@ function removeGiftAfterSC(): void {
 
 export default function ChristmasTheme() {
   const [giftOpen, setGiftOpen] = useState(false);
+  const [active, setActive] = useState(false);
+  const pathname = usePathname();
+
+  // Signing in or out always ends on another page, so checking on every page change is enough.
+  useEffect(() => {
+    const apply = (window as { applyPortalTheme?: () => boolean }).applyPortalTheme;
+    setActive(apply?.() ?? false);
+  }, [pathname]);
 
   useEffect(() => {
-    if (!isChristmasThemeActive()) {
+    if (!active) {
       setGiftOpen(false);
-      delete document.documentElement.dataset.christmas;
       removeGiftAfterSC();
       document.getElementById(SNOW_CANVAS_ID)?.remove();
       return;
     }
-
-    document.documentElement.dataset.christmas = 'true';
-    document.documentElement.setAttribute('data-portal-theme', 'dark');
 
     const openGift = () => setGiftOpen(true);
     ensureGiftAfterSC(openGift);
@@ -80,7 +84,6 @@ export default function ChristmasTheme() {
         retries.forEach((id) => window.clearTimeout(id));
         observer.disconnect();
         removeGiftAfterSC();
-        delete document.documentElement.dataset.christmas;
       };
     }
 
@@ -135,7 +138,6 @@ export default function ChristmasTheme() {
         observer.disconnect();
         canvas.remove();
         removeGiftAfterSC();
-        delete document.documentElement.dataset.christmas;
       };
     }
 
@@ -144,9 +146,8 @@ export default function ChristmasTheme() {
         observer.disconnect();
       canvas.remove();
       removeGiftAfterSC();
-      delete document.documentElement.dataset.christmas;
     };
-  }, []);
+  }, [active]);
 
   if (!giftOpen) return null;
 
