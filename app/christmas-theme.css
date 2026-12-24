@@ -7,18 +7,16 @@
  * (1–25 Dec 2026 IST, see lib/christmas-theme.ts). Outside that window no
  * rule here applies and the original portal theme is untouched.
  *
- * Background photo: public/christmas-bg.jpg — Christmas tree with red/gold
- * ornaments and gifts (Unsplash). It sits on .bg-mesh::before with a slight
- * blur so it reads as a distant festive backdrop, then a red-to-green
- * gradient tint is blended over it everywhere (main area, top header and
- * the Alerts/Profile sidebar share the same treatment).
+ * Background: deep dark red-to-green gradients only (no photo), applied
+ * everywhere (main area, top header and the Alerts/Profile sidebar share
+ * the same treatment).
  */
 
 html[data-christmas='true'] body {
   background: linear-gradient(120deg, #450a0a, #052e1b) !important;
 }
 
-/* Blurred real Christmas-tree photo behind the whole app */
+/* Dark red-green gradient backdrop behind the whole app */
 html[data-christmas='true'] .bg-mesh {
   position: relative;
   isolation: isolate;
@@ -34,12 +32,7 @@ html[data-christmas='true'] .bg-mesh::before {
   background-image:
     radial-gradient(800px 420px at 12% 0%, rgba(165, 20, 45, 0.30), transparent 60%),
     radial-gradient(850px 520px at 92% 100%, rgba(20, 154, 82, 0.32), transparent 60%),
-    linear-gradient(120deg, rgba(92, 7, 22, 0.48) 0%, rgba(23, 52, 120, 0.22) 45%, rgba(3, 25, 14, 0.42) 100%),
-    url('/christmas-bg.jpg');
-  background-size: cover;
-  background-position: center 35%;
-  background-repeat: no-repeat;
-  filter: blur(4px) brightness(0.84) saturate(1.08);
+    linear-gradient(120deg, rgba(92, 7, 22, 0.48) 0%, rgba(23, 52, 120, 0.22) 45%, rgba(3, 25, 14, 0.42) 100%);
 }
 
 /* Light theme removed for everyone while the Christmas theme is active.
@@ -48,14 +41,10 @@ html[data-christmas='true'] button[title^='Switch to'] {
   display: none !important;
 }
 
-/* Left sidebar (Alerts / Profile / Forms / …): same red-to-green photo mix,
+/* Left sidebar (Alerts / Profile / Forms / …): same red-to-green mix,
    gold text, icons alternating gold / green. */
 html[data-christmas='true'] aside {
-  background-image:
-    linear-gradient(180deg, rgba(92, 7, 22, 0.88) 0%, rgba(42, 4, 8, 0.85) 32%, rgba(3, 25, 14, 0.82) 68%, rgba(15, 107, 58, 0.8) 100%),
-    url('/christmas-bg.jpg') !important;
-  background-size: cover !important;
-  background-position: center !important;
+  background-image: linear-gradient(180deg, rgba(92, 7, 22, 0.88) 0%, rgba(42, 4, 8, 0.85) 32%, rgba(3, 25, 14, 0.82) 68%, rgba(15, 107, 58, 0.8) 100%) !important;
   border-right: 3px solid #f5c451 !important;
 }
 html[data-christmas='true'] aside,
@@ -73,13 +62,9 @@ html[data-christmas='true'] aside button:nth-of-type(even) svg {
   color: #7bf1a8 !important;
 }
 
-/* Top sticky bar (demo banner on dashboard pages): same red-green photo mix */
+/* Top sticky bar (demo banner on dashboard pages): same red-green mix */
 html[data-christmas='true'] .sticky.top-0 {
-  background-image:
-    linear-gradient(90deg, rgba(92, 7, 22, 0.62), rgba(3, 25, 14, 0.58)),
-    url('/christmas-bg.jpg') !important;
-  background-size: cover !important;
-  background-position: center !important;
+  background-image: linear-gradient(90deg, rgba(92, 7, 22, 0.62), rgba(3, 25, 14, 0.58)) !important;
   border-bottom: 3px dashed #f5c451;
 }
 
@@ -143,15 +128,11 @@ html[data-christmas='true'] button[aria-label^='25/12/2026'] {
 }
 
 /* Unified dark red-green surfaces from the start (login card, glass panels,
-   premium cards): every surface uses the same deep red-to-green tint over
-   the Christmas photo, so no page feels patched-on. */
+   premium cards): every surface uses the same deep red-to-green tint, so
+   no page feels patched-on. */
 html[data-christmas='true'] .glass-strong,
 html[data-christmas='true'] .glass {
-  background-image:
-    linear-gradient(145deg, rgba(92, 7, 22, 0.88), rgba(3, 25, 14, 0.88)),
-    url('/christmas-bg.jpg') !important;
-  background-size: cover !important;
-  background-position: center !important;
+  background-image: linear-gradient(145deg, rgba(92, 7, 22, 0.88), rgba(3, 25, 14, 0.88)) !important;
   border: 2px solid #f5c451 !important;
   box-shadow: 0 20px 45px rgba(0, 0, 0, 0.5) !important;
 }
