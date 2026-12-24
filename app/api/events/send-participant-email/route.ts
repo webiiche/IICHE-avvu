@@ -52,8 +52,10 @@ async function uploadPublicPng(
   path: string,
   png: Buffer,
 ): Promise<string> {
-  const storage = tryCreateAdminClient() ?? supabase;
-  const { error } = await storage.storage.from('event-documents').upload(path, png, {
+  const admin = tryCreateAdminClient();
+  // Without the server key, members cannot replace a QR someone else uploaded, so use a new file name.
+  const filePath = admin ? path : path.replace(/\.png$/, `-${crypto.randomUUID()}.png`);
+  const { error } = await (admin ?? supabase).storage.from('event-documents').upload(filePath, png, {
     contentType: 'image/png',
     upsert: true,
   });
@@ -61,7 +63,7 @@ async function uploadPublicPng(
     console.error('[send-participant-email] qr upload', error.message);
     return '';
   }
-  return publicEventDocumentUrl(path);
+  return publicEventDocumentUrl(filePath);
 }
 
 function posterMime(path: string): string {
