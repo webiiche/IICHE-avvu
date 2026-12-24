@@ -68,16 +68,16 @@ export default function ChristmasTheme() {
       resize();
       window.addEventListener('resize', resize);
 
-      const flakes = Array.from({ length: 130 }, () => ({
+      const flakes = Array.from({ length: 45 }, () => ({
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height,
-        r: Math.random() * 2.2 + 0.8,
-        s: Math.random() * 1.1 + 0.4,
+        r: Math.random() * 1.6 + 0.6,
+        s: Math.random() * 0.7 + 0.25,
       }));
 
       const loop = () => {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = 'rgba(255,255,255,.92)';
+        ctx.fillStyle = 'rgba(255,255,255,.65)';
         for (const flake of flakes) {
           ctx.beginPath();
           ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);

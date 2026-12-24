@@ -141,3 +141,32 @@ html[data-christmas='true'] button[aria-label^='25/12/2026'] {
   border: 2px solid #f5c451 !important;
   box-shadow: 0 0 14px rgba(245, 196, 81, 0.55) !important;
 }
+
+/* Unified dark red-green surfaces from the start (login card, glass panels,
+   premium cards): every surface uses the same deep red-to-green tint over
+   the Christmas photo, so no page feels patched-on. */
+html[data-christmas='true'] .glass-strong,
+html[data-christmas='true'] .glass {
+  background-image:
+    linear-gradient(145deg, rgba(92, 7, 22, 0.88), rgba(3, 25, 14, 0.88)),
+    url('/christmas-bg.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+  border: 2px solid #f5c451 !important;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.5) !important;
+}
+html[data-christmas='true'] .premium-card,
+html[data-christmas='true'] .premium-panel {
+  background-image: linear-gradient(145deg, rgba(92, 7, 22, 0.55), rgba(3, 25, 14, 0.6)) !important;
+  border-color: rgba(245, 196, 81, 0.55) !important;
+}
+/* Primary buttons (e.g. login Sign In): dark red-to-green with gold edge */
+html[data-christmas='true'] .btn-gradient-blue {
+  background: linear-gradient(90deg, #66081c, #b91c30 45%, #0f6b3a) !important;
+  border: 2px solid #f5c451 !important;
+  color: #ffffff !important;
+}
+/* Login page title link (a[href="/"]) in gold like the dashboard header */
+html[data-christmas='true'] a[href='/'] span {
+  color: #f5c451 !important;
+}
