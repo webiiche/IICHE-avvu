@@ -100,16 +100,17 @@ html[data-christmas='true'] a[href='/dashboard'] img {
     0 6px 14px rgba(0, 0, 0, 0.45) !important;
 }
 
-/* Headings and card/tab names in gold */
-html[data-christmas='true'] main h1,
-html[data-christmas='true'] main h2,
-html[data-christmas='true'] main h3,
-html[data-christmas='true'] main h1 span,
-html[data-christmas='true'] main h2 span,
-html[data-christmas='true'] main h3 span {
+/* Headings and card/tab names in gold (portal-wide: dashboard content is
+   not wrapped in a <main> element, so selectors must not require one) */
+html[data-christmas='true'] h1,
+html[data-christmas='true'] h2,
+html[data-christmas='true'] h3,
+html[data-christmas='true'] h1 span,
+html[data-christmas='true'] h2 span,
+html[data-christmas='true'] h3 span {
   color: #f5c451 !important;
 }
-html[data-christmas='true'] main a .font-bold {
+html[data-christmas='true'] a .font-bold {
   color: #f5c451 !important;
 }
 
