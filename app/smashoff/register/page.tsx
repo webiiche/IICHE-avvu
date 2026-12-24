@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { smashoffFormat } from '@/lib/smashoff';
 import Link from 'next/link';
+import SmashLink from '@/components/smashoff/SmashLink';
 import { ArrowRight, Users } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useSmashoff } from '@/components/smashoff/SmashoffData';
@@ -59,7 +60,7 @@ export default function SmashoffRegisterPage() {
           {!open ? (
             <p className="smash-chip !text-sm">Registration is closed right now.</p>
           ) : form ? (
-            <Link href={`/forms/${form.id}`} className="smash-btn">
+            <Link href={`/forms/${form.id}`} target="_top" className="smash-btn">
               {fee ? `Register & pay ${fee}` : 'Register'} <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
           ) : done ? (
@@ -76,9 +77,9 @@ export default function SmashoffRegisterPage() {
             </form>
           )}
         </div>
-        <Link href="/smashoff/players" className="smash-link mt-5 inline-flex items-center gap-1.5">
+        <SmashLink href="/smashoff/players" className="smash-link mt-5 inline-flex items-center gap-1.5">
           <Users className="h-4 w-4" aria-hidden /> See who has registered ({players.length})
-        </Link>
+        </SmashLink>
       </section>
       <div className="grid gap-4 md:grid-cols-3">
         {steps.map(([title, text], i) => (

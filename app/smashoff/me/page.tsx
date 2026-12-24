@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import SmashLink from '@/components/smashoff/SmashLink';
 import { createClient } from '@/lib/supabase/client';
 import { useSmashoff } from '@/components/smashoff/SmashoffData';
 import SmashoffMatchCard from '@/components/smashoff/SmashoffMatchCard';
@@ -96,7 +97,7 @@ export default function SmashoffMePage() {
       {!reg ? (
         <div className="smash-panel smash-empty">
           <p>This login has no Smash Off registration.</p>
-          <Link href="/smashoff/register" className="smash-btn mt-4">Register</Link>
+          <SmashLink href="/smashoff/register" className="smash-btn mt-4">Register</SmashLink>
         </div>
       ) : (
         <>

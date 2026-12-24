@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import SmashLink from '@/components/smashoff/SmashLink';
 import { ArrowRight, CalendarDays, ClipboardList, MapPin, Star, Trophy, Users } from 'lucide-react';
 import { formatPortalDateTime } from '@/lib/portal-date';
 import { SMASHOFF_CATEGORY, SMASHOFF_HOSTS, smashoffFormat } from '@/lib/smashoff';
@@ -72,13 +72,13 @@ export default function SmashoffHomePage() {
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           {canRegister && (
-            <Link href="/smashoff/register" className="smash-btn">
+            <SmashLink href="/smashoff/register" className="smash-btn">
               <ClipboardList className="h-4 w-4" aria-hidden /> Register{form && form.fee_paise > 0 ? ` · ₹${form.fee_paise / 100}` : ''}
-            </Link>
+            </SmashLink>
           )}
-          <Link href="/smashoff/schedule" className="smash-btn is-ghost">
+          <SmashLink href="/smashoff/schedule" className="smash-btn is-ghost">
             Fixtures &amp; scores <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
+          </SmashLink>
         </div>
       </section>
 
@@ -93,7 +93,7 @@ export default function SmashoffHomePage() {
         <section className="space-y-3">
           <div className="flex items-baseline justify-between">
             <h2>Upcoming matches</h2>
-            <Link href="/smashoff/schedule" className="smash-link">All fixtures →</Link>
+            <SmashLink href="/smashoff/schedule" className="smash-link">All fixtures →</SmashLink>
           </div>
           {upcoming.length === 0 && <div className="smash-panel smash-empty">No upcoming matches scheduled yet.</div>}
           {upcoming.map((m) => <SmashoffMatchCard key={m.id} match={m} />)}
@@ -103,7 +103,7 @@ export default function SmashoffHomePage() {
         <section className="space-y-3">
           <div className="flex items-baseline justify-between">
             <h2>Points table</h2>
-            <Link href="/smashoff/standings" className="smash-link">Full table →</Link>
+            <SmashLink href="/smashoff/standings" className="smash-link">Full table →</SmashLink>
           </div>
           <SmashoffTable limit={5} />
         </section>

@@ -19,7 +19,7 @@ import { isPortalAdmin } from '@/lib/permissions';
 import { createPlayerForm, parseFee, saveFormFee } from '@/lib/registration-fee';
 import { formatPortalDateTime } from '@/lib/portal-date';
 import {
-  computeSmashoffStandings, formatSmashoffGames, knockoutStage, matchSlots, roundRobinPairs, smashoffStageLabel, withByeLast,
+  SMASHOFF_SITE_URL, computeSmashoffStandings, formatSmashoffGames, knockoutStage, matchSlots, roundRobinPairs, smashoffStageLabel, withByeLast,
   type SmashoffMatch, type SmashoffPlayer, type SmashoffSettings, type SmashoffStage,
 } from '@/lib/smashoff';
 import { createClient } from '@/lib/supabase/client';
@@ -266,7 +266,7 @@ function ControlPanel({ isManager, isAdmin }: { isManager: boolean; isAdmin: boo
             <Trophy className="w-6 h-6" /> Smash Off Control Panel
           </h1>
           <div className="flex flex-wrap items-center gap-3">
-            <a href="/smashoff" target="_blank" rel="noreferrer" className="px-3.5 py-2 rounded-xl bg-white/80 border border-indigo-200 text-indigo-700 text-sm font-semibold hover:bg-white transition">
+            <a href={SMASHOFF_SITE_URL} target="_blank" rel="noreferrer" className="px-3.5 py-2 rounded-xl bg-white/80 border border-indigo-200 text-indigo-700 text-sm font-semibold hover:bg-white transition">
               Open Public Site ↗
             </a>
             {isAdmin && (
@@ -418,7 +418,7 @@ function SetupTab({
   const showQr = async () => {
     try {
       const QRCode = (await import('qrcode')).default;
-      setQr(await QRCode.toDataURL(`${window.location.origin}/smashoff`, { width: 640, margin: 2 }));
+      setQr(await QRCode.toDataURL(SMASHOFF_SITE_URL, { width: 640, margin: 2 }));
     } catch {
       toast.error('Could not make the QR code');
     }
@@ -532,7 +532,7 @@ function SetupTab({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => navigator.clipboard.writeText(`${window.location.origin}/smashoff`).then(() => toast.success('Link copied'), () => toast.error('Could not copy the link'))}
+            onClick={() => navigator.clipboard.writeText(SMASHOFF_SITE_URL).then(() => toast.success('Link copied'), () => toast.error('Could not copy the link'))}
             className="px-4 py-2 rounded-xl bg-white border border-indigo-200 text-indigo-700 text-sm font-semibold inline-flex items-center gap-2"
           >
             <Copy className="w-4 h-4" /> Copy link

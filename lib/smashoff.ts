@@ -1,6 +1,14 @@
 /** Smash Off: women's singles badminton. Shared types, scoring rules and labels. The database (348) enforces the same rules. */
 
+/** Smash Off's own public address (see next.config.js). */
+export const SMASHOFF_SITE_URL = 'https://smashoff.iicheavvu.in';
+
 export const SMASHOFF_HOSTS = 'Aagneya Club with IIChE AVVU Student Chapter';
+
+/** "/smashoff/players" is "/players" on Smash Off's own address. */
+export function smashoffPath(path: string, ownSite: boolean): string {
+  return ownSite ? path.replace(/^\/smashoff/, '') || '/' : path;
+}
 
 /** "First to 3 sets, 20 points a set" */
 export function smashoffFormat(s: { best_of: number; game_points: number }): string {

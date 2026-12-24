@@ -8,6 +8,7 @@ import { DEMO_FLAG_COOKIE } from '@/lib/demo';
 export const portalThemeScript = `
 (function () {
   function hasChristmas() {
+    if (/^smashoff\\./.test(location.hostname)) return false;
     if (/^\\/(login|signup|reset-password|forms|(dashboard\\/)?(kickoff|smashoff))(\\/|$)/.test(location.pathname)) return false;
     if (/^\\/dashboard\\/forms\\/[0-9a-f-]{36}\\/?$/.test(location.pathname)) return false;
     var names = document.cookie.split(';').map(function (c) { return c.trim(); });
