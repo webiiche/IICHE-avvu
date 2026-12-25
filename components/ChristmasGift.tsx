@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatPortalDateTime } from '@/lib/portal-date';
 import { createClient } from '@/lib/supabase/client';
 
@@ -8,7 +8,7 @@ type Gift = { id: string; message: string; to_everyone: boolean; created_at: str
 type Person = { id: string; name: string; username: string | null };
 type Step = 'home' | 'pick' | 'write' | 'sent';
 
-const REFRESH_MS = 60_000;
+const REFRESH_MS = 10 * 60_000;
 const EVERYONE: Person = { id: '', name: 'Everyone', username: null };
 
 /** The Christmas gift box: the greeting, gifts received, and sending a gift. The database never sends the sender's name here. */
@@ -28,10 +28,14 @@ export default function ChristmasGift({ open, onClose }: { open: boolean; onClos
     if (Array.isArray(data)) setGifts(data as Gift[]);
   }, [supabase]);
 
-  // Look for new gifts once a minute while the page is on the screen.
+  // Look for new gifts every ten minutes while the page is on the screen. Every open portal page does this,
+  // so switching back to the tab must not ask again sooner.
+  const lastCheck = useRef(0);
   useEffect(() => {
     const check = () => {
-      if (!document.hidden) void load();
+      if (document.hidden || Date.now() - lastCheck.current < REFRESH_MS - 1000) return;
+      lastCheck.current = Date.now();
+      void load();
     };
     check();
     const timer = window.setInterval(check, REFRESH_MS);
@@ -53,7 +57,8 @@ export default function ChristmasGift({ open, onClose }: { open: boolean; onClos
     if (!open) return;
     setStep('home');
     setError('');
-  }, [open]);
+    void load();
+  }, [open, load]);
 
   const close = useCallback(() => {
     const newest = gifts[0]?.created_at;
