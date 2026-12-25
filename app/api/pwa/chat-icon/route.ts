@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentLogo } from '@/lib/logo-utils-server';
 import { DEFAULT_PORTAL_LOGO } from '@/lib/logo-utils';
-import { logoMimeType } from '@/lib/pwa-icons';
+import { logoMimeType, PWA_ICON_CACHE } from '@/lib/pwa-icons';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -46,7 +46,7 @@ export async function GET(request: Request) {
   return new NextResponse(svg, {
     headers: {
       'Content-Type': 'image/svg+xml; charset=utf-8',
-      'Cache-Control': 'no-store, max-age=0',
+      'Cache-Control': PWA_ICON_CACHE,
     },
   });
 }

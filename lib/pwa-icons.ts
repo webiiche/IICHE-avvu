@@ -15,6 +15,9 @@ export function logoMimeType(logoUrl: string): string {
 export const PWA_ICON_URL = '/api/pwa/icon';
 export const CHAT_PWA_ICON_URL = '/api/pwa/chat-icon';
 
+/** Every page asks for the icon, so the network keeps it: a new logo shows within about ten minutes. */
+export const PWA_ICON_CACHE = 'public, max-age=600, s-maxage=600, stale-while-revalidate=86400';
+
 export function buildPwaManifestIcons(): MetadataRoute.Manifest['icons'] {
   return [
     {
