@@ -7,7 +7,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIN_PASSWORD_LENGTH = 8;
 
-// Best-effort throttle per IP (per server instance).
+// Best-effort throttle per IP (per server instance). Everyone on campus Wi-Fi can share one IP, so keep it high.
+const MAX_ATTEMPTS_PER_HOUR = 200;
 const hits = new Map<string, { n: number; reset: number }>();
 function throttled(ip: string): boolean {
   const now = Date.now();
@@ -17,7 +18,7 @@ function throttled(ip: string): boolean {
     return false;
   }
   rec.n += 1;
-  return rec.n > 20;
+  return rec.n > MAX_ATTEMPTS_PER_HOUR;
 }
 
 /**
