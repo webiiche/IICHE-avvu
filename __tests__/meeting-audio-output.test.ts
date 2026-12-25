@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     pickEarpieceOutputDevice,
+    pickMeetingOutput,
     pickSpeakerOutputDevice,
     scoreSpeakerOutput,
 } from '@/lib/meeting-audio-output';
@@ -49,6 +50,36 @@ describe('meeting audio output', () => {
             { deviceId: 'communications', kind: 'audiooutput', label: 'Communications' },
         ]);
         expect(picked?.deviceId).toBe('communications');
+    });
+
+    describe('on a laptop', () => {
+        const mac = [
+            { deviceId: 'default', kind: 'audiooutput', label: 'Default - MacBook Air Speakers (Built-in)' },
+            { deviceId: 'mac', kind: 'audiooutput', label: 'MacBook Air Speakers (Built-in)' },
+            { deviceId: 'teams', kind: 'audiooutput', label: 'Microsoft Teams Audio Device (Virtual)' },
+        ];
+
+        it('never sends voices to a silent virtual device', () => {
+            expect(pickEarpieceOutputDevice(mac)?.deviceId).toBe('teams'); // what the old Speaker button did
+            for (const speakerOn of [true, false]) {
+                expect(pickMeetingOutput(mac, speakerOn, false)).toEqual({ deviceId: '', label: 'MacBook Air Speakers (Built-in)' });
+            }
+        });
+
+        it('stays on the headphones the computer is using', () => {
+            const devices = [{ deviceId: 'default', kind: 'audiooutput', label: 'Default - AirPods' }, ...mac.slice(1)];
+            expect(pickSpeakerOutputDevice(devices)?.deviceId).toBe('mac');
+            expect(pickMeetingOutput(devices, true, false)).toEqual({ deviceId: '', label: 'AirPods' });
+        });
+
+        it('keeps the speaker and earpiece choice on phones', () => {
+            const phone = [
+                { deviceId: 'sp', kind: 'audiooutput', label: 'Speakerphone' },
+                { deviceId: 'ear', kind: 'audiooutput', label: 'Headset earpiece' },
+            ];
+            expect(pickMeetingOutput(phone, true, true)?.deviceId).toBe('sp');
+            expect(pickMeetingOutput(phone, false, true)?.deviceId).toBe('ear');
+        });
     });
 
     it('scores speaker labels higher than generic outputs', () => {

@@ -131,6 +131,12 @@ export function getResponderDisplayName(
   fields: ResponderFieldLike[],
   profile?: { name?: string | null } | null,
 ): string {
+  // Team registrations (such as Kick Off) have no plain Name question, so show the team.
+  if (!pickNameField(fields)) {
+    const teamField = fields.find((f) => /^(team|squad)\s*name\b/i.test((f.label || '').trim()));
+    const team = teamField && trimStr(responses?.[teamField.label]);
+    if (team) return team;
+  }
   const fromForm = extractResponderName(responses || {}, fields, profile);
   if (fromForm !== 'Participant') return fromForm;
   const pn = trimStr(profile?.name);

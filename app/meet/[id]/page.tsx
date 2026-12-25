@@ -369,9 +369,9 @@ export default function MeetingRoomPage() {
     const applySpeakerOutput = useCallback(async (nextSpeakerOn: boolean, { playChime = false } = {}) => {
         applyMeetingAudioSession(nextSpeakerOn);
         await unlockMeetingAudioPlayback();
-        const picked = await resolvePreferredAudioOutput(nextSpeakerOn);
+        const picked = await resolvePreferredAudioOutput(nextSpeakerOn, isMobileMeetingClient());
         setSpeakerOutputId(picked?.deviceId ?? null);
-        if (picked?.deviceId) {
+        if (picked) {
             document.querySelectorAll('audio[data-meeting-remote="1"]').forEach((node) => {
                 void applyAudioOutputToElement(node as HTMLMediaElement, picked.deviceId);
             });
@@ -380,7 +380,9 @@ export default function MeetingRoomPage() {
             await setMeetingAudioSink(picked?.deviceId ?? null);
             const heard = await playSpeakerTestTone(picked?.deviceId ?? null);
             if (heard) {
-                toast.success(nextSpeakerOn
+                toast.success(!isMobileMeetingClient()
+                    ? `Test sound played on ${picked?.label || "your computer's speaker"}. If you did not hear it, check the volume and the output in your computer's sound settings.`
+                    : nextSpeakerOn
                     ? `Playing on ${picked?.label || 'main speaker'}. Turn up volume (and turn off silent mode on iPhone).`
                     : `Playing on ${picked?.label || 'earpiece'}. Hold the phone to your ear if this is quiet.`);
             } else {
@@ -1711,9 +1713,10 @@ export default function MeetingRoomPage() {
 
     const moreItems = [
         {
+            // Only phones have an earpiece to switch to.
             icon: speakerOn ? Speaker : Volume2,
-            label: speakerOn ? 'Speaker' : 'Earpiece',
-            onClick: toggleSpeaker,
+            label: !isMobileMeetingClient() ? 'Test speaker' : speakerOn ? 'Speaker' : 'Earpiece',
+            onClick: isMobileMeetingClient() ? toggleSpeaker : () => { void applySpeakerOutput(true, { playChime: true }); },
             danger: false,
         },
         {

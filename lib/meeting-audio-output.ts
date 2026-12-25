@@ -66,6 +66,16 @@ export function pickEarpieceOutputDevice(devices: MediaDeviceLike[]): PickedAudi
     return pickByScore(devices, scoreEarpieceOutput);
 }
 
+/**
+ * Laptops have no earpiece, and guessing by name can pick a silent virtual device (such as "Microsoft Teams Audio")
+ * or skip the headphones in use. An empty id follows the output chosen in the computer's own sound settings.
+ */
+export function pickMeetingOutput(devices: MediaDeviceLike[], speakerOn: boolean, onPhone: boolean): PickedAudioOutput | null {
+    if (onPhone) return speakerOn ? pickSpeakerOutputDevice(devices) : pickEarpieceOutputDevice(devices);
+    const current = devices.find((d) => d.kind === 'audiooutput' && d.deviceId === 'default');
+    return { deviceId: '', label: (current?.label || '').replace(/^default\s*-\s*/i, '') || "your computer's speaker" };
+}
+
 type Sinkable = HTMLMediaElement & { setSinkId?: (id: string) => Promise<void> };
 type SinkableContext = AudioContext & { setSinkId?: (id: string) => Promise<void> };
 
@@ -95,7 +105,7 @@ export async function getMeetingAudioContext() {
 
 export async function setMeetingAudioSink(deviceId?: string | null) {
     const ctx = await getMeetingAudioContext();
-    if (!ctx || !deviceId) return false;
+    if (!ctx || deviceId == null) return false;
     const sinkable = ctx as SinkableContext;
     if (typeof sinkable.setSinkId !== 'function') return false;
     try {
@@ -140,7 +150,7 @@ export async function routeRemoteStreamToSpeaker(streamId: string, stream: Media
 }
 
 export async function applyAudioOutputToElement(el: HTMLMediaElement, deviceId: string | null | undefined) {
-    if (!deviceId) return false;
+    if (deviceId == null) return false;
     const sinkable = el as Sinkable;
     if (typeof sinkable.setSinkId !== 'function') return false;
     try {
@@ -167,11 +177,11 @@ export function applyMeetingAudioSession(_speakerOn: boolean) {
     }
 }
 
-export async function resolvePreferredAudioOutput(speakerOn: boolean): Promise<PickedAudioOutput | null> {
+export async function resolvePreferredAudioOutput(speakerOn: boolean, onPhone: boolean): Promise<PickedAudioOutput | null> {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return null;
     try {
         const devices = await navigator.mediaDevices.enumerateDevices();
-        return speakerOn ? pickSpeakerOutputDevice(devices) : pickEarpieceOutputDevice(devices);
+        return pickMeetingOutput(devices, speakerOn, onPhone);
     } catch {
         return null;
     }
