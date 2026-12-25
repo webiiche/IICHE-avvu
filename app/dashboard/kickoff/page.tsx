@@ -52,6 +52,16 @@ import {
   type KickoffTeam,
   type KickoffTimerPhase,
 } from '@/lib/kickoff';
+import { captainBadge, type RosterPlayer } from '@/lib/kickoff-roster';
+
+function CaptainBadge({ badge }: { badge: 'C' | 'VC' | null }) {
+  if (!badge) return null;
+  return (
+    <span title={badge === 'C' ? 'Captain' : 'Vice captain'} className="inline-block rounded bg-indigo-100 px-1.5 text-[10px] font-bold text-indigo-700">
+      {badge}
+    </span>
+  );
+}
 
 type TabKey = 'setup' | 'teams' | 'matches' | 'standings' | 'site';
 
@@ -106,9 +116,10 @@ export default function KickoffControlPage() {
       created_at: string;
       teamName: string;
       captainName: string;
+      viceCaptainName: string;
       captainEmail: string;
       captainRoll: string;
-      players: Array<{ name: string; role_type: 'starter' | 'sub' }>;
+      players: RosterPlayer[];
     }>
   >([]);
 
@@ -572,6 +583,7 @@ export default function KickoffControlPage() {
             parsed.players.map((p, idx) => ({
               team_id: insertedTeam.id,
               name: p.name,
+              roll_number: p.roll_number,
               jersey_number: idx + 1,
               role_type: p.role_type,
             })),
@@ -1174,6 +1186,7 @@ export default function KickoffControlPage() {
         { key: 'name', label: 'Team name', required: true },
         { key: 'group_name', label: 'Group' },
         { key: 'captain_name', label: 'Captain name' },
+        ...('vice_captain_name' in team ? [{ key: 'vice_captain_name', label: 'Vice captain name' }] : []),
         { key: 'captain_email', label: 'Captain email', type: 'email' },
         { key: 'captain_roll', label: 'Captain roll number' },
         { key: 'approved', label: 'Status', type: 'select', options: [{ value: 'yes', label: 'Approved' }, { value: 'no', label: 'Waiting for approval' }] },
@@ -1182,6 +1195,7 @@ export default function KickoffControlPage() {
         name: team.name,
         group_name: team.group_name || 'Group A',
         captain_name: team.captain_name || '',
+        vice_captain_name: team.vice_captain_name || '',
         captain_email: team.captain_email || '',
         captain_roll: team.captain_roll || '',
         approved: team.approved ? 'yes' : 'no',
@@ -1195,6 +1209,7 @@ export default function KickoffControlPage() {
           name: v.name.trim(),
           group_name: v.group_name.trim() || 'Group A',
           captain_name: v.captain_name.trim() || null,
+          ...('vice_captain_name' in team ? { vice_captain_name: v.vice_captain_name.trim() || null } : {}),
           captain_email: v.captain_email.trim() || null,
           captain_roll: v.captain_roll.trim() || null,
           approved: v.approved === 'yes',
@@ -1809,6 +1824,7 @@ export default function KickoffControlPage() {
                         <p className="font-bold text-gray-900">{reg.teamName}</p>
                         <p className="text-xs text-gray-500">
                           {reg.captainName ? `Captain: ${reg.captainName}` : 'No captain name'}
+                          {reg.viceCaptainName ? ` · Vice captain: ${reg.viceCaptainName}` : ''}
                           {reg.captainEmail ? ` · ${reg.captainEmail}` : ''}
                           {` · ${reg.players.length} player(s) parsed`}
                         </p>
@@ -1838,6 +1854,7 @@ export default function KickoffControlPage() {
                         <p className="text-xs text-gray-500">
                           {team.kickoff_players?.length || 0}/10 players
                           {team.captain_name ? ` · Captain: ${team.captain_name}` : ''}
+                          {team.vice_captain_name ? ` · Vice captain: ${team.vice_captain_name}` : ''}
                         </p>
                       </div>
                       <div className="flex gap-2">
@@ -1875,6 +1892,13 @@ export default function KickoffControlPage() {
                         <p className="text-xs text-gray-500">
                           {team.group_name || 'Group A'} · {players.length}/10 players ({starters} playing, {subs} subs)
                         </p>
+                        {([['C', team.captain_name], ['VC', team.vice_captain_name]] as const).map(([badge, name]) =>
+                          name ? (
+                            <p key={badge} className="mt-1 text-xs text-gray-700">
+                              <CaptainBadge badge={badge} /> {name}
+                            </p>
+                          ) : null,
+                        )}
                       </div>
                       <div className="flex items-center gap-1">
                         {isAdminUser && <button type="button" onClick={() => editTeam(team)} aria-label={`Edit team ${team.name}`} title="Edit" className="p-1.5 text-indigo-600 hover:text-indigo-800"><Pencil className="w-4 h-4" /></button>}
@@ -2272,7 +2296,8 @@ export default function KickoffControlPage() {
                 <div key={p.id} className="bg-white rounded-xl px-3 py-2 flex items-center justify-between text-sm">
                   <span>
                     <strong className="text-gray-500 mr-2">#{p.jersey_number ?? idx + 1}</strong>
-                    {p.name}
+                    {p.name} <CaptainBadge badge={captainBadge(editingTeam, p.name)} />
+                    {p.roll_number && <span className="ml-2 text-xs text-gray-500">{p.roll_number}</span>}
                   </span>
                   <div className="flex items-center gap-2">
                     <button

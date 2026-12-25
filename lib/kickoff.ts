@@ -1,3 +1,5 @@
+import { parseRoster, type ParsedRoster } from '@/lib/kickoff-roster';
+
 export function getKickoffSiteUrl(): string {
   return (process.env.NEXT_PUBLIC_KICKOFF_SITE_URL || 'https://kickoff.iicheavvu.in').replace(/\/$/, '');
 }
@@ -15,6 +17,7 @@ export interface KickoffTeam {
   id: string;
   name: string;
   captain_name?: string | null;
+  vice_captain_name?: string | null;
   captain_email?: string | null;
   captain_roll?: string | null;
   group_name?: string | null;
@@ -261,14 +264,6 @@ export function computeKickoffStandings(
   return rows;
 }
 
-export interface ParsedFormTeam {
-  teamName: string;
-  captainName: string;
-  captainEmail: string;
-  captainRoll: string;
-  players: Array<{ name: string; role_type: 'starter' | 'sub' }>;
-}
-
 /**
  * Extracts team name, captain info, and up to 10 players (7 starters + 3 subs)
  * from a Portal Form `responses` JSON object regardless of exact field labels.
@@ -276,7 +271,7 @@ export interface ParsedFormTeam {
 export function parseKickoffTeamFromFormResponse(
   responses: Record<string, unknown> | null | undefined,
   fields: Array<{ id: string; label?: string; field_type?: string }> = [],
-): ParsedFormTeam {
+): ParsedRoster {
   const raw = responses && typeof responses === 'object' ? responses : {};
   const byLabel = new Map<string, string>();
 
@@ -288,60 +283,6 @@ export function parseKickoffTeamFromFormResponse(
     if (val) byLabel.set(label.toLowerCase(), val);
   }
 
-  const pick = (patterns: RegExp[]): string => {
-    for (const [label, val] of byLabel.entries()) {
-      if (patterns.some((p) => p.test(label))) return val;
-    }
-    return '';
-  };
-
-  const captainName = pick([/captain/, /^name$/, /full\s*name/, /your\s*name/, /leader/]);
-  const captainEmail = pick([/email/, /mail/]);
-  const captainRoll = pick([/roll/, /reg/]);
-  const teamName =
-    pick([/team\s*name/, /squad\s*name/, /^team$/]) ||
-    (captainName ? `${captainName}'s Team` : 'Registered Team');
-
-  const collectedPlayers: string[] = [];
-
-  // 1. Check multi-line / comma-separated roster fields
-  for (const [label, val] of byLabel.entries()) {
-    if (/players?|roster|squad|members?|team\s*mates?|subs?|substitutes?/i.test(label) && !/team\s*name/i.test(label)) {
-      const split = val
-        .split(/[\n,;]+/)
-        .map((s) => s.replace(/^\d+[.)]\s*/, '').trim())
-        .filter(Boolean);
-      for (const p of split) {
-        if (!collectedPlayers.some((x) => x.toLowerCase() === p.toLowerCase())) {
-          collectedPlayers.push(p);
-        }
-      }
-    }
-  }
-
-  // 2. Also check numbered player fields (Player 1, Player 2, ...)
-  for (let i = 1; i <= 10; i++) {
-    const val = pick([new RegExp(`player\\s*${i}\\b`), new RegExp(`member\\s*${i}\\b`), new RegExp(`sub\\s*${i}\\b`)]);
-    if (val && !collectedPlayers.some((x) => x.toLowerCase() === val.toLowerCase())) {
-      collectedPlayers.push(val);
-    }
-  }
-
-  // 3. Fallback: if individual registration (just captain/participant name), include them
-  if (collectedPlayers.length === 0 && captainName) {
-    collectedPlayers.push(captainName);
-  }
-
-  const players = collectedPlayers.slice(0, 10).map((name, idx) => ({
-    name,
-    role_type: (idx < 7 ? 'starter' : 'sub') as 'starter' | 'sub',
-  }));
-
-  return {
-    teamName,
-    captainName,
-    captainEmail,
-    captainRoll,
-    players,
-  };
+  const parsed = parseRoster(byLabel);
+  return { ...parsed, teamName: parsed.teamName || 'Registered Team' };
 }

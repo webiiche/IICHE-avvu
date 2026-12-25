@@ -19,6 +19,7 @@ import SimplePieChart, { pieColors } from '@/components/forms/SimplePieChart';
 import { generateAvailableRollOptions, rollCountFromValidation, excludedRollsFromValidation, optionMaxFromValidation, limitedChoiceSeatsLabel } from '@/lib/form-field-types';
 import { canViewFormResponses } from '@/lib/form-access';
 import { FORM_PAGES_META_KEY } from '@/lib/form-pages';
+import { FORM_PAYMENT_META_KEY } from '@/lib/razorpay-checkout';
 import { withTimeout } from '@/lib/with-timeout';
 
 interface FormField {
@@ -39,7 +40,7 @@ function visibleAnswers(r: any): Record<string, any> {
   const raw = r?.amended_responses && typeof r.amended_responses === 'object'
     ? r.amended_responses as Record<string, any>
     : officialAnswers(r);
-  const { [FORM_PAGES_META_KEY]: _pages, ...rest } = raw as Record<string, any>;
+  const { [FORM_PAGES_META_KEY]: _pages, [FORM_PAYMENT_META_KEY]: _payment, ...rest } = raw as Record<string, any>;
   return rest;
 }
 
@@ -47,6 +48,8 @@ export default function FormResponsesPage() {
   const [form, setForm] = useState<any>(null);
   const [fields, setFields] = useState<FormField[]>([]);
   const [responses, setResponses] = useState<any[]>([]);
+  /** Razorpay payment of each response, by response id. */
+  const [payments, setPayments] = useState<Record<string, { razorpay_payment_id: string; amount_paise: number }>>({});
   const [loading, setLoading] = useState(true);
   const [canView, setCanView] = useState(false);
   const [view, setView] = useState<'summary' | 'individual'>('summary');
@@ -141,6 +144,27 @@ export default function FormResponsesPage() {
     return all;
   }
 
+  async function fetchPayments(formId: string) {
+    const map: Record<string, { razorpay_payment_id: string; amount_paise: number }> = {};
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from('form_payments')
+        .select('id, form_response_id, razorpay_payment_id, amount_paise')
+        .eq('form_id', formId)
+        .not('form_response_id', 'is', null)
+        .order('id')
+        .range(from, from + PAGE_SIZE - 1);
+      if (error) {
+        console.error('Payments query error:', error.message);
+        toast.error('Could not load transaction IDs');
+        break;
+      }
+      for (const p of data || []) map[p.form_response_id] = p;
+      if ((data || []).length < PAGE_SIZE) break;
+    }
+    return map;
+  }
+
   async function fetchData(existingForm?: any) {
     const formId = String(params.id);
     let formData = existingForm;
@@ -150,7 +174,7 @@ export default function FormResponsesPage() {
       formData = data;
     }
 
-    const responsesData = await fetchAllResponses(formId);
+    const [responsesData, paymentsData] = await Promise.all([fetchAllResponses(formId), fetchPayments(formId)]);
 
     const userIds = [...new Set(responsesData.map((r) => r.user_id).filter(Boolean))];
     let userMap: Record<string, any> = {};
@@ -170,6 +194,7 @@ export default function FormResponsesPage() {
     setForm(formData);
     setFields(formData?.fields || []);
     setResponses(enriched);
+    setPayments(paymentsData);
     setLoading(false);
   }
 
@@ -250,9 +275,12 @@ export default function FormResponsesPage() {
     return { responseFlags, duplicateResponseCount, duplicateGroups };
   }, [responses, fields]);
 
+  const transactionId = (r: any): string => payments[r.id]?.razorpay_payment_id || '';
+  const hasPayments = Object.keys(payments).length > 0;
+
   function exportCSV() {
     if (responses.length === 0) { toast.error('No responses to export'); return; }
-    const headers = ['Submitted At', 'Type', 'Name', 'Email', 'Mobile', 'Admin amend', ...fields.map(f => f.label)];
+    const headers = ['Submitted At', 'Type', 'Name', 'Email', 'Mobile', ...(hasPayments ? ['Transaction ID', 'Amount paid (₹)'] : []), 'Admin amend', ...fields.map(f => f.label)];
     const rows = responses.map(r => {
       const shown = visibleAnswers(r);
       return [
@@ -261,6 +289,7 @@ export default function FormResponsesPage() {
         getResponderDisplayName(shown, fields, r.user),
         getResponderDisplayEmail(shown, fields, r.user) || '-',
         getResponderDisplayMobile(shown, fields) || '-',
+        ...(hasPayments ? [transactionId(r) || '-', payments[r.id] ? payments[r.id].amount_paise / 100 : '-'] : []),
         r.amended_responses ? (r.admin_edit_keeps_result ? 'Yes (result unchanged)' : 'Yes (result changed)') : '',
         ...fields.map(f => { const val = shown?.[f.label]; return Array.isArray(val) ? val.join('; ') : val ?? ''; }),
       ];
@@ -280,7 +309,7 @@ export default function FormResponsesPage() {
       const name = getResponderDisplayName(shown, fields, r.user).toLowerCase();
       const email = getResponderDisplayEmail(shown, fields, r.user).toLowerCase();
       const mobile = getResponderDisplayMobile(shown, fields);
-      return name.includes(t) || email.includes(t) || mobile.includes(t);
+      return name.includes(t) || email.includes(t) || mobile.includes(t) || transactionId(r).toLowerCase().includes(t);
     })
     : responses;
 
@@ -490,7 +519,7 @@ export default function FormResponsesPage() {
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <input
                   type="text"
-                  placeholder="Search by name, email, or mobile…"
+                  placeholder="Search by name, email, mobile or transaction ID…"
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
                   className="w-full pl-11 pr-4 py-3 premium-input rounded-2xl text-sm transition-all"
@@ -553,6 +582,9 @@ export default function FormResponsesPage() {
                               .filter(Boolean)
                               .join(' · ')}
                           </p>
+                          {transactionId(response) && (
+                            <p className="text-xs text-emerald-700 break-all">Transaction ID: {transactionId(response)}</p>
+                          )}
                         </div>
                       </div>
                       <ChevronDown className={`w-5 h-5 text-gray-400 shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
@@ -567,6 +599,14 @@ export default function FormResponsesPage() {
                           className="overflow-hidden"
                         >
                           <div className="px-4 sm:px-5 pb-5 space-y-3 border-t border-gray-100">
+                            {transactionId(response) && (
+                              <div className="pt-3">
+                                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Payment</p>
+                                <p className="text-sm text-gray-800 break-all">
+                                  ₹{payments[response.id].amount_paise / 100} paid · {transactionId(response)}
+                                </p>
+                              </div>
+                            )}
                             {fields.map(field => {
                               const val = shown?.[field.label];
                               return (
