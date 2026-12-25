@@ -18,8 +18,13 @@ import {
   officeBearerApproverLabel,
   proposalEcSatisfied,
   proposalEcProgress,
+  proposalStepsFor,
+  canSignAsExecutive,
+  isReturnedForChanges,
+  showsExecutiveApproval,
   PROPOSAL_STAGE,
 } from '@/lib/proposal-workflow-rules';
+import { canSeeReviewNote, loadReviewNotes } from '@/lib/event-review-notes';
 import { notifyCommitteeHeads, notifyEC } from '@/lib/portal-notify-helpers';
 
 function normalizeCommitteePosition(pos: string | null | undefined): string {
@@ -46,6 +51,7 @@ const STATUS_GRADIENTS: Record<string, string> = {
 
 export default function EventWorkflowPage() {
   const [events, setEvents] = useState<any[]>([]);
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [committeeMemberships, setCommitteeMemberships] = useState<{ committee_id: string; position: string }[]>([]);
@@ -75,7 +81,7 @@ export default function EventWorkflowPage() {
       supabase
         .from('events')
         .select(
-          `*, committee:committees(name), proposer:profiles!events_proposed_by_fkey(name), associate_approver:profiles!events_associate_approved_by_fkey(name), head_approver:profiles!events_head_approved_by_fkey(name), ec_approvals(user_id, approved, approved_at, profiles(name, executive_role))`,
+          `*, committee:committees(name), proposer:profiles!events_proposed_by_fkey(name, is_faculty, is_admin, executive_role, committee_members(committee_id, position)), associate_approver:profiles!events_associate_approved_by_fkey(name), head_approver:profiles!events_head_approved_by_fkey(name), ec_approvals(user_id, approved, approved_at, profiles(name, executive_role))`,
         )
         .in('status', [
           'review_by_cohead',
@@ -104,6 +110,7 @@ export default function EventWorkflowPage() {
     if (!seeAll) {
       list = committeeIds.size > 0 ? list.filter((e: any) => committeeIds.has(e.committee_id)) : [];
     }
+    setReviewNotes(await loadReviewNotes(supabase, list.map((e: { id: string }) => e.id)));
     setEvents(list);
     setLoading(false);
   }
@@ -117,6 +124,7 @@ export default function EventWorkflowPage() {
           status: PROPOSAL_STAGE.executive,
           associate_approved_by: user?.id,
           associate_approved_at: new Date().toISOString(),
+          review_sent_by: null,
         })
         .eq('id', event.id);
       if (error) throw error;
@@ -236,9 +244,13 @@ export default function EventWorkflowPage() {
   const proposalThresholds = normalizeProposalThresholds(workflowConfig as any);
 
   const canHead = (e: any) => {
-    if (e.status !== 'pending_head_approval') return false;
-    if (isFaculty) return true;
-    return isHeadOfCommittee(e.committee_id);
+    if (e.status !== 'pending_head_approval' || isReturnedForChanges(e)) return false;
+    return canSignAsExecutive({
+      isFaculty: !!currentUser?.is_faculty,
+      isAdmin: !!currentUser?.is_admin,
+      isOfficeBearer: isEC,
+      wingPosition: isHeadOfCommittee(e.committee_id) ? 'head' : null,
+    });
   };
 
   const canAssociate = (e: any) => {
@@ -255,6 +267,10 @@ export default function EventWorkflowPage() {
     if (!isEC) return false;
     return executiveRoleCountsForProposalEc(currentUser?.executive_role, proposalThresholds.proposal_ec_approval);
   };
+  const reviewNoteFor = (e: any): string =>
+    canSeeReviewNote(e, { id: currentUser?.id, isOfficeBearer: isEC, committeeIds: committeeMemberships.map((m) => m.committee_id) })
+      ? reviewNotes[e.id] || e.review_note || ''
+      : '';
   const canFaculty = (e: any) => isFaculty && e.status === 'pending_faculty_approval';
   const ecApproved = (e: any) => e.ec_approvals?.some((a: any) => a.user_id === currentUser?.id && a.approved);
 
@@ -313,7 +329,7 @@ export default function EventWorkflowPage() {
                     <p className="text-xs text-gray-400 mt-0.5">by {event.proposer?.name}</p>
                   </div>
                   <span className={`px-3 py-1 rounded-full text-[11px] font-bold text-white bg-gradient-to-r ${grad} shadow-sm whitespace-nowrap shrink-0`}>
-                    {STATUS_LABELS[event.status] || event.status}
+                    {isReturnedForChanges(event) ? 'Sent Back for Changes' : STATUS_LABELS[event.status] || event.status}
                   </span>
                 </div>
 
@@ -332,10 +348,10 @@ export default function EventWorkflowPage() {
                   </div>
                 </div>
 
-                {event.review_note && (
+                {reviewNoteFor(event) && (
                   <div className="mb-4 p-3 rounded-xl bg-violet-50/80 border border-violet-200/50 relative z-10 text-sm">
                     <span className="font-semibold text-violet-700">Note: </span>
-                    <span className="text-violet-600">{event.review_note}</span>
+                    <span className="text-violet-600">{reviewNoteFor(event)}</span>
                   </div>
                 )}
 
@@ -345,7 +361,7 @@ export default function EventWorkflowPage() {
                       <span className="text-xs font-bold text-indigo-700">
                         Office bearers: {ecProg.done}/{ecProg.total}
                       </span>
-                      {event.head_approver?.name && (
+                      {event.head_approver?.name && showsExecutiveApproval(event.proposer ? proposalStepsFor(event.proposer, event.committee_id) : [], event.head_approved_by, approvedEc.map((a: any) => a.user_id)) && (
                         <span className="text-[10px] text-emerald-600 font-medium">✓ Executive: {event.head_approver.name}</span>
                       )}
                     </div>
@@ -465,7 +481,8 @@ export default function EventWorkflowPage() {
                   )}
                   {event.status === 'pending_head_approval' && !canHead(event) && (
                     <span className="text-gray-400 text-sm flex items-center gap-1.5">
-                      <Clock className="w-4 h-4" /> Waiting for Executive
+                      <Clock className="w-4 h-4" />{' '}
+                      {isReturnedForChanges(event) ? <Link href="/dashboard/proposals" className="underline">Waiting for the wing to correct it</Link> : 'Waiting for Executive'}
                     </span>
                   )}
                   {(canAssociate(event) || canHead(event)) && (

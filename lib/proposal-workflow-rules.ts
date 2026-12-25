@@ -51,6 +51,59 @@ export function proposalStepsFor(proposer: Proposer, committeeId: string | null 
   return [];
 }
 
+type ActingMember = {
+  isFaculty: boolean;
+  isAdmin: boolean;
+  isOfficeBearer: boolean;
+  wingPosition: string | null | undefined;
+};
+
+/**
+ * The executive step belongs to the wing's executives. Faculty and admins can stand in, but an
+ * office bearer cannot (even one with admin access): they sign at the office bearers step.
+ */
+export function canSignAsExecutive(who: ActingMember): boolean {
+  const pos = String(who.wingPosition || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (pos === 'head' || who.isFaculty) return true;
+  return who.isAdmin && !who.isOfficeBearer;
+}
+
+/** Sent back to the wing for corrections, as opposed to waiting for its first executive approval. */
+export function isReturnedForChanges(p: { status?: string | null; review_sent_by?: string | null }): boolean {
+  return p.status === PROPOSAL_STAGE.executive && !!p.review_sent_by;
+}
+
+export type ReviewTarget = 'cohead' | 'head' | 'ec';
+
+export const REVIEW_TARGET_STATUS: Record<ReviewTarget, string> = {
+  cohead: PROPOSAL_STAGE.associate,
+  head: PROPOSAL_STAGE.executive,
+  ec: PROPOSAL_STAGE.officeBearers,
+};
+
+/** Who a proposal can be sent to; the first one is the default. */
+export function reviewTargetsFor(
+  who: Pick<ActingMember, 'isFaculty' | 'isAdmin' | 'isOfficeBearer'>,
+  status: string,
+): ReviewTarget[] {
+  const all: ReviewTarget[] =
+    who.isFaculty || who.isAdmin ? ['head', 'cohead', 'ec'] : who.isOfficeBearer ? ['head'] : ['cohead'];
+  return all.filter((target) => REVIEW_TARGET_STATUS[target] !== status);
+}
+
+/**
+ * Whether the trail lists a separate executive approval. When an executive proposed the event the step
+ * was never needed, so an office bearer who signed both steps is listed only as an office bearer.
+ */
+export function showsExecutiveApproval(
+  steps: ProposalStep[],
+  headApprovedBy: string | null | undefined,
+  officeBearerIds: (string | null | undefined)[],
+): boolean {
+  if (steps.includes('executive')) return true;
+  return !!headApprovedBy && !officeBearerIds.includes(headApprovedBy);
+}
+
 /** Office-bearer proposals count the proposer as the office-bearer approval. */
 export function proposedByOfficeBearer(proposer: Proposer): boolean {
   return !!proposer?.executive_role && !proposer?.is_faculty;

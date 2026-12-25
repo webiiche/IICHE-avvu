@@ -2,7 +2,7 @@
 
 import { Check, Clock } from 'lucide-react';
 import { formatPortalDate } from '@/lib/portal-date';
-import { proposalStepsFor, proposedByOfficeBearer } from '@/lib/proposal-workflow-rules';
+import { proposalStepsFor, proposedByOfficeBearer, showsExecutiveApproval } from '@/lib/proposal-workflow-rules';
 
 export type EventApprovalSource = {
   status: string;
@@ -16,6 +16,7 @@ export type EventApprovalSource = {
   head_approver?: { name?: string } | null;
   faculty_approver?: { name?: string } | null;
   ec_approvals?: {
+    user_id?: string | null;
     approved?: boolean;
     approved_at?: string | null;
     profiles?: { name?: string } | null;
@@ -90,8 +91,9 @@ export function buildEventApprovalSteps(event: EventApprovalSource): EventApprov
   const stepKey = { head: 'executive', ec: 'officeBearers', faculty: 'faculty' } as const;
   return all.filter(
     (step) =>
-      required.includes(stepKey[step.key as keyof typeof stepKey]) ||
-      (step.key === 'head' && !!event.head_approved_by) ||
+      (step.key === 'head'
+        ? showsExecutiveApproval(required, event.head_approved_by, ecRows.map((a) => a.user_id))
+        : required.includes(stepKey[step.key as keyof typeof stepKey])) ||
       (step.key === 'ec' && ecRows.length > 0) ||
       (step.key === 'faculty' && !!event.faculty_approved_by),
   );

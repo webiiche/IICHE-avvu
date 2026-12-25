@@ -25,8 +25,15 @@ import {
   proposalEcSatisfied,
   proposalEcProgress,
   initialProposalStatus,
+  canSignAsExecutive,
+  isReturnedForChanges,
+  reviewTargetsFor,
+  showsExecutiveApproval,
   PROPOSAL_STAGE,
+  REVIEW_TARGET_STATUS,
+  type ReviewTarget,
 } from '@/lib/proposal-workflow-rules';
+import { canSeeReviewNote, loadReviewNotes } from '@/lib/event-review-notes';
 import { notifyCommitteeHeads, notifyEC } from '@/lib/portal-notify-helpers';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -61,7 +68,7 @@ const FILTER_ORDER = [
 ];
 const FILTERABLE_STATUSES = new Set(FILTER_ORDER);
 
-const REVIEW_TARGET_LABELS: Record<'cohead' | 'head' | 'ec', string> = {
+const REVIEW_TARGET_LABELS: Record<ReviewTarget, string> = {
   cohead: 'Associate',
   head: 'Executive',
   ec: 'Office bearers',
@@ -89,6 +96,7 @@ function ProposalsPageClient() {
   const [userCommittees, setUserCommittees] = useState<string[]>([]);
   const [ecApprovals, setEcApprovals] = useState<any>({});
   const [profilesMap, setProfilesMap] = useState<any>({});
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
   const [selectedProposal, setSelectedProposal] = useState<any>(null);
@@ -104,7 +112,7 @@ function ProposalsPageClient() {
   const [newDate, setNewDate] = useState('');
   const [dateReason, setDateReason] = useState('');
   const [showSendReviewModal, setShowSendReviewModal] = useState(false);
-  const [reviewTarget, setReviewTarget] = useState<'cohead' | 'head' | 'ec'>('head');
+  const [reviewTarget, setReviewTarget] = useState<ReviewTarget>('head');
   const [reviewNote, setReviewNote] = useState('');
   const [workflowConfig, setWorkflowConfig] = useState<any>(null);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -132,6 +140,7 @@ function ProposalsPageClient() {
       setProposals(remembered.proposals);
       setEcApprovals(remembered.ecApprovals);
       setProfilesMap(remembered.profilesMap);
+      setReviewNotes(remembered.reviewNotes || {});
       if (!defaultFilterApplied.current) {
         defaultFilterApplied.current = true;
         if (!searchParams.get('status')) setStatusFilter(defaultStatusFilter(remembered.userProfile));
@@ -160,7 +169,11 @@ function ProposalsPageClient() {
     setProposals(data || []);
     if (data && data.length > 0) {
       const eventIds = data.map((e: { id: string }) => e.id);
-      const { data: approvals } = await supabase.from('ec_approvals').select('*, profiles(name, executive_role)').in('event_id', eventIds);
+      const [{ data: approvals }, notes] = await Promise.all([
+        supabase.from('ec_approvals').select('*, profiles(name, executive_role)').in('event_id', eventIds),
+        loadReviewNotes(supabase, eventIds),
+      ]);
+      setReviewNotes(notes);
       const approvalsMap: any = {};
       approvals?.forEach((a: { event_id: string }) => { if (!approvalsMap[a.event_id]) approvalsMap[a.event_id] = []; approvalsMap[a.event_id].push(a); });
       setEcApprovals(approvalsMap);
@@ -173,8 +186,8 @@ function ProposalsPageClient() {
 
   useEffect(() => {
     if (pageLoading || !userProfile?.id || proposals.length === 0) return;
-    rememberPage('proposals', userProfile.id, { workflowConfig, userProfile, userCommittees, proposals, ecApprovals, profilesMap });
-  }, [pageLoading, workflowConfig, userProfile, userCommittees, proposals, ecApprovals, profilesMap]);
+    rememberPage('proposals', userProfile.id, { workflowConfig, userProfile, userCommittees, proposals, ecApprovals, profilesMap, reviewNotes });
+  }, [pageLoading, workflowConfig, userProfile, userCommittees, proposals, ecApprovals, profilesMap, reviewNotes]);
 
   async function fetchProposalThresholds() {
     const { data } = await supabase.from('workflow_config').select('config').eq('workflow_type', 'approval_thresholds').maybeSingle();
@@ -191,6 +204,7 @@ function ProposalsPageClient() {
           status: PROPOSAL_STAGE.executive,
           associate_approved_by: user?.id,
           associate_approved_at: new Date().toISOString(),
+          review_sent_by: null,
         })
         .eq('id', proposal.id);
       if (error) throw error;
@@ -336,18 +350,31 @@ function ProposalsPageClient() {
     setLoading(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      const statusMap: Record<string, string> = { cohead: 'review_by_cohead', head: 'pending_head_approval', ec: 'pending_ec_approval' };
-      const nextStatus = statusMap[reviewTarget];
+      const nextStatus = REVIEW_TARGET_STATUS[reviewTarget];
       const { error: sendErr } = await supabase
         .from('events')
         .update({
           status: nextStatus,
-          review_note: reviewNote || null,
-          review_sent_by: user?.id,
+          review_note: reviewNote.trim() || null,
+          review_sent_by: reviewTarget === 'ec' ? null : user?.id,
           review_sent_at: new Date().toISOString(),
         })
         .eq('id', selectedProposal.id);
       if (sendErr) throw sendErr;
+      // The note itself stays out of the notification.
+      const payload = {
+        type: 'proposal',
+        title: reviewTarget === 'ec' ? 'Proposal needs office bearer approval' : 'Proposal sent back for changes',
+        message:
+          reviewTarget === 'ec'
+            ? `"${selectedProposal.title}" was sent to the office bearers for approval.`
+            : `"${selectedProposal.title}" was sent back to your wing. Open it to see what to correct.`,
+        link: '/dashboard/proposals',
+        related_id: selectedProposal.id,
+      };
+      if (reviewTarget === 'ec') await notifyEC(supabase, payload);
+      else if (selectedProposal.committee_id)
+        await notifyCommitteeHeads(supabase, selectedProposal.committee_id, payload, [reviewTarget === 'head' ? 'head' : 'co_head']);
       toast.success(`Sent to ${REVIEW_TARGET_LABELS[reviewTarget]}`);
       setShowSendReviewModal(false); setSelectedProposal(null); setReviewNote(''); loadProposals();
     } catch (e: any) { toast.error(e.message); } finally { setLoading(false); }
@@ -361,12 +388,30 @@ function ProposalsPageClient() {
       userProfile?.committee_members?.find((m: any) => m.committee_id === committeeId)?.position as string | undefined,
     );
 
-  const canApproveAsHead = (p: any) => {
-    if (isFaculty || isAdmin) return p.status === 'pending_head_approval';
-    if (!userCommittees.includes(p.committee_id)) return false;
-    const m = userProfile?.committee_members?.find((m: any) => m.committee_id === p.committee_id);
-    return normalizeCommitteePosition(m?.position) === 'head' && p.status === 'pending_head_approval';
-  };
+  const canApproveAsHead = (p: any) =>
+    p.status === PROPOSAL_STAGE.executive &&
+    !isReturnedForChanges(p) &&
+    canSignAsExecutive({ isFaculty, isAdmin, isOfficeBearer: isEC, wingPosition: committeeRole(p.committee_id) });
+
+  const proposerNeedsExecutive = (p: any) => !!p.proposer && proposalStepsFor(p.proposer, p.committee_id).includes('executive');
+
+  /** Sent back: the wing's executive, or the proposer if they needed no executive approval, corrects it. */
+  const canCorrect = (p: any) =>
+    isReturnedForChanges(p) &&
+    (committeeRole(p.committee_id) === 'head' || (p.proposed_by === userProfile?.id && !proposerNeedsExecutive(p)));
+
+  const correctionUpdate = (p: any) => ({
+    review_sent_by: null,
+    // Only a proposal still waiting for its executive approval records one here.
+    ...(proposerNeedsExecutive(p) && !p.head_approved_by
+      ? { head_approved_by: userProfile?.id, head_approved_at: new Date().toISOString() }
+      : {}),
+  });
+
+  const reviewNoteFor = (p: any): string =>
+    canSeeReviewNote(p, { id: userProfile?.id, isOfficeBearer: isEC, committeeIds: userCommittees })
+      ? reviewNotes[p.id] || p.review_note || ''
+      : '';
 
   const canApproveAsAssociate = (p: any) => {
     if (p.status !== PROPOSAL_STAGE.associate) return false;
@@ -411,15 +456,12 @@ function ProposalsPageClient() {
     return (
       userProfile?.committee_members?.some(
         (m: any) => m.committee_id === p.committee_id && normalizeCommitteePosition(m.position) === 'head',
-      ) && p.status === 'pending_head_approval'
+      ) && p.status === 'pending_head_approval' && !isReturnedForChanges(p)
     );
   };
   const hasECApproved = (p: any) => (ecApprovals[p.id] || []).some((a: any) => a.user_id === userProfile?.id && a.approved);
-  const getReviewTargets = (p: any) => {
-    const values: ('cohead' | 'head' | 'ec')[] =
-      isFaculty || isAdmin ? ['cohead', 'head', 'ec'] : isEC ? ['head'] : ['cohead'];
-    return values.map((value) => ({ value, label: REVIEW_TARGET_LABELS[value] }));
-  };
+  const getReviewTargets = (p: any) =>
+    reviewTargetsFor({ isFaculty, isAdmin, isOfficeBearer: isEC }, p.status).map((value) => ({ value, label: REVIEW_TARGET_LABELS[value] }));
 
   const filtered = statusFilter === 'all' ? proposals : proposals.filter(p => p.status === statusFilter);
 
@@ -462,9 +504,10 @@ function ProposalsPageClient() {
               const officeBearerProposed = proposedByOfficeBearer(proposal.proposer) && approvedRows.length === 0;
               const trailSteps = (['executive', 'officeBearers', 'faculty'] as const).filter(
                 (step) =>
-                  required.includes(step) ||
+                  (step === 'executive'
+                    ? showsExecutiveApproval(required, proposal.head_approved_by, approvedRows.map((a: any) => a.user_id))
+                    : required.includes(step)) ||
                   (step === 'officeBearers' && officeBearerProposed) ||
-                  (step === 'executive' && !!proposal.head_approved_by) ||
                   (step === 'officeBearers' && approvedRows.length > 0) ||
                   (step === 'faculty' && !!proposal.faculty_approved_by),
               );
@@ -489,7 +532,7 @@ function ProposalsPageClient() {
                       <p className="text-xs text-gray-400 mt-0.5">by {proposal.proposer?.name}</p>
                     </div>
                     <span className={`px-3 py-1 rounded-full text-[11px] font-bold text-white bg-gradient-to-r ${grad} shadow-sm whitespace-nowrap shrink-0`}>
-                      {STATUS_LABELS[proposal.status] || proposal.status}
+                      {isReturnedForChanges(proposal) ? 'Sent Back for Changes' : STATUS_LABELS[proposal.status] || proposal.status}
                     </span>
                   </div>
 
@@ -520,10 +563,10 @@ function ProposalsPageClient() {
                   </div>
 
                   {/* Review Note */}
-                  {proposal.review_note && (
+                  {reviewNoteFor(proposal) && (
                     <div className="mb-4 p-3 rounded-xl bg-gradient-to-r from-violet-50 to-purple-50 border border-violet-200/50 relative z-10">
-                      <p className="text-xs font-semibold text-violet-700">Review Note</p>
-                      <p className="text-sm text-violet-600 mt-0.5">{proposal.review_note}</p>
+                      <p className="text-xs font-semibold text-violet-700">Review Note <span className="font-normal">(only this wing and office bearers see this)</span></p>
+                      <p className="text-sm text-violet-600 mt-0.5">{reviewNoteFor(proposal)}</p>
                     </div>
                   )}
 
@@ -647,6 +690,9 @@ function ProposalsPageClient() {
                       <motion.button whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} onClick={() => handleAssociateApprove(proposal)} disabled={loading} className="btn-gradient-green px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 disabled:opacity-50"><CheckCircle className="w-4 h-4" /> Approve → Executive</motion.button>
                       <motion.button whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} onClick={() => { setSelectedProposal(proposal); setShowRejectModal(true); }} disabled={loading} className="btn-gradient-red px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 disabled:opacity-50"><XCircle className="w-4 h-4" /> Reject</motion.button>
                     </>)}
+                    {canCorrect(proposal) && (
+                      <motion.button whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} onClick={() => { setEditResubmitTarget(PROPOSAL_STAGE.officeBearers); setSelectedProposal(proposal); setShowEditModal(true); }} disabled={loading} className="btn-gradient-blue px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 disabled:opacity-50"><Edit className="w-4 h-4" /> Correct & Send to Office bearers</motion.button>
+                    )}
                     {canApproveAsHead(proposal) && (<>
                       <motion.button whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} onClick={() => { setEditResubmitTarget(null); setSelectedProposal(proposal); setShowEditModal(true); }} disabled={loading} className="btn-gradient-blue px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 disabled:opacity-50"><Edit className="w-4 h-4" /> Review & Edit</motion.button>
                       <motion.button whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} onClick={() => handleHeadApprove(proposal)} disabled={loading} className="btn-gradient-green px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 disabled:opacity-50"><CheckCircle className="w-4 h-4" /> Approve → Office bearers</motion.button>
@@ -693,7 +739,10 @@ function ProposalsPageClient() {
                     {proposal.status === 'review_by_cohead' && !canApproveAsAssociate(proposal) && (
                       <div className="flex items-center gap-2 text-gray-400 text-sm"><Clock className="w-4 h-4" /> Waiting for Associate</div>
                     )}
-                    {proposal.status === 'pending_head_approval' && !canApproveAsHead(proposal) && !canSendForReview(proposal) && (
+                    {isReturnedForChanges(proposal) && !canCorrect(proposal) && (
+                      <div className="flex items-center gap-2 text-gray-400 text-sm"><Clock className="w-4 h-4" /> Waiting for the wing to correct it</div>
+                    )}
+                    {proposal.status === 'pending_head_approval' && !isReturnedForChanges(proposal) && !canApproveAsHead(proposal) && (
                       <div className="flex items-center gap-2 text-gray-400 text-sm"><Clock className="w-4 h-4" /> Waiting for Executive</div>
                     )}
                     {proposal.status === 'pending_ec_approval' && !canApproveAsEC(proposal) && !canSendForReview(proposal) && (
@@ -802,7 +851,20 @@ function ProposalsPageClient() {
           event={selectedProposal}
           resubmitToStatus={editResubmitTarget}
           onClose={() => { setShowEditModal(false); setSelectedProposal(null); setEditResubmitTarget(null); }}
-          onSuccess={loadProposals}
+          extraUpdate={isReturnedForChanges(selectedProposal) && canCorrect(selectedProposal) ? correctionUpdate(selectedProposal) : undefined}
+          saveLabel={isReturnedForChanges(selectedProposal) ? 'Save & Send to Office bearers' : undefined}
+          onSuccess={async () => {
+            if (isReturnedForChanges(selectedProposal)) {
+              await notifyEC(supabase, {
+                type: 'proposal',
+                title: 'Corrected proposal needs approval',
+                message: `"${selectedProposal.title}" was corrected and needs office bearer approval.`,
+                link: '/dashboard/proposals',
+                related_id: selectedProposal.id,
+              });
+            }
+            await loadProposals();
+          }}
         />
       )}
       {showRevokeModal && selectedProposal && <RevokeModal event={selectedProposal} onClose={() => { setShowRevokeModal(false); setSelectedProposal(null); }} onSuccess={loadProposals} />}

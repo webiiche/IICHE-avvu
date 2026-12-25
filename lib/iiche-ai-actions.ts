@@ -10,6 +10,8 @@ import {
   initialProposalStatus,
   normalizeProposalThresholds,
   proposalEcSatisfied,
+  canSignAsExecutive,
+  isReturnedForChanges,
   PROPOSAL_STAGE,
 } from '@/lib/proposal-workflow-rules';
 import { composeIichePoster, resolvePosterTheme } from '@/lib/iiche-ai-poster';
@@ -1550,7 +1552,7 @@ export async function approveProposal(ctx: IicheAiToolCtx, args: Record<string, 
   const q = str(args.event_title);
   let query = ctx.supabase
     .from('events')
-    .select('id, title, status, committee_id, head_approved_by, proposed_by')
+    .select('id, title, status, committee_id, head_approved_by, proposed_by, review_sent_by')
     .not('status', 'in', '(active,completed,cancelled)')
     .order('created_at', { ascending: false })
     .limit(8);
@@ -1558,7 +1560,7 @@ export async function approveProposal(ctx: IicheAiToolCtx, args: Record<string, 
   const { data: events, error } = await query;
   if (error) return `Could not load proposals: ${error.message}`;
   const event = (events || [])[0] as
-    | { id: string; title: string; status: string; committee_id?: string; head_approved_by?: string }
+    | { id: string; title: string; status: string; committee_id?: string; head_approved_by?: string; review_sent_by?: string | null }
     | undefined;
   if (!event) return q ? `No pending proposal matched "${q}".` : 'There is no pending proposal to approve.';
 
@@ -1594,13 +1596,17 @@ export async function approveProposal(ctx: IicheAiToolCtx, args: Record<string, 
       status: 'pending_head_approval',
       associate_approved_by: ctx.userId,
       associate_approved_at: new Date().toISOString(),
+      review_sent_by: null,
     }).eq('id', event.id);
     if (u) return `${go} Could not approve: ${u.message}`;
     return `${go} Approved "${event.title}" as associate. Sent to the executives.`;
   }
 
   if (event.status === 'pending_head_approval' || event.status === 'pending_second_head_approval') {
-    if (!isFaculty && !isAdmin && !isHead) {
+    if (isReturnedForChanges(event)) {
+      return `${go} "${event.title}" was sent back for changes. An executive of its wing corrects it on this page and sends it to the office bearers.`;
+    }
+    if (!canSignAsExecutive({ isFaculty, isAdmin, isOfficeBearer: !!executiveRole, wingPosition: isHead ? 'head' : null })) {
       return `${go} "${event.title}" is waiting for an executive of its wing.`;
     }
     const { error: u } = await ctx.supabase.from('events').update({

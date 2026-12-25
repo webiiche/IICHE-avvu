@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { loadPortalShell } from '@/lib/portal-shell';
 import toast from 'react-hot-toast';
@@ -8,11 +9,17 @@ import {
   executiveRoleCountsForProposalEc,
   normalizeProposalThresholds,
   proposalEcSatisfied,
+  canSignAsExecutive,
+  isReturnedForChanges,
+  reviewTargetsFor,
   PROPOSAL_STAGE,
+  REVIEW_TARGET_STATUS,
+  type ReviewTarget,
   type NormalizedProposalThresholds,
 } from '@/lib/proposal-workflow-rules';
 import { isPresidentOrVicePresident } from '@/lib/event-logistics';
 import { notifyFaculty } from '@/lib/wing-duties';
+import { notifyCommitteeHeads, notifyEC } from '@/lib/portal-notify-helpers';
 
 type ProposalRow = {
   id: string;
@@ -20,6 +27,7 @@ type ProposalRow = {
   status: string;
   committee_id: string | null;
   head_approved_by: string | null;
+  review_sent_by: string | null;
   committees?: { name?: string | null } | { name?: string | null }[] | null;
 };
 
@@ -67,7 +75,9 @@ export default function NoticeApprovalFeed({ onCount }: { onCount?: (count: numb
   const [rejectFor, setRejectFor] = useState('');
   const [rejectReason, setRejectReason] = useState('');
   const [reviewFor, setReviewFor] = useState('');
-  const [reviewTarget, setReviewTarget] = useState<'cohead' | 'head' | 'ec'>('head');
+  const [reviewTarget, setReviewTarget] = useState<ReviewTarget>('head');
+  const [reviewNote, setReviewNote] = useState('');
+  const [viewer, setViewer] = useState({ isFaculty: false, isAdmin: false, isOfficeBearer: false });
   const [thresholds, setThresholds] = useState<NormalizedProposalThresholds>({
     proposal_head_approval: 'single_head',
     proposal_ec_approval: 'president_or_vp',
@@ -85,7 +95,7 @@ export default function NoticeApprovalFeed({ onCount }: { onCount?: (count: numb
       supabase.from('workflow_config').select('config').eq('workflow_type', 'approval_thresholds').maybeSingle(),
       supabase
         .from('events')
-        .select('id, title, status, committee_id, head_approved_by, committees(name)')
+        .select('id, title, status, committee_id, head_approved_by, review_sent_by, committees(name)')
         .in('status', PENDING)
         .order('created_at', { ascending: false })
         .limit(8),
@@ -95,6 +105,7 @@ export default function NoticeApprovalFeed({ onCount }: { onCount?: (count: numb
     const isFaculty = profile?.is_faculty === true;
     const isAdmin = profile?.is_admin === true;
     const isOffice = !!profile?.executive_role;
+    setViewer({ isFaculty, isAdmin, isOfficeBearer: isOffice });
     const headCommittees = new Set(
       (memberships || [])
         .filter((row) => String(row.position || '').toLowerCase() === 'head')
@@ -110,12 +121,15 @@ export default function NoticeApprovalFeed({ onCount }: { onCount?: (count: numb
       if (row.status === 'pending_ec_approval') {
         return isOffice && executiveRoleCountsForProposalEc(profile?.executive_role, rules.proposal_ec_approval);
       }
+      if (row.status === 'pending_head_approval' || row.status === 'pending_second_head_approval') {
+        const isWingHead = !!row.committee_id && headCommittees.has(row.committee_id);
+        // Sent back: only the wing has something to do.
+        if (isReturnedForChanges(row)) return isWingHead;
+        return canSignAsExecutive({ isFaculty, isAdmin, isOfficeBearer: isOffice, wingPosition: isWingHead ? 'head' : null });
+      }
       if (isFaculty) return true;
       if (row.status === 'pending_faculty_approval') return false;
       if (isAdmin) return true;
-      if (row.status === 'pending_head_approval' || row.status === 'pending_second_head_approval') {
-        return !!row.committee_id && headCommittees.has(row.committee_id);
-      }
       if (row.status === 'review_by_cohead') {
         return !!row.committee_id && associateCommittees.has(row.committee_id);
       }
@@ -163,6 +177,7 @@ export default function NoticeApprovalFeed({ onCount }: { onCount?: (count: numb
           status: PROPOSAL_STAGE.executive,
           associate_approved_by: user.id,
           associate_approved_at: new Date().toISOString(),
+          review_sent_by: null,
         }).eq('id', row.id);
         if (error) throw error;
       } else if (row.status === 'pending_head_approval' || row.status === 'pending_second_head_approval') {
@@ -239,15 +254,28 @@ export default function NoticeApprovalFeed({ onCount }: { onCount?: (count: numb
     setBusyId(row.id);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      const statusMap = { cohead: 'review_by_cohead', head: 'pending_head_approval', ec: 'pending_ec_approval' };
       const { error } = await supabase.from('events').update({
-        status: statusMap[reviewTarget],
-        review_sent_by: user?.id,
+        status: REVIEW_TARGET_STATUS[reviewTarget],
+        review_note: reviewNote.trim() || null,
+        review_sent_by: reviewTarget === 'ec' ? null : user?.id,
         review_sent_at: new Date().toISOString(),
       }).eq('id', row.id);
       if (error) throw error;
+      const payload = {
+        type: 'proposal',
+        title: reviewTarget === 'ec' ? 'Proposal needs office bearer approval' : 'Proposal sent back for changes',
+        message:
+          reviewTarget === 'ec'
+            ? `"${row.title || 'An event'}" was sent to the office bearers for approval.`
+            : `"${row.title || 'An event'}" was sent back to your wing. Open it to see what to correct.`,
+        link: '/dashboard/proposals',
+        related_id: row.id,
+      };
+      if (reviewTarget === 'ec') await notifyEC(supabase, payload);
+      else if (row.committee_id) await notifyCommitteeHeads(supabase, row.committee_id, payload, [reviewTarget === 'head' ? 'head' : 'co_head']);
       toast.success('Sent for review');
       setReviewFor('');
+      setReviewNote('');
       await load();
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : 'Could not send');
@@ -325,14 +353,18 @@ export default function NoticeApprovalFeed({ onCount }: { onCount?: (count: numb
     <div className="premium-panel rounded-2xl p-4 space-y-3">
       {proposals.map((row) => (
         <div key={row.id} className="rounded-xl border border-gray-200 bg-white px-3 py-3">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-indigo-700">Proposal to accept</p>
+          <p className="text-[11px] font-bold uppercase tracking-wide text-indigo-700">{isReturnedForChanges(row) ? 'Sent back for changes' : 'Proposal to accept'}</p>
           <p className="text-sm font-semibold text-gray-900 mt-1">{row.title || 'Event'}</p>
           <p className="text-xs text-gray-500 mt-0.5">{wingName(row)} · {stageLabel(row.status)}</p>
+          {isReturnedForChanges(row) ? (
+            <Link href="/dashboard/proposals?status=pending_head_approval" className="mt-3 inline-block px-3 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-semibold">Open to correct</Link>
+          ) : (
           <div className="flex flex-wrap gap-2 mt-3">
             <button type="button" disabled={busyId === row.id} onClick={() => void approveProposal(row)} className="px-3 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-semibold disabled:opacity-50">Approve</button>
             <button type="button" disabled={busyId === row.id} onClick={() => { setRejectFor(`proposal:${row.id}`); setReviewFor(''); }} className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold disabled:opacity-50">Reject</button>
-            <button type="button" disabled={busyId === row.id} onClick={() => { setReviewFor(row.id); setRejectFor(''); }} className="px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold text-gray-800 disabled:opacity-50">Send for review</button>
+            <button type="button" disabled={busyId === row.id} onClick={() => { setReviewFor(row.id); setRejectFor(''); setReviewNote(''); setReviewTarget(reviewTargetsFor(viewer, row.status)[0] || 'head'); }} className="px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold text-gray-800 disabled:opacity-50">Send for review</button>
           </div>
+          )}
           {rejectFor === `proposal:${row.id}` && (
             <div className="mt-2 flex gap-2">
               <input value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} placeholder="Reason" className="flex-1 border rounded-lg px-2 py-1 text-sm" />
@@ -340,11 +372,12 @@ export default function NoticeApprovalFeed({ onCount }: { onCount?: (count: numb
             </div>
           )}
           {reviewFor === row.id && (
-            <div className="mt-2 flex gap-2">
-              <select value={reviewTarget} onChange={(event) => setReviewTarget(event.target.value as 'cohead' | 'head' | 'ec')} className="border rounded-lg px-2 py-1 text-sm">
-                <option value="cohead">Associate</option>
-                <option value="head">Executive</option>
-                <option value="ec">Office bearers</option>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <input value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} placeholder="What should they correct?" className="flex-1 min-w-[10rem] border rounded-lg px-2 py-1 text-sm" />
+              <select value={reviewTarget} onChange={(event) => setReviewTarget(event.target.value as ReviewTarget)} className="border rounded-lg px-2 py-1 text-sm">
+                {reviewTargetsFor(viewer, row.status).map((target) => (
+                  <option key={target} value={target}>{{ cohead: 'Associate', head: 'Executive', ec: 'Office bearers' }[target]}</option>
+                ))}
               </select>
               <button type="button" onClick={() => void sendForReview(row)} className="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Send</button>
             </div>

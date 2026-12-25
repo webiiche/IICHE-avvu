@@ -11,11 +11,14 @@ import EventDateTimeFields, { toLocalDateTimeValue } from '@/components/events/E
 interface EditEventModalProps {
     event: any;
     onClose: () => void;
-    onSuccess: () => void;
+    onSuccess: () => void | Promise<void>;
     resubmitToStatus?: string | null;
+    /** Workflow columns saved together with the edit. */
+    extraUpdate?: Record<string, unknown>;
+    saveLabel?: string;
 }
 
-export default function EditEventModal({ event, onClose, onSuccess, resubmitToStatus = null }: EditEventModalProps) {
+export default function EditEventModal({ event, onClose, onSuccess, resubmitToStatus = null, extraUpdate, saveLabel = 'Save Changes' }: EditEventModalProps) {
     const [formData, setFormData] = useState({
         title: event.title || '',
         description: event.description || '',
@@ -107,7 +110,8 @@ export default function EditEventModal({ event, onClose, onSuccess, resubmitToSt
                     last_edited_by: user?.id,
                     last_edited_at: new Date().toISOString(),
                     documents: mergedDocs,
-                    ...(resubmitToStatus ? { status: resubmitToStatus } : {})
+                    ...(resubmitToStatus ? { status: resubmitToStatus } : {}),
+                    ...extraUpdate,
                 })
                 .eq('id', event.id);
 
@@ -127,7 +131,7 @@ export default function EditEventModal({ event, onClose, onSuccess, resubmitToSt
             }
 
             toast.success('Event updated successfully');
-            onSuccess();
+            await onSuccess();
             onClose();
         } catch (error: any) {
             toast.error(error.message);
@@ -257,7 +261,7 @@ export default function EditEventModal({ event, onClose, onSuccess, resubmitToSt
                         className="flex-1 flex items-center justify-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
                     >
                         <Save className="w-4 h-4" />
-                        {loading ? 'Saving...' : 'Save Changes'}
+                        {loading ? 'Saving...' : saveLabel}
                     </button>
                     <button
                         onClick={onClose}
