@@ -139,8 +139,9 @@ export default function FormSubmitPage() {
   }, [formId, form?.form_type, form?.settings?.fee_inr, form?.event_id, supabase]);
 
   // A Password question creates the responder's login (forms with settings.require_account). People who are
-  // already signed in don't need one; the password itself is never stored in the response.
-  const hidePasswordField = (f: { field_type: string }) => f.field_type === 'password' && Boolean(user);
+  // already signed in don't need one, so they see it locked (this keeps it visible when the form's creator
+  // previews the form). The password itself is never stored in the response.
+  const isLockedPasswordField = (f: { field_type: string }) => f.field_type === 'password' && Boolean(user);
   const [showPassword, setShowPassword] = useState(false);
 
   // Email verification by one-time code (forms with settings.require_email_otp).
@@ -529,7 +530,7 @@ export default function FormSubmitPage() {
     const pages = normalizeFormPages(form?.settings, fields);
     const pageFields = fieldsOnPage(fields, resolveFormPage(pages, currentPageId), pages)
       .filter((field) => isFieldAsked(field, fields, answers))
-      .filter((field) => !hidePasswordField(field));
+      .filter((field) => !isLockedPasswordField(field));
     for (const field of pageFields) {
       const val = answers[field.id];
       if (field.field_type === 'password') {
@@ -873,8 +874,7 @@ export default function FormSubmitPage() {
   const referenceDocs = referenceDocsFromSettings(form?.settings);
   const currentPage = resolveFormPage(formPages, currentPageId);
   const visibleFields = fieldsOnPage(fields, currentPage, formPages)
-    .filter((field) => isFieldAsked(field, fields, answers))
-    .filter((field) => !hidePasswordField(field));
+    .filter((field) => isFieldAsked(field, fields, answers));
 
   if (loading) return <PortalLoadingScreen message="Loading forms…" variant="resources" />;
 
@@ -1159,7 +1159,7 @@ export default function FormSubmitPage() {
                     </span>
                   )}
                   {field.label || 'Untitled Question'}
-                  {field.required && <span className="text-red-400 ml-1">*</span>}
+                  {field.required && !isLockedPasswordField(field) && <span className="text-red-400 ml-1">*</span>}
                 </label>
                 {field.description && <p className="text-sm text-gray-400 mb-3 whitespace-pre-wrap">{field.description}</p>}
 
@@ -1186,7 +1186,22 @@ export default function FormSubmitPage() {
                     readOnly={isLockedEmailField(field.id)}
                     className={`w-full border-b-2 border-gray-200 focus:border-indigo-500 outline-none py-2 text-gray-800 bg-transparent transition-colors placeholder-gray-300 ${isLockedEmailField(field.id) ? 'cursor-not-allowed text-gray-500' : ''}`} />
                 )}
-                {field.field_type === 'password' && (
+                {isLockedPasswordField(field) && (
+                  <>
+                    <input
+                      type="password"
+                      disabled
+                      aria-label={field.label || 'Password'}
+                      placeholder="At least 8 characters"
+                      className="w-full cursor-not-allowed border-b-2 border-gray-200 outline-none py-2 bg-transparent placeholder-gray-300"
+                    />
+                    <p className="mt-2 text-xs text-gray-500">
+                      You are signed in{user?.email ? ` as ${user.email}` : ''}, so you don&apos;t need to set a password. Anyone who
+                      opens this form without signing in fills this in to create their login.
+                    </p>
+                  </>
+                )}
+                {field.field_type === 'password' && !isLockedPasswordField(field) && (
                   <div className="flex items-center gap-2 border-b-2 border-gray-200 focus-within:border-indigo-500 transition-colors">
                     <input
                       type={showPassword ? 'text' : 'password'}
