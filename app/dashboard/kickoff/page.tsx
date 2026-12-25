@@ -41,7 +41,9 @@ import {
   computeMatchElapsedSeconds,
   formatClockSeconds,
   getKickoffSiteUrl,
+  matchWinnerId,
   parseKickoffTeamFromFormResponse,
+  shootoutState,
   TIMER_PHASE_LABELS,
   type KickoffGoal,
   type KickoffLineupEntry,
@@ -64,13 +66,11 @@ interface TournamentSettingsRow {
   event_id?: string | null;
   registration_form_id?: string | null;
   points_win?: number | null;
-  points_draw?: number | null;
   points_loss?: number | null;
   playing_count?: number | null;
   squad_limit?: number | null;
   half_duration_seconds?: number | null;
   break_duration_seconds?: number | null;
-  extra_half_duration_seconds?: number | null;
   penalties_per_team?: number | null;
   table_topper_team_id?: string | null;
   table_topper_note?: string | null;
@@ -79,6 +79,8 @@ interface TournamentSettingsRow {
   winner_announced_at?: string | null;
   winner_banner_note?: string | null;
 }
+
+const NO_DRAW_MESSAGE = 'No draws: this match is level, so finish the penalty shootout first';
 
 export default function KickoffControlPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -119,11 +121,9 @@ export default function KickoffControlPage() {
   const [tEventId, setTEventId] = useState('');
   const [tFormId, setTFormId] = useState('');
   const [ptsWin, setPtsWin] = useState(3);
-  const [ptsDraw, setPtsDraw] = useState(1);
   const [ptsLoss, setPtsLoss] = useState(0);
   const [halfMins, setHalfMins] = useState(10);
   const [breakMins, setBreakMins] = useState(5);
-  const [extraHalfMins, setExtraHalfMins] = useState(5);
   const [penaltiesPerTeam, setPenaltiesPerTeam] = useState(5);
 
   // Referees (portal users)
@@ -250,11 +250,9 @@ export default function KickoffControlPage() {
       setTEventId(s.event_id || '');
       setTFormId(s.registration_form_id || '');
       setPtsWin(s.points_win ?? 3);
-      setPtsDraw(s.points_draw ?? 1);
       setPtsLoss(s.points_loss ?? 0);
       setHalfMins(Math.max(1, Math.round((s.half_duration_seconds ?? 600) / 60)));
       setBreakMins(Math.max(1, Math.round((s.break_duration_seconds ?? 300) / 60)));
-      setExtraHalfMins(Math.max(1, Math.round((s.extra_half_duration_seconds ?? 300) / 60)));
       setPenaltiesPerTeam(Math.max(1, s.penalties_per_team ?? 5));
       setTopperTeamId(s.table_topper_team_id || '');
       setTopperNote(s.table_topper_note || '');
@@ -391,6 +389,12 @@ export default function KickoffControlPage() {
     return () => clearInterval(id);
   }, [matches, activeMatch?.timer_status]);
 
+  // The timer changes the match status, so the score form follows it instead of saving an old one back.
+  const openMatchStatus = matches.find((m) => m.id === activeMatch?.id)?.status;
+  useEffect(() => {
+    if (openMatchStatus) setMStatus(openMatchStatus as any);
+  }, [openMatchStatus]);
+
   // The open squad window shows the latest saved players.
   useEffect(() => {
     setEditingTeam((open) => (open ? teams.find((t) => t.id === open.id) || null : null));
@@ -403,10 +407,10 @@ export default function KickoffControlPage() {
     () =>
       computeKickoffStandings(approvedTeams, matches, {
         pointsWin: ptsWin,
-        pointsDraw: ptsDraw,
         pointsLoss: ptsLoss,
+        penaltiesPerTeam: settings?.penalties_per_team,
       }),
-    [approvedTeams, matches, ptsWin, ptsDraw, ptsLoss],
+    [approvedTeams, matches, ptsWin, ptsLoss, settings?.penalties_per_team],
   );
 
   const saveTournamentSettings = async (e?: React.FormEvent) => {
@@ -425,13 +429,11 @@ export default function KickoffControlPage() {
           event_id: tEventId || null,
           registration_form_id: tFormId || null,
           points_win: Number(ptsWin),
-          points_draw: Number(ptsDraw),
           points_loss: Number(ptsLoss),
           playing_count: 7,
           squad_limit: 10,
           half_duration_seconds: Math.max(60, Math.round(Number(halfMins) * 60)),
           break_duration_seconds: Math.max(30, Math.round(Number(breakMins) * 60)),
-          extra_half_duration_seconds: Math.max(60, Math.round(Number(extraHalfMins) * 60)),
           penalties_per_team: Math.max(1, Math.round(Number(penaltiesPerTeam))),
         })
         .eq('id', settings.id);
@@ -911,6 +913,41 @@ export default function KickoffControlPage() {
     }
   };
 
+  /** Full time leads straight to penalties when level; there is no extra time and no draw. */
+  const goToNextPhase = (m: KickoffMatch) => {
+    if (m.timer_phase === 'penalties') return endMatch(m);
+    if (m.timer_phase !== 'full_time') return controlTimer('next_phase');
+    if (scoreNotSaved(m)) return;
+    return m.team1_score === m.team2_score ? controlTimer('set_phase', 'penalties') : endMatch(m);
+  };
+
+  const endMatch = (m: KickoffMatch) => {
+    if (scoreNotSaved(m)) return;
+    if (m.team1_score === m.team2_score && !matchShootout(m).winnerTeamId) {
+      toast.error(NO_DRAW_MESSAGE);
+      return;
+    }
+    return controlTimer('end_match');
+  };
+
+  const openPenalties = (m: KickoffMatch) => {
+    if (scoreNotSaved(m)) return;
+    if (m.team1_score !== m.team2_score) {
+      toast.error('Penalties are only for a match that is level at full time');
+      return;
+    }
+    return controlTimer('set_phase', 'penalties');
+  };
+
+  const scoreNotSaved = (m: KickoffMatch): boolean => {
+    if (Number(score1) === m.team1_score && Number(score2) === m.team2_score) return false;
+    toast.error('Save the score first');
+    return true;
+  };
+
+  const matchShootout = (m: KickoffMatch) =>
+    shootoutState(m.penalty_kicks, m.team1_id, m.team2_id, settings?.penalties_per_team);
+
   const recordPenalty = async (teamId: string, scored: boolean) => {
     if (!activeMatch) return;
     setOfficialBusy(true);
@@ -948,13 +985,17 @@ export default function KickoffControlPage() {
   const saveMatchScore = async () => {
     if (!activeMatch) return;
     const isCompleted = mStatus === 'completed';
+    const saved = matches.find((m) => m.id === activeMatch.id) || activeMatch;
     const winnerId = isCompleted
-      ? score1 > score2
-        ? activeMatch.team1_id
-        : score2 > score1
-          ? activeMatch.team2_id
-          : null
+      ? matchWinnerId(
+          { ...saved, team1_score: Number(score1), team2_score: Number(score2), winner_team_id: null },
+          settings?.penalties_per_team,
+        )
       : null;
+    if (isCompleted && !winnerId) {
+      toast.error(NO_DRAW_MESSAGE);
+      return;
+    }
     const { error } = await (supabase as any)
       .from('kickoff_matches')
       .update({
@@ -1073,21 +1114,17 @@ export default function KickoffControlPage() {
             : 'Link a registration form in Setup & Portal Link first.',
         },
         { key: 'points_win', label: 'Table points: win', type: 'number', required: true, min: 0, max: 20 },
-        { key: 'points_draw', label: 'Table points: draw', type: 'number', required: true, min: 0, max: 20 },
         { key: 'points_loss', label: 'Table points: loss', type: 'number', required: true, min: 0, max: 20 },
         { key: 'half', label: 'Each half (minutes)', type: 'number', required: true, min: 1, max: 60, step: 'any' },
         { key: 'break', label: 'Half-time break (minutes)', type: 'number', required: true, min: 0.5, max: 60, step: 'any' },
-        { key: 'extra', label: 'Each extra-time half (minutes)', type: 'number', required: true, min: 1, max: 60, step: 'any' },
-        { key: 'penalties', label: 'Penalties per team', type: 'number', required: true, min: 1, max: 20 },
+        { key: 'penalties', label: 'Penalties per team', type: 'number', required: true, min: 1, max: 20, help: 'Used when a match is level at full time. Still level after these: sudden death.' },
       ],
       values: {
         fee: String(currentFee),
         points_win: String(s.points_win ?? 3),
-        points_draw: String(s.points_draw ?? 1),
         points_loss: String(s.points_loss ?? 0),
         half: minutes(s.half_duration_seconds, 600),
         break: minutes(s.break_duration_seconds, 300),
-        extra: minutes(s.extra_half_duration_seconds, 300),
         penalties: String(s.penalties_per_team ?? 5),
         tournament_name: s.tournament_name || '',
         venue: s.venue || '',
@@ -1116,11 +1153,9 @@ export default function KickoffControlPage() {
         }
         return adminSave('tournament_settings', s.id, {
           points_win: Number(v.points_win),
-          points_draw: Number(v.points_draw),
           points_loss: Number(v.points_loss),
           half_duration_seconds: Math.round(Number(v.half) * 60),
           break_duration_seconds: Math.round(Number(v.break) * 60),
-          extra_half_duration_seconds: Math.round(Number(v.extra) * 60),
           penalties_per_team: Number(v.penalties),
           tournament_name: v.tournament_name.trim() || 'Kickoff 7v7 Tournament',
           venue: v.venue.trim() || null,
@@ -1229,7 +1264,7 @@ export default function KickoffControlPage() {
               label: 'Winner',
               type: 'select' as const,
               options: [
-                { value: '', label: 'Draw / none' },
+                ...(m.winner_team_id ? [] : [{ value: '', label: 'Not decided' }]),
                 { value: m.team1_id, label: m.team1?.name || 'Team 1' },
                 { value: m.team2_id, label: m.team2?.name || 'Team 2' },
               ],
@@ -1558,22 +1593,13 @@ export default function KickoffControlPage() {
               <h3 className="font-semibold text-indigo-950 mb-2">
                 Points Configuration (7v7 · 10-player squad)
               </h3>
-              <div className="grid grid-cols-3 gap-4 max-w-md">
+              <div className="grid grid-cols-2 gap-4 max-w-md">
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1">Win Points</label>
                   <input
                     type="number"
                     value={ptsWin}
                     onChange={(e) => setPtsWin(Number(e.target.value))}
-                    className="w-full px-3 py-2 border rounded-lg bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Draw Points</label>
-                  <input
-                    type="number"
-                    value={ptsDraw}
-                    onChange={(e) => setPtsDraw(Number(e.target.value))}
                     className="w-full px-3 py-2 border rounded-lg bg-white"
                   />
                 </div>
@@ -1618,18 +1644,7 @@ export default function KickoffControlPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Extra Time Half (mins)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={45}
-                    value={extraHalfMins}
-                    onChange={(e) => setExtraHalfMins(Number(e.target.value))}
-                    className="w-full px-3 py-2 border rounded-lg bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Penalties per Team</label>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Penalties per Team (then sudden death)</label>
                   <input
                     type="number"
                     min={1}
@@ -2004,7 +2019,7 @@ export default function KickoffControlPage() {
             <div className="glass rounded-2xl p-6 overflow-x-auto">
               <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
                 <h2 className="text-xl font-bold text-gradient">
-                  Live Points Table (W: {ptsWin} · D: {ptsDraw} · L: {ptsLoss})
+                  Live Points Table (W: {ptsWin} · L: {ptsLoss})
                 </h2>
                 {standings[0] && (
                   <button
@@ -2023,7 +2038,6 @@ export default function KickoffControlPage() {
                     <th className="py-2 pr-3">Team</th>
                     <th className="py-2 px-2">P</th>
                     <th className="py-2 px-2">W</th>
-                    <th className="py-2 px-2">D</th>
                     <th className="py-2 px-2">L</th>
                     <th className="py-2 px-2">GF</th>
                     <th className="py-2 px-2">GA</th>
@@ -2038,7 +2052,6 @@ export default function KickoffControlPage() {
                       <td className="py-2.5 pr-3 font-bold text-gray-900">{r.teamName}</td>
                       <td className="py-2.5 px-2">{r.played}</td>
                       <td className="py-2.5 px-2">{r.won}</td>
-                      <td className="py-2.5 px-2">{r.drawn}</td>
                       <td className="py-2.5 px-2">{r.lost}</td>
                       <td className="py-2.5 px-2">{r.gf}</td>
                       <td className="py-2.5 px-2">{r.ga}</td>
@@ -2350,6 +2363,13 @@ export default function KickoffControlPage() {
         const elapsedSec = computeMatchElapsedSeconds(activeMatchRefreshed, clockNowMs);
         const targetSec = Number(activeMatchRefreshed.timer_phase_duration_seconds || 0);
         const penaltyKicks = activeMatchRefreshed.penalty_kicks || [];
+        const shootout = matchShootout(activeMatchRefreshed);
+        const matchLevel = activeMatchRefreshed.team1_score === activeMatchRefreshed.team2_score;
+        const shootoutOpen = currentPhase === 'penalties' && matchLevel;
+        const shootoutWinnerName =
+          matchLevel && shootout.winnerTeamId
+            ? (shootout.winnerTeamId === activeMatchRefreshed.team1_id ? activeMatchRefreshed.team1?.name : activeMatchRefreshed.team2?.name) || 'Winner'
+            : null;
         return (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="glass-strong rounded-2xl p-6 max-w-3xl w-full max-h-[92vh] overflow-y-auto space-y-5">
@@ -2414,11 +2434,11 @@ export default function KickoffControlPage() {
                   <button
                     type="button"
                     disabled={officialBusy}
-                    onClick={() => controlTimer('next_phase')}
+                    onClick={() => goToNextPhase(activeMatchRefreshed)}
                     className="px-3 py-1.5 rounded-lg bg-indigo-500 text-white text-xs font-bold inline-flex items-center gap-1.5 hover:bg-indigo-400 disabled:opacity-50"
                   >
                     <SkipForward className="w-3.5 h-3.5" />
-                    Next Phase
+                    {currentPhase === 'full_time' && matchLevel ? 'Go to Penalties' : 'Next Phase'}
                   </button>
                   <button
                     type="button"
@@ -2432,7 +2452,7 @@ export default function KickoffControlPage() {
                   <button
                     type="button"
                     disabled={officialBusy}
-                    onClick={() => controlTimer('end_match')}
+                    onClick={() => endMatch(activeMatchRefreshed)}
                     className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-500 disabled:opacity-50"
                   >
                     End Match
@@ -2448,9 +2468,6 @@ export default function KickoffControlPage() {
                     'halftime_break',
                     'second_half',
                     'full_time',
-                    'extra_first_half',
-                    'extra_break',
-                    'extra_second_half',
                     'penalties',
                   ] as KickoffTimerPhase[]
                 ).map((ph) => (
@@ -2458,7 +2475,7 @@ export default function KickoffControlPage() {
                     key={ph}
                     type="button"
                     disabled={officialBusy}
-                    onClick={() => controlTimer('set_phase', ph)}
+                    onClick={() => (ph === 'penalties' ? openPenalties(activeMatchRefreshed) : controlTimer('set_phase', ph))}
                     className={`px-2 py-1 rounded text-[11px] font-semibold transition ${
                       currentPhase === ph
                         ? 'bg-emerald-500 text-slate-950'
@@ -2569,17 +2586,26 @@ export default function KickoffControlPage() {
             <div className="bg-white rounded-xl p-4 space-y-3 border">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="font-bold text-sm text-gray-900">
-                  Penalty Shootout ({activeMatchRefreshed.penalty_team1_score || 0} - {activeMatchRefreshed.penalty_team2_score || 0})
+                  {shootout.suddenDeath ? 'Sudden Death' : 'Penalty Shootout'} ({activeMatchRefreshed.penalty_team1_score || 0} - {activeMatchRefreshed.penalty_team2_score || 0})
                 </h4>
                 <button
                   type="button"
-                  disabled={officialBusy || penaltyKicks.length === 0}
+                  disabled={officialBusy || penaltyKicks.length === 0 || currentPhase !== 'penalties'}
                   onClick={undoPenalty}
                   className="px-2.5 py-1 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold hover:bg-gray-200 disabled:opacity-40"
                 >
                   Undo Last Kick
                 </button>
               </div>
+              <p className="text-xs text-gray-600" role="status">
+                {shootoutWinnerName
+                  ? `${shootoutWinnerName} won on penalties.${currentPhase === 'penalties' ? ' Press End Match to finish.' : ''}`
+                  : !shootoutOpen
+                    ? 'Used only when the match is level at full time. There is no extra time and no draw.'
+                    : shootout.suddenDeath
+                      ? 'One kick each until one team scores and the other misses.'
+                      : `${settings?.penalties_per_team ?? 5} kicks each. Still level after that: sudden death.`}
+              </p>
               <input
                 value={penaltyPlayerName}
                 onChange={(e) => setPenaltyPlayerName(e.target.value)}
@@ -2588,8 +2614,8 @@ export default function KickoffControlPage() {
               />
               <div className="grid sm:grid-cols-2 gap-3 text-xs">
                 {[
-                  { id: activeMatchRefreshed.team1_id, name: activeMatchRefreshed.team1?.name || 'Team 1' },
-                  { id: activeMatchRefreshed.team2_id, name: activeMatchRefreshed.team2?.name || 'Team 2' },
+                  { id: activeMatchRefreshed.team1_id, name: activeMatchRefreshed.team1?.name || 'Team 1', canKick: shootout.canKick1 },
+                  { id: activeMatchRefreshed.team2_id, name: activeMatchRefreshed.team2?.name || 'Team 2', canKick: shootout.canKick2 },
                 ].map((t) => {
                   const kicks = penaltyKicks.filter((k) => k.team_id === t.id);
                   return (
@@ -2599,17 +2625,17 @@ export default function KickoffControlPage() {
                         <div className="flex gap-1.5">
                           <button
                             type="button"
-                            disabled={officialBusy}
+                            disabled={officialBusy || !shootoutOpen || !t.canKick}
                             onClick={() => recordPenalty(t.id, true)}
-                            className="px-2 py-1 rounded bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
+                            className="disabled:opacity-40 px-2 py-1 rounded bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
                           >
                             + Goal
                           </button>
                           <button
                             type="button"
-                            disabled={officialBusy}
+                            disabled={officialBusy || !shootoutOpen || !t.canKick}
                             onClick={() => recordPenalty(t.id, false)}
-                            className="px-2 py-1 rounded bg-rose-600 text-white font-semibold hover:bg-rose-700"
+                            className="disabled:opacity-40 px-2 py-1 rounded bg-rose-600 text-white font-semibold hover:bg-rose-700"
                           >
                             + Miss
                           </button>

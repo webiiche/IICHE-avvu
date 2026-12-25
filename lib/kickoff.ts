@@ -53,9 +53,6 @@ export type KickoffTimerPhase =
   | 'halftime_break'
   | 'second_half'
   | 'full_time'
-  | 'extra_first_half'
-  | 'extra_break'
-  | 'extra_second_half'
   | 'penalties'
   | 'completed';
 
@@ -73,9 +70,6 @@ export const TIMER_PHASE_LABELS: Record<KickoffTimerPhase, string> = {
   halftime_break: 'Halftime Break',
   second_half: '2nd Half',
   full_time: 'Full Time',
-  extra_first_half: 'Extra Time 1st Half',
-  extra_break: 'Extra Time Break',
-  extra_second_half: 'Extra Time 2nd Half',
   penalties: 'Penalty Shootout',
   completed: 'Completed',
 };
@@ -138,13 +132,60 @@ export interface KickoffMatch {
   lineups?: KickoffLineupEntry[];
 }
 
+export interface ShootoutState {
+  score1: number;
+  score2: number;
+  /** Set once the other team can no longer catch up. */
+  winnerTeamId: string | null;
+  /** The regular kicks are used up and level: one kick each until one scores and the other misses. */
+  suddenDeath: boolean;
+  /** False when this team has to wait for the other team's kick, or the shootout is over. */
+  canKick1: boolean;
+  canKick2: boolean;
+}
+
+/** Same rules as kickoff_shootout_winner() in portal migration 351. */
+export function shootoutState(
+  kicks: Array<{ team_id: string; scored: boolean }> | null | undefined,
+  team1Id: string,
+  team2Id: string,
+  penaltiesPerTeam?: number | null,
+): ShootoutState {
+  const per = Math.max(1, Number(penaltiesPerTeam) || 5);
+  const k1 = (kicks || []).filter((k) => k.team_id === team1Id);
+  const k2 = (kicks || []).filter((k) => k.team_id === team2Id);
+  const score1 = k1.filter((k) => k.scored).length;
+  const score2 = k2.filter((k) => k.scored).length;
+  const limit = Math.max(per, k1.length, k2.length);
+  const winnerTeamId =
+    score1 > score2 + (limit - k2.length) ? team1Id : score2 > score1 + (limit - k1.length) ? team2Id : null;
+  return {
+    score1,
+    score2,
+    winnerTeamId,
+    suddenDeath: limit > per || (k1.length === per && k2.length === per && score1 === score2),
+    canKick1: !winnerTeamId && (k1.length < per || k1.length <= k2.length),
+    canKick2: !winnerTeamId && (k2.length < per || k2.length <= k1.length),
+  };
+}
+
+/** Every match has a winner: the higher score, or the shootout when the score is level. */
+export function matchWinnerId(
+  m: Pick<KickoffMatch, 'team1_id' | 'team2_id' | 'team1_score' | 'team2_score' | 'winner_team_id' | 'penalty_kicks'>,
+  penaltiesPerTeam?: number | null,
+): string | null {
+  const s1 = Number(m.team1_score) || 0;
+  const s2 = Number(m.team2_score) || 0;
+  if (s1 !== s2) return s1 > s2 ? m.team1_id : m.team2_id;
+  return shootoutState(m.penalty_kicks, m.team1_id, m.team2_id, penaltiesPerTeam).winnerTeamId || m.winner_team_id || null;
+}
+
 export interface KickoffStandingRow {
   teamId: string;
   teamName: string;
   groupName: string;
   played: number;
   won: number;
-  drawn: number;
   lost: number;
   gf: number;
   ga: number;
@@ -155,10 +196,9 @@ export interface KickoffStandingRow {
 export function computeKickoffStandings(
   teams: Array<{ id: string; name: string; approved?: boolean; group_name?: string | null }>,
   matches: KickoffMatch[],
-  scoring: { pointsWin?: number | null; pointsDraw?: number | null; pointsLoss?: number | null } = {},
+  scoring: { pointsWin?: number | null; pointsLoss?: number | null; penaltiesPerTeam?: number | null } = {},
 ): KickoffStandingRow[] {
   const ptsWin = Number.isFinite(Number(scoring.pointsWin)) ? Number(scoring.pointsWin) : 3;
-  const ptsDraw = Number.isFinite(Number(scoring.pointsDraw)) ? Number(scoring.pointsDraw) : 1;
   const ptsLoss = Number.isFinite(Number(scoring.pointsLoss)) ? Number(scoring.pointsLoss) : 0;
 
   const map = new Map<string, KickoffStandingRow>();
@@ -170,7 +210,6 @@ export function computeKickoffStandings(
       groupName: t.group_name || 'Group A',
       played: 0,
       won: 0,
-      drawn: 0,
       lost: 0,
       gf: 0,
       ga: 0,
@@ -185,6 +224,9 @@ export function computeKickoffStandings(
     const t1 = map.get(m.team1_id);
     const t2 = map.get(m.team2_id);
     if (!t1 || !t2) continue;
+    // A level match counts only once penalties have settled it.
+    const winnerId = matchWinnerId(m, scoring.penaltiesPerTeam);
+    if (!winnerId) continue;
 
     const s1 = Number(m.team1_score) || 0;
     const s2 = Number(m.team2_score) || 0;
@@ -196,21 +238,16 @@ export function computeKickoffStandings(
     t2.gf += s2;
     t2.ga += s1;
 
-    if (s1 > s2) {
+    if (winnerId === m.team1_id) {
       t1.won += 1;
       t1.points += ptsWin;
       t2.lost += 1;
       t2.points += ptsLoss;
-    } else if (s2 > s1) {
+    } else {
       t2.won += 1;
       t2.points += ptsWin;
       t1.lost += 1;
       t1.points += ptsLoss;
-    } else {
-      t1.drawn += 1;
-      t2.drawn += 1;
-      t1.points += ptsDraw;
-      t2.points += ptsDraw;
     }
   }
 
