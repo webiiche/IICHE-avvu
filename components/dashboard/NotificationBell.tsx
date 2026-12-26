@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { getNotificationHref } from '@/lib/notification-href';
 import { formatPortalDate } from '@/lib/portal-date';
+import { setUnreadBadge } from '@/lib/app-badge';
 
 interface Notification {
     id: string;
@@ -83,7 +84,9 @@ export default function NotificationBell() {
 
     function showNotifications(list: Notification[]) {
         setNotifications(list);
-        setUnreadCount(list.filter((n) => n.read !== true).length);
+        const unread = list.filter((n) => n.read !== true).length;
+        setUnreadCount(unread);
+        setUnreadBadge(unread);
     }
 
     async function loadNotifications() {

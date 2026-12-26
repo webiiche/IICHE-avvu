@@ -1,0 +1,199 @@
+/*
+ * Festival themes (dates: lib/festivals.ts). html[data-festival] is set by lib/portal-theme-script.ts for
+ * signed-in members only. The light or dark choice stays as it is, so the colours here suit both.
+ */
+html[data-festival='pongal'] {
+  --festival-panel: linear-gradient(120deg, #7c2d12, #b03a0e);
+  --festival-strip: linear-gradient(90deg, #15803d, #facc15, #ea580c, #facc15, #15803d);
+  --festival-button: #b03a0e;
+}
+html[data-festival='republic'],
+html[data-festival='independence'] {
+  --festival-panel: linear-gradient(120deg, #14245c, #1e3a8a);
+  --festival-strip: linear-gradient(90deg, #ff9933 33.3%, #ffffff 33.3% 66.6%, #138808 66.6%);
+  --festival-button: #1e3a8a;
+}
+html[data-festival='holi'] {
+  --festival-panel: linear-gradient(120deg, #6b21a8, #9d174d);
+  --festival-strip: linear-gradient(90deg, #ec4899, #f97316, #facc15, #22c55e, #38bdf8, #a855f7);
+  --festival-button: #9d174d;
+}
+html[data-festival='onam'] {
+  --festival-panel: linear-gradient(120deg, #14532d, #3f6212);
+  --festival-strip: linear-gradient(90deg, #f97316, #fde047, #fff7ed, #db2777, #7e22ce, #fde047, #f97316);
+  --festival-button: #166534;
+}
+html[data-festival='diwali'] {
+  --festival-panel: linear-gradient(120deg, #2e1065, #581c4f);
+  --festival-strip: linear-gradient(90deg, #7c2d12, #f59e0b, #fff7cc, #f59e0b, #7c2d12);
+  --festival-button: #86198f;
+}
+
+/* A thin strip along the top of every page */
+html[data-festival] body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 4px;
+  pointer-events: none;
+  background: var(--festival-strip);
+}
+html[data-festival] .btn-gradient-blue,
+html[data-festival] .btn-gradient-blue:hover {
+  background: var(--festival-button);
+  color: #ffffff;
+}
+html[data-festival] .btn-gradient-blue:hover {
+  filter: brightness(1.15);
+}
+
+.festival-banner {
+  display: none;
+}
+html[data-festival] .festival-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding: 16px 20px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--festival-panel);
+  color: #ffffff;
+}
+.festival-wish {
+  font-size: clamp(22px, 5vw, 32px);
+  font-weight: 800;
+  line-height: 1.2;
+}
+.festival-local {
+  margin-top: 6px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #ffe9b0;
+}
+.festival-line {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.festival-art {
+  flex: none;
+  width: clamp(96px, 26vw, 148px);
+  height: auto;
+}
+
+.festival-turn,
+.festival-breathe {
+  transform-box: view-box;
+  transform-origin: 100px 100px;
+}
+.festival-turn {
+  animation: festivalTurn 90s linear infinite;
+}
+.festival-breathe {
+  animation: festivalBreathe 4s ease-in-out infinite alternate;
+}
+.festival-flame {
+  transform-origin: 0 -14px;
+  animation: festivalFlame 1.3s ease-in-out infinite alternate;
+}
+@keyframes festivalTurn {
+  to { transform: rotate(360deg); }
+}
+@keyframes festivalBreathe {
+  from { transform: scale(0.94); }
+}
+@keyframes festivalFlame {
+  from { transform: scale(0.94, 0.92) skewX(-2deg); }
+  to { transform: scale(1, 1.05) skewX(3deg); }
+}
+
+/* Birthday surprise (components/dashboard/BirthdayWish.tsx) */
+.birthday-wish {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: hidden;
+  background: rgba(20, 8, 40, 0.8);
+}
+.birthday-card {
+  position: relative;
+  width: min(100%, 380px);
+  max-height: 94dvh;
+  overflow-y: auto;
+  padding: 28px 24px 24px;
+  text-align: center;
+  border-radius: 24px;
+  background: #ffffff;
+  color: #3b0764;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+}
+.birthday-title {
+  margin-top: 8px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.birthday-title span {
+  display: block;
+  font-size: 30px;
+  font-weight: 800;
+  color: #be185d;
+  overflow-wrap: anywhere;
+}
+.birthday-text {
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.birthday-button {
+  width: 100%;
+  margin-top: 22px;
+  padding: 13px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+  background: #be185d;
+}
+.birthday-button:hover {
+  background: #9d174d;
+}
+.birthday-button:focus-visible {
+  outline: 3px solid #3b0764;
+  outline-offset: 2px;
+}
+.birthday-balloon {
+  position: absolute;
+  bottom: -190px;
+  width: 64px;
+  height: 170px;
+  animation: birthdayRise linear infinite both;
+}
+@keyframes birthdayRise {
+  from { transform: translate(0, 0) rotate(-4deg); }
+  50% { transform: translate(18px, -60vh) rotate(4deg); }
+  to { transform: translate(0, calc(-100vh - 200px)) rotate(-4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .festival-turn,
+  .festival-breathe,
+  .festival-flame {
+    animation: none;
+  }
+  .birthday-balloon {
+    display: none;
+  }
+}
+@media print {
+  html[data-festival] body::before {
+    display: none;
+  }
+}

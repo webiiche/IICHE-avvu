@@ -55,6 +55,16 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+/** One more on the app icon. The page keeps the real unread count here (lib/app-badge.ts). */
+async function addToBadge() {
+  if (!self.navigator.setAppBadge) return;
+  const cache = await caches.open('iiche-badge');
+  const saved = await cache.match('/__unread-count');
+  const count = (Number(saved ? await saved.text() : 0) || 0) + 1;
+  await cache.put('/__unread-count', new Response(String(count)));
+  await self.navigator.setAppBadge(count);
+}
+
 self.addEventListener('push', (event) => {
   let payload = { title: 'IIChE AVVU', body: 'You have a new notification', url: '/dashboard' };
   try {
@@ -64,6 +74,8 @@ self.addEventListener('push', (event) => {
   }
 
   const iconUrl = new URL('/api/pwa/icon', self.location.origin).href;
+
+  event.waitUntil(addToBadge().catch(() => {}));
 
   event.waitUntil(
     self.registration.showNotification(payload.title, {

@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { Calendar, MapPin, CheckCircle, Clock, Edit, Check, X, Palette, ImageIcon, AlertCircle, Camera, ChevronLeft, ChevronRight, Users, QrCode, FileText, MessageSquare, Paperclip, ChevronDown, Mail, Link2, Copy } from 'lucide-react';
 import { LinkedText } from '@/components/LinkedText';
+import AddToCalendar from '@/components/events/AddToCalendar';
+import ShareEvent from '@/components/events/ShareEvent';
 import EventApprovalTrail from '@/components/events/EventApprovalTrail';
 import EventDateTimeFields from '@/components/events/EventDateTimeFields';
 import toast from 'react-hot-toast';
@@ -2019,6 +2021,16 @@ export default function EventDetailPage() {
                 {!event.event_date && !event.location && (
                   <p className="text-sm text-gray-500">No date or venue set yet.</p>
                 )}
+              </div>
+            )}
+            {/* Only approved events are on the public page that the shared link opens. */}
+            {event.status === 'active' && !editingEventMeta && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                <ShareEvent id={event.id} title={event.title} when={formatEventDays(event.event_date || event.date, event.end_date)} location={event.location} />
+                <AddToCalendar
+                  path={`/dashboard/event-detail/${event.id}`}
+                  entry={{ id: event.id, title: event.title, start: event.event_date || event.date || '', end: event.end_date, duration: event.event_duration, location: event.location, details: event.description }}
+                />
               </div>
             )}
           </div>

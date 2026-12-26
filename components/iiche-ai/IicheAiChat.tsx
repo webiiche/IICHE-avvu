@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Sparkles, Send, Paperclip, X } from 'lucide-react';
+import { Mic, Sparkles, Send, Paperclip, Square, X } from 'lucide-react';
+import { useVoice } from '@/hooks/useVoice';
 import { parseIicheAiReply, type AiInline } from '@/lib/iiche-ai-format';
 
 type ChatTurn = { role: 'user' | 'assistant'; content: string; posterUrl?: string; animate?: boolean };
@@ -187,6 +188,7 @@ export default function IicheAiChat({ compact = false }: { compact?: boolean }) 
   const fileRef = useRef<HTMLInputElement>(null);
   const draftRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const voice = useVoice({ onWords: setDraft, onSend: (words) => void ask(words, true) });
 
   useEffect(() => {
     const el = draftRef.current;
@@ -199,9 +201,11 @@ export default function IicheAiChat({ compact = false }: { compact?: boolean }) 
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [turns, busy]);
 
-  async function ask(text: string) {
+  /** spoken: asked by voice, so the reply is read aloud too. */
+  async function ask(text: string, spoken = false) {
     const message = text.trim();
     if ((!message && !attachment) || busy) return;
+    voice.stop();
     const shown = attachment ? `${message}${message ? '\n' : ''}Attached ${attachment.filename}` : message;
     const nextTurns: ChatTurn[] = [...turns, { role: 'user', content: shown }];
     setTurns(nextTurns);
@@ -267,6 +271,7 @@ export default function IicheAiChat({ compact = false }: { compact?: boolean }) 
           animate: true,
         },
       ]);
+      if (spoken) voice.speak(data.reply || 'I could not answer that.');
       if (data.posterDraft?.eventId) setPosterDraft(data.posterDraft);
       if (data.participantDraft === null) setParticipantDraft(null);
       else if (data.participantDraft?.eventId) setParticipantDraft(data.participantDraft);
@@ -343,6 +348,13 @@ export default function IicheAiChat({ compact = false }: { compact?: boolean }) 
         </div>
       )}
 
+      <p role="status" className={`iiche-ai-muted text-xs ${voice.state === 'idle' && !voice.problem ? 'sr-only' : 'mt-2'}`}>
+        {voice.state === 'listening' && 'Listening… speak now'}
+        {voice.state === 'sending' && 'Sending in a moment. Tap the text to change it.'}
+        {voice.state === 'speaking' && 'Reading the answer aloud'}
+        {voice.state === 'idle' && voice.problem}
+      </p>
+
       <form
         className="mt-2 flex items-end gap-2"
         onSubmit={(e) => {
@@ -379,7 +391,13 @@ export default function IicheAiChat({ compact = false }: { compact?: boolean }) 
         <textarea
           ref={draftRef}
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            if (voice.state !== 'idle') voice.stop();
+            setDraft(e.target.value);
+          }}
+          onPointerDown={() => {
+            if (voice.state === 'listening' || voice.state === 'sending') voice.stop();
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
@@ -391,6 +409,21 @@ export default function IicheAiChat({ compact = false }: { compact?: boolean }) 
           rows={1}
           maxLength={20000}
         />
+        {voice.supported && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (voice.state === 'idle') voice.listen(draft);
+              else if (voice.state === 'listening') voice.finish();
+              else voice.stop();
+            }}
+            className={`rounded-xl px-3 py-2 disabled:opacity-50 ${voice.state === 'idle' ? 'iiche-ai-icon-btn' : 'bg-rose-600 text-white'}`}
+            aria-label={{ idle: 'Ask by voice', listening: 'Done speaking', sending: 'Do not send', speaking: 'Stop reading aloud' }[voice.state]}
+          >
+            {voice.state === 'idle' ? <Mic className="w-4 h-4" /> : <Square className="w-4 h-4" />}
+          </button>
+        )}
         <button
           type="submit"
           disabled={busy || (!draft.trim() && !attachment)}

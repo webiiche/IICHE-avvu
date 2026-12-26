@@ -15,6 +15,9 @@ import {
 import { indexPortalDocument } from '@/lib/portal-document-index';
 import { initialProposalStatus, PROPOSAL_STAGE } from '@/lib/proposal-workflow-rules';
 import { eventDayKeys, eventEndFromDay } from '@/lib/portal-date';
+import DraftNotice from '@/components/DraftNotice';
+import { celebrate } from '@/lib/celebrate';
+import { useDraft } from '@/hooks/useDraft';
 import EventDateTimeFields from '@/components/events/EventDateTimeFields';
 
 export default function ProposeEventPage() {
@@ -36,6 +39,30 @@ export default function ProposeEventPage() {
   const [loading, setLoading] = useState(false);
   const supabase = createClient();
   const router = useRouter();
+
+  const written = {
+    title, description, eventDate, lastDay, location, budget, duration, guestName, expectedParticipants, isGuestLecture, registrationFee, prize,
+  };
+  const fill = (from: Partial<typeof written>) => {
+    setTitle(from.title ?? '');
+    setDescription(from.description ?? '');
+    setEventDate(from.eventDate ?? '');
+    setLastDay(from.lastDay ?? '');
+    setLocation(from.location ?? '');
+    setBudget(from.budget ?? '');
+    setDuration(from.duration ?? '');
+    setGuestName(from.guestName ?? '');
+    setExpectedParticipants(from.expectedParticipants ?? '');
+    setIsGuestLecture(from.isGuestLecture ?? false);
+    setRegistrationFee(from.registrationFee ?? '');
+    setPrize(from.prize ?? '');
+  };
+  const draft = useDraft({
+    name: 'propose-event',
+    value: written,
+    keep: Object.values(written).some((field) => typeof field === 'string' && field.trim() !== ''),
+    onRestore: fill,
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -176,7 +203,9 @@ export default function ProposeEventPage() {
         }
       }
 
+      draft.finish();
       toast.success('Event proposal submitted!');
+      celebrate();
       router.push('/dashboard/proposals');
     } catch (error: any) {
       toast.error(error.message);
@@ -199,6 +228,14 @@ export default function ProposeEventPage() {
 
       <div className="max-w-3xl mx-auto px-4 py-8">
         <div className="bg-white rounded-xl shadow-lg p-8">
+          <DraftNotice
+            at={draft.restoredAt}
+            note="Attach any files again."
+            onDiscard={() => {
+              fill({});
+              draft.hideNotice();
+            }}
+          />
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Event Title *</label>
