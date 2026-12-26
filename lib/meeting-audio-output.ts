@@ -128,10 +128,11 @@ export function disconnectRemoteStreamFromSpeaker(streamId: string) {
     remoteGraph.delete(streamId);
 }
 
-/** Play remote meeting audio through the same AudioContext as the Test speaker beep. */
+/** Plays a voice through the sound channel opened by a tap. False when the browser has not opened it yet. */
 export async function routeRemoteStreamToSpeaker(streamId: string, stream: MediaStream, deviceId?: string | null) {
-    const ctx = await getMeetingAudioContext();
-    if (!ctx) return false;
+    // Without a tap resume() may never finish, so do not wait for it for long.
+    const ctx = await Promise.race([getMeetingAudioContext(), new Promise<null>((r) => setTimeout(() => r(null), 500))]);
+    if (!ctx || ctx.state !== 'running') return false;
     await setMeetingAudioSink(deviceId);
     disconnectRemoteStreamFromSpeaker(streamId);
     const liveAudio = stream.getAudioTracks().filter((t) => t.readyState === 'live');

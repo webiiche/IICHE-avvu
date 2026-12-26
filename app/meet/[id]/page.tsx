@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback, useMemo, type ComponentType, type ReactNode } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, memo, type ComponentType, type ReactNode } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -37,7 +37,8 @@ import {
     UserMinus,
     Ellipsis,
 } from 'lucide-react';
-import { useWebRTC, userIdFromPeerId, type PeerState } from '@/hooks/useWebRTC';
+import RemoteVoices from '@/components/meetings/RemoteVoices';
+import { useWebRTC, userIdFromPeerId, VOICE_FIRST_ABOVE, type PeerState } from '@/hooks/useWebRTC';
 import type { ChatMessage, RoomControlPayload, RoomParticipant, SendChatPayload } from '@/hooks/useWebRTC';
 import DynamicLogo from '@/components/DynamicLogo';
 import PortalName from '@/components/PortalName';
@@ -45,9 +46,9 @@ import { formatPortalDate } from '@/lib/portal-date';
 import {
     applyAudioOutputToElement,
     applyMeetingAudioSession,
+    getMeetingAudioContext,
     playSpeakerTestTone,
     resolvePreferredAudioOutput,
-    disconnectRemoteStreamFromSpeaker,
     setMeetingAudioSink,
     unlockRemoteMediaElements,
 } from '@/lib/meeting-audio-output';
@@ -260,6 +261,70 @@ function MeetDockButton({
     );
 }
 
+/** Draws itself again many times a second, so it is kept apart from the page. */
+function MicLevelBar({ stream, isMuted }: { stream: MediaStream | null; isMuted: boolean }) {
+    const [level, setLevel] = useState(0);
+    useEffect(() => {
+        if (!stream || isMuted) {
+            setLevel(0);
+            return;
+        }
+        const audioTrack = stream.getAudioTracks()[0];
+        if (!audioTrack || !audioTrack.enabled) {
+            setLevel(0);
+            return;
+        }
+        let ctx: AudioContext | null = null;
+        let source: MediaStreamAudioSourceNode | null = null;
+        let analyser: AnalyserNode | null = null;
+        let raf = 0;
+        try {
+            const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+            if (!Ctx) return;
+            try {
+                ctx = new Ctx({ latencyHint: 'interactive' });
+            } catch {
+                ctx = new Ctx();
+            }
+            void ctx.resume();
+            analyser = ctx.createAnalyser();
+            analyser.fftSize = 256;
+            source = ctx.createMediaStreamSource(new MediaStream([audioTrack]));
+            source.connect(analyser);
+            const arr = new Uint8Array(analyser.frequencyBinCount);
+            const tick = () => {
+                if (!analyser) return;
+                analyser.getByteFrequencyData(arr);
+                let sum = 0;
+                for (let i = 0; i < arr.length; i++) sum += arr[i];
+                const avg = sum / arr.length;
+                setLevel(Math.min(100, Math.round((avg / 255) * 180)));
+                raf = requestAnimationFrame(tick);
+            };
+            tick();
+        } catch (e) {
+            console.warn('Mic level analyser unavailable', e);
+            setLevel(0);
+        }
+        return () => {
+            cancelAnimationFrame(raf);
+            try {
+                source?.disconnect();
+                analyser?.disconnect();
+            } catch {
+                /* ignore */
+            }
+            void ctx?.close();
+        };
+    }, [stream, isMuted]);
+
+    return (
+        <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div className={`h-full rounded-full ${level > 70 ? 'bg-emerald-300' : level > 35 ? 'bg-sky-300' : 'bg-white/40'}`} style={{ width: `${isMuted ? 0 : level}%` }} />
+        </div>
+    );
+}
+
 export default function MeetingRoomPage() {
     const params = useParams();
     const router = useRouter();
@@ -300,7 +365,6 @@ export default function MeetingRoomPage() {
     const [isMuted, setIsMuted] = useState(false);
     const [isCameraOff, setIsCameraOff] = useState(false);
     const [isScreenSharing, setIsScreenSharing] = useState(false);
-    const [micLevel, setMicLevel] = useState(0);
     const [localPreviewStream, setLocalPreviewStream] = useState<MediaStream | null>(null);
     /** Bumps when camera is turned back on so the preview element re-attaches (fixes black tile until pin/unpin). */
     const [localVideoRenderKey, setLocalVideoRenderKey] = useState(0);
@@ -326,9 +390,6 @@ export default function MeetingRoomPage() {
     const [isInfoOpen, setIsInfoOpen] = useState(false);
     const [pendingRequests, setPendingRequests] = useState<PendingJoinRequest[]>([]);
     const [processingApprovalKey, setProcessingApprovalKey] = useState<string | null>(null);
-
-    // Pin state
-    const [pinnedPeerId, setPinnedPeerId] = useState<string | null>(null);
 
     const preJoinVideoRef = useRef<HTMLVideoElement>(null);
 
@@ -392,18 +453,6 @@ export default function MeetingRoomPage() {
         return picked;
     }, []);
 
-    const resolvePortalPresenceRole = useCallback(
-        async (userId: string): Promise<string | null> => {
-            const { data: p } = await supabase
-                .from('profiles')
-                .select('society, executive_role, is_faculty')
-                .eq('id', userId)
-                .maybeSingle();
-            return meetingRoleForProfile(p);
-        },
-        [supabase],
-    );
-
     useEffect(() => {
         if (!currentUserId) {
             setLocalProfileAvatarUrl(null);
@@ -424,8 +473,9 @@ export default function MeetingRoomPage() {
         replaceVideoTrack,
         replaceAudioTrack,
         sendRoomControl,
-        sendCameraState,
-        peerCameraSendingVideo,
+        sendVideoState,
+        peerVideo,
+        voiceFirst,
         selfPeerId,
         relayAvailable,
     } = useWebRTC({
@@ -434,12 +484,13 @@ export default function MeetingRoomPage() {
         userId: currentUserId,
         userName: currentUserName,
         userRole: currentUserRole,
+        userAvatarUrl: localProfileAvatarUrl,
         localStream,
+        isMuted,
         enabled: !!meeting && !!currentUserId && !!currentUserName && hasJoinedMeeting && !removedByModerator,
-        getCameraSendingSnapshot: () => {
+        getVideoState: () => {
             const { isScreenSharing: sharing, isCameraOff: cameraOff } = meetMediaRef.current;
-            if (sharing) return true;
-            return !cameraOff;
+            return { cameraOn: !cameraOff, sharing };
         },
         onRoomControl: (payload: RoomControlPayload) => {
             // Ignore your own control broadcast; sender already knows what they did.
@@ -472,77 +523,27 @@ export default function MeetingRoomPage() {
         },
     });
 
-    const participantsRoleKey = useMemo(
-        () => participants.map((p) => `${p.userId}:${p.userRole ?? ''}`).join('|'),
-        [participants],
-    );
+    // Pin state
+    const [pinnedPeerId, setPinnedPeerId] = useState<string | null>(null);
+    const [closedShareId, setClosedShareId] = useState<string | null>(null);
+    // A new share by the same person opens large again.
+    const closedShareEnded = closedShareId !== null && !peerVideo[closedShareId]?.sharing;
+    useEffect(() => { if (closedShareEnded) setClosedShareId(null); }, [closedShareEnded]);
+    const pinPeer = useCallback((id: string) => setPinnedPeerId(id), []);
+    const unpinPeer = useCallback((id: string) => {
+        setPinnedPeerId(null);
+        setClosedShareId(id);
+    }, []);
 
-    const [peerRoleFallback, setPeerRoleFallback] = useState<Record<string, string | null>>({});
-    const [peerAvatarUrls, setPeerAvatarUrls] = useState<Record<string, string | null>>({});
-
-    const portalParticipantIdsKey = useMemo(
-        () =>
-            [...new Set(participants.filter((p) => p.userId && !p.userId.startsWith('guest-')).map((p) => p.userId))].sort().join(','),
-        [participants],
-    );
-
-    useEffect(() => {
-        let cancelled = false;
-        if (!portalParticipantIdsKey) {
-            setPeerAvatarUrls({});
-            return;
-        }
-        const ids = portalParticipantIdsKey.split(',').filter(Boolean);
-        if (ids.length === 0) {
-            setPeerAvatarUrls({});
-            return;
-        }
-        void (async () => {
-            const { data, error } = await supabase.from('profiles').select('id, avatar_url').in('id', ids);
-            if (cancelled || error) return;
-            const next: Record<string, string | null> = {};
-            for (const id of ids) next[id] = null;
-            for (const row of data || []) {
-                next[row.id] = resolveProfileAvatarPublicUrl(supabase, row.avatar_url);
-            }
-            if (!cancelled) setPeerAvatarUrls(next);
-        })();
-        return () => {
-            cancelled = true;
-        };
-    }, [portalParticipantIdsKey, supabase]);
+    /** Photo and role arrive with each person, so nobody has to ask the database when someone joins. */
+    const personByUserId = useMemo(() => new Map(participants.map((p) => [p.userId, p])), [participants]);
+    const roleOf = (userId: string) => personByUserId.get(userId)?.userRole ?? null;
+    const avatarOf = (userId: string) => personByUserId.get(userId)?.avatarUrl ?? null;
 
     useEffect(() => {
-        let cancelled = false;
-        const need = participants.filter(
-            (p) => p.userId && !p.userId.startsWith('guest-') && !(p.userRole && String(p.userRole).trim()),
-        );
-        const ids = [...new Set(need.map((p) => p.userId))];
-        if (ids.length === 0) return;
-        void (async () => {
-            const results = await Promise.all(ids.map(async (id) => [id, await resolvePortalPresenceRole(id)] as const));
-            if (cancelled) return;
-            setPeerRoleFallback((prev) => {
-                const next = { ...prev };
-                for (const [id, role] of results) {
-                    if (next[id] === undefined) next[id] = role;
-                }
-                return next;
-            });
-        })();
-        return () => {
-            cancelled = true;
-        };
-    }, [participantsRoleKey, resolvePortalPresenceRole]);
-
-    const peerRawRoleByUserId = useMemo(() => {
-        const m = new Map<string, string | null | undefined>();
-        for (const p of participants) {
-            const fromPresence = p.userRole && String(p.userRole).trim() ? p.userRole : peerRoleFallback[p.userId];
-            m.set(p.userId, fromPresence ?? null);
-        }
-        return m;
-    }, [participants, peerRoleFallback]);
+        if (!voiceFirst || !hasJoinedMeeting) return;
+        toast(`More than ${VOICE_FIRST_ABOVE} people are here, so cameras are paused to keep voices clear. Screen sharing still works.`, { duration: 7000 });
+    }, [voiceFirst, hasJoinedMeeting]);
 
     const uploadMeetingChatFile = useCallback(
         async (file: File) => {
@@ -657,20 +658,17 @@ export default function MeetingRoomPage() {
                 const meetingData = accessResult.meeting;
                 setMeeting(meetingData);
                 setCurrentUserId(accessResult.userId);
-                const resolvedRole = await resolvePortalPresenceRole(accessResult.userId);
-                if (!cancelled) {
-                    setCurrentUserRole(resolvedRole || accessResult.userRole || null);
-                }
-
-                // 5. Fetch user profile name
+                // 5. Name, photo and rights of this person, in one request
                 const { data: profile } = await supabase
                     .from('profiles')
-                    .select('name, avatar_url')
+                    .select('name, avatar_url, society, role, is_faculty, is_admin, executive_role')
                     .eq('id', accessResult.userId)
                     .single();
                 if (!cancelled) {
+                    setCurrentUserRole(meetingRoleForProfile(profile) || accessResult.userRole || null);
                     setCurrentUserName(profile?.name || 'Anonymous');
                     setLocalProfileAvatarUrl(resolveProfileAvatarPublicUrl(supabase, profile?.avatar_url));
+                    setModeratorProfile(profile ?? null);
                 }
 
                 await startLocalMedia(() => cancelled);
@@ -754,17 +752,7 @@ export default function MeetingRoomPage() {
             p_meeting_id: meeting.id,
             p_delta: delta,
         });
-        if (!error) {
-            const { data: row } = await supabase
-                .from('meeting_participants')
-                .select('live_total_seconds')
-                .eq('meeting_id', meeting.id)
-                .eq('user_id', currentUserId)
-                .maybeSingle();
-            if (row && typeof (row as { live_total_seconds?: number }).live_total_seconds === 'number') {
-                setSelfLiveTotalFromDb((row as { live_total_seconds: number }).live_total_seconds);
-            }
-        }
+        if (!error) setSelfLiveTotalFromDb((prev) => prev + delta);
     }, [hasJoinedMeeting, meeting?.id, currentUserId, supabase, removedByModerator]);
 
     useEffect(() => {
@@ -795,7 +783,7 @@ export default function MeetingRoomPage() {
         if (!hasJoinedMeeting || removedByModerator) return;
         const interval = setInterval(() => {
             void flushLiveDwellToServer();
-        }, 45000);
+        }, 60_000);
         return () => clearInterval(interval);
     }, [hasJoinedMeeting, removedByModerator, flushLiveDwellToServer]);
 
@@ -860,25 +848,6 @@ export default function MeetingRoomPage() {
         };
     }, []);
 
-    useEffect(() => {
-        if (!currentUserId || currentUserId.startsWith('guest-')) {
-            setModeratorProfile(null);
-            return;
-        }
-        let cancelled = false;
-        void (async () => {
-            const { data: p } = await supabase
-                .from('profiles')
-                .select('role, is_faculty, is_admin, executive_role')
-                .eq('id', currentUserId)
-                .maybeSingle();
-            if (!cancelled) setModeratorProfile(p ?? null);
-        })();
-        return () => {
-            cancelled = true;
-        };
-    }, [currentUserId, supabase]);
-
     const meetingUsesGuestApprovalQueue =
         meeting?.access_type === 'general' || !!meeting?.require_approval;
 
@@ -902,7 +871,8 @@ export default function MeetingRoomPage() {
         (meeting?.created_by === currentUserId || profileIsEcOrFaculty(moderatorProfile));
 
     useEffect(() => {
-        if (!meeting?.id || !hasJoinedMeeting || !canModerateMeetingRoom) {
+        // Only the People panel shows this.
+        if (!meeting?.id || !hasJoinedMeeting || !canModerateMeetingRoom || !isParticipantListOpen) {
             setLiveSessionSaveGate('idle');
             return;
         }
@@ -928,13 +898,14 @@ export default function MeetingRoomPage() {
             setLiveSessionSaveGate(allSubmitted ? 'allowed' : 'blocked');
         };
         void refreshGate(true);
-        const t = setInterval(() => { if (!document.hidden) void refreshGate(false); }, 20000);
+        const t = setInterval(() => { if (!document.hidden) void refreshGate(false); }, 30_000);
         return () => {
             cancelled = true;
             clearInterval(t);
         };
-    }, [meeting?.id, hasJoinedMeeting, canModerateMeetingRoom, supabase]);
+    }, [meeting?.id, hasJoinedMeeting, canModerateMeetingRoom, isParticipantListOpen, supabase]);
 
+    const isMeetingCreator = !!currentUserId && meeting?.created_by === currentUserId;
     const loadPendingRequests = useCallback(async () => {
         if (!meeting?.id || !canApproveRequests) return;
         const { data } = await supabase
@@ -955,9 +926,11 @@ export default function MeetingRoomPage() {
     useEffect(() => {
         if (!meeting?.id || !canApproveRequests) return;
         void loadPendingRequests();
-        const timer = setInterval(() => { if (!document.hidden) void loadPendingRequests(); }, 6000);
+        // The host checks often; the many others who may also approve only check now and then.
+        const often = isMeetingCreator || isApprovalsOpen;
+        const timer = setInterval(() => { if (!document.hidden) void loadPendingRequests(); }, often ? 8000 : 30_000);
         return () => clearInterval(timer);
-    }, [meeting?.id, canApproveRequests, loadPendingRequests]);
+    }, [meeting?.id, canApproveRequests, loadPendingRequests, isMeetingCreator, isApprovalsOpen]);
 
     useEffect(() => {
         if (!guestWaitingForApproval || !meeting?.id || !currentUserId) return;
@@ -995,60 +968,6 @@ export default function MeetingRoomPage() {
             clearInterval(timer);
         };
     }, [guestWaitingForApproval, meeting?.id, currentUserId, currentUserName, roomId, supabase]);
-
-    useEffect(() => {
-        if (!localStream || isMuted) {
-            setMicLevel(0);
-            return;
-        }
-        const audioTrack = localStream.getAudioTracks()[0];
-        if (!audioTrack || !audioTrack.enabled) {
-            setMicLevel(0);
-            return;
-        }
-        let ctx: AudioContext | null = null;
-        let source: MediaStreamAudioSourceNode | null = null;
-        let analyser: AnalyserNode | null = null;
-        let raf = 0;
-        try {
-            const Ctx = window.AudioContext || (window as any).webkitAudioContext;
-            if (!Ctx) return;
-            try {
-                ctx = new Ctx({ latencyHint: 'interactive' });
-            } catch {
-                ctx = new Ctx();
-            }
-            void ctx.resume();
-            analyser = ctx.createAnalyser();
-            analyser.fftSize = 256;
-            source = ctx.createMediaStreamSource(new MediaStream([audioTrack]));
-            source.connect(analyser);
-            const arr = new Uint8Array(analyser.frequencyBinCount);
-            const tick = () => {
-                if (!analyser) return;
-                analyser.getByteFrequencyData(arr);
-                let sum = 0;
-                for (let i = 0; i < arr.length; i++) sum += arr[i];
-                const avg = sum / arr.length;
-                setMicLevel(Math.min(100, Math.round((avg / 255) * 180)));
-                raf = requestAnimationFrame(tick);
-            };
-            tick();
-        } catch (e) {
-            console.warn('Mic level analyser unavailable', e);
-            setMicLevel(0);
-        }
-        return () => {
-            cancelAnimationFrame(raf);
-            try {
-                source?.disconnect();
-                analyser?.disconnect();
-            } catch {
-                /* ignore */
-            }
-            void ctx?.close();
-        };
-    }, [localStream, isMuted]);
 
     // Media controls
     const toggleMute = useCallback(() => {
@@ -1114,12 +1033,8 @@ export default function MeetingRoomPage() {
 
     useEffect(() => {
         if (!hasJoinedMeeting) return;
-        if (isScreenSharing) {
-            sendCameraState(true);
-            return;
-        }
-        sendCameraState(isScreenSharing || !isCameraOff);
-    }, [hasJoinedMeeting, localStream, isCameraOff, isScreenSharing, sendCameraState]);
+        sendVideoState({ cameraOn: !isCameraOff, sharing: isScreenSharing });
+    }, [hasJoinedMeeting, isCameraOff, isScreenSharing, sendVideoState]);
 
     useEffect(() => {
         if (!hasJoinedMeeting) return;
@@ -1171,7 +1086,6 @@ export default function MeetingRoomPage() {
                     }
                     setLocalVideoRenderKey((k) => k + 1);
                     setIsCameraOff(false);
-                    sendCameraState(true);
                 } catch {
                     toast.error(`Could not turn on camera. ${macMediaPermissionHint()}`);
                 }
@@ -1192,10 +1106,9 @@ export default function MeetingRoomPage() {
             setLocalStream(new MediaStream(stream.getTracks()));
             setLocalVideoRenderKey((k) => k + 1);
             setIsCameraOff(true);
-            sendCameraState(false);
         };
         void run();
-    }, [localStream, isCameraOff, isScreenSharing, reacquireAndBindCameraTrack, replaceVideoTrack, sendCameraState]);
+    }, [localStream, isCameraOff, isScreenSharing, reacquireAndBindCameraTrack, replaceVideoTrack]);
 
     const stopScreenShare = useCallback(async () => {
         const screenTrack = screenTrackRef.current;
@@ -1216,8 +1129,7 @@ export default function MeetingRoomPage() {
         setIsScreenSharing(false);
         const camOn = Boolean(camTrack?.enabled && camTrack.readyState === 'live');
         setIsCameraOff(!camOn);
-        sendCameraState(camOn);
-    }, [localStream, replaceVideoTrack, sendCameraState]);
+    }, [localStream, replaceVideoTrack]);
 
     const toggleScreenShare = useCallback(async () => {
         // Sharing a screen works without a camera or microphone.
@@ -1271,11 +1183,10 @@ export default function MeetingRoomPage() {
             };
 
             setIsScreenSharing(true);
-            sendCameraState(true);
         } catch {
             console.warn('Screen sharing cancelled or failed');
         }
-    }, [localStream, isScreenSharing, replaceVideoTrack, sendCameraState, stopScreenShare]);
+    }, [localStream, isScreenSharing, replaceVideoTrack, stopScreenShare]);
 
     const leaveMeeting = useCallback(() => {
         localStream?.getTracks().forEach((track) => track.stop());
@@ -1329,6 +1240,11 @@ export default function MeetingRoomPage() {
             setSavingLiveSession(false);
         }
     }, [meeting?.id, canModerateMeetingRoom, meetingSessionDisplaySec, supabase, liveSessionSaveGate]);
+
+    const voices = useMemo(
+        () => Array.from(peers.entries()).flatMap(([id, peer]) => (peer.remoteStream ? [{ id, stream: peer.remoteStream }] : [])),
+        [peers],
+    );
 
     // Loading state
     if (loading) {
@@ -1545,7 +1461,7 @@ export default function MeetingRoomPage() {
                                         <div className="w-full h-full flex flex-col items-center justify-center gap-3 bg-slate-900">
                                             <CameraOffAvatar
                                                 name={currentUserName || 'You'}
-                                                profileImageUrl={localProfileAvatarUrl ?? peerAvatarUrls[currentUserId] ?? null}
+                                                profileImageUrl={localProfileAvatarUrl}
                                                 isGuest={currentUserId.startsWith('guest-')}
                                                 showCameraOffBadge={false}
                                             />
@@ -1557,7 +1473,7 @@ export default function MeetingRoomPage() {
                                 <div className="w-full h-full flex flex-col items-center justify-center gap-3">
                                     <CameraOffAvatar
                                         name={currentUserName || 'You'}
-                                        profileImageUrl={localProfileAvatarUrl ?? peerAvatarUrls[currentUserId] ?? null}
+                                        profileImageUrl={localProfileAvatarUrl}
                                         isGuest={currentUserId.startsWith('guest-')}
                                         showCameraOffBadge={false}
                                     />
@@ -1587,9 +1503,7 @@ export default function MeetingRoomPage() {
                             <p className="text-white text-xl font-semibold mb-1">Ready when you are</p>
                             <p className="text-white/55 text-sm mb-5">Check your camera and mic, then join.</p>
                             <div className="mb-5">
-                                <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                                    <div className={`h-full rounded-full ${micLevel > 70 ? 'bg-emerald-300' : micLevel > 35 ? 'bg-sky-300' : 'bg-white/40'}`} style={{ width: `${isMuted ? 0 : micLevel}%` }} />
-                                </div>
+                                <MicLevelBar stream={localStream} isMuted={isMuted} />
                                 <p className="text-xs text-white/45 mt-2">
                                     {isMuted
                                         ? 'Mic is muted'
@@ -1621,6 +1535,8 @@ export default function MeetingRoomPage() {
                                 type="button"
                                 onClick={() => {
                                     void (async () => {
+                                        // Opens the sound channel inside this tap, for voices of people who join later.
+                                        void getMeetingAudioContext();
                                         await unlockMeetingAudioPlayback();
                                         const stream = await ensureLocalMedia();
                                         if (!stream) {
@@ -1683,6 +1599,10 @@ export default function MeetingRoomPage() {
 
     const sidePanelOpen = isChatOpen || isParticipantListOpen || isApprovalsOpen || isInfoOpen;
     const remotePeerCount = peers.size;
+    // Someone who shares a screen is shown large at once, unless this person closed it or pinned someone else.
+    const sharerId = Array.from(peers.keys()).find((id) => peerVideo[id]?.sharing && id !== closedShareId) ?? null;
+    const pinIsHere = pinnedPeerId === 'local' || (pinnedPeerId !== null && peers.has(pinnedPeerId));
+    const stageId = pinIsHere ? pinnedPeerId : sharerId;
 
     const mainControls = [
         {
@@ -1783,6 +1703,7 @@ export default function MeetingRoomPage() {
     return (
         <MeetingStudioFrame className="flex h-[100dvh] min-h-[100dvh] flex-col overflow-hidden">
             <div className="relative flex h-[100dvh] min-h-0 flex-col" onPointerDown={() => { void unlockMeetingAudioPlayback(); }}>
+                <RemoteVoices voices={voices} outputDeviceId={speakerOutputId} />
                 <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 px-3 sm:px-5">
                     <div className="flex min-w-0 items-center gap-3">
                         <MeetingClock />
@@ -1843,17 +1764,17 @@ export default function MeetingRoomPage() {
 
                 <div className="relative z-10 flex min-h-0 flex-1 gap-3 px-3 pb-[5.75rem] pt-1">
                     <div className="relative min-h-0 min-w-0 flex-1">
-                        {pinnedPeerId ? (
+                        {stageId ? (
                             <div className="flex h-full min-h-0 flex-col gap-2">
                                 <div className="min-h-0 flex-1">
-                                    {pinnedPeerId === 'local' ? (
+                                    {stageId === 'local' ? (
                                         <InCallLocalTile
                                             videoKey={localVideoRenderKey}
                                             stream={localPreviewStream || localStream}
                                             isCameraOff={isCameraOff}
                                             isScreenSharing={isScreenSharing}
                                             displayName={currentUserName || 'You'}
-                                            profileAvatarUrl={localProfileAvatarUrl ?? peerAvatarUrls[currentUserId] ?? null}
+                                            profileAvatarUrl={localProfileAvatarUrl}
                                             userId={currentUserId}
                                             userRole={currentUserRole}
                                             isMuted={isMuted}
@@ -1861,28 +1782,28 @@ export default function MeetingRoomPage() {
                                             pinned
                                             onPin={() => setPinnedPeerId(null)}
                                         />
-                                    ) : peers.has(pinnedPeerId) ? (
+                                    ) : stageId && peers.has(stageId) ? (
                                         <RemoteVideo
-                                            peer={peers.get(pinnedPeerId)!}
-                                            peerId={userIdFromPeerId(pinnedPeerId)}
-                                            presenceRole={peerRawRoleByUserId.get(userIdFromPeerId(pinnedPeerId))}
-                                            profileAvatarUrl={peerAvatarUrls[userIdFromPeerId(pinnedPeerId)] ?? null}
-                                            peerSignalsCameraOff={peerCameraSendingVideo[pinnedPeerId] === false}
-                                            outputDeviceId={speakerOutputId}
+                                            peer={peers.get(stageId)!}
+                                            peerKey={stageId}
+                                            presenceRole={roleOf(userIdFromPeerId(stageId))}
+                                            profileAvatarUrl={avatarOf(userIdFromPeerId(stageId))}
+                                            cameraOff={voiceFirst || peerVideo[stageId]?.cameraOn === false}
+                                            sharing={peerVideo[stageId]?.sharing === true}
                                             isPinned={true}
-                                            onPin={() => setPinnedPeerId(null)}
+                                            onPin={unpinPeer}
                                         />
                                     ) : null}
                                 </div>
                                 <div className="flex gap-2 overflow-x-auto pb-1">
-                                    {pinnedPeerId !== 'local' ? (
+                                    {stageId !== 'local' ? (
                                         <InCallLocalTile
                                             videoKey={localVideoRenderKey}
                                             stream={localPreviewStream || localStream}
                                             isCameraOff={isCameraOff}
                                             isScreenSharing={isScreenSharing}
                                             displayName={currentUserName || 'You'}
-                                            profileAvatarUrl={localProfileAvatarUrl ?? peerAvatarUrls[currentUserId] ?? null}
+                                            profileAvatarUrl={localProfileAvatarUrl}
                                             userId={currentUserId}
                                             userRole={currentUserRole}
                                             isMuted={isMuted}
@@ -1890,17 +1811,17 @@ export default function MeetingRoomPage() {
                                             onPin={() => setPinnedPeerId('local')}
                                         />
                                     ) : null}
-                                    {Array.from(peers.entries()).filter(([pid]) => pid !== pinnedPeerId).map(([pid, peer]) => (
+                                    {Array.from(peers.entries()).filter(([pid]) => pid !== stageId).map(([pid, peer]) => (
                                         <RemoteVideo
                                             key={pid}
                                             peer={peer}
-                                            peerId={userIdFromPeerId(pid)}
-                                            presenceRole={peerRawRoleByUserId.get(userIdFromPeerId(pid))}
-                                            profileAvatarUrl={peerAvatarUrls[userIdFromPeerId(pid)] ?? null}
-                                            peerSignalsCameraOff={peerCameraSendingVideo[pid] === false}
-                                            outputDeviceId={speakerOutputId}
+                                            peerKey={pid}
+                                            presenceRole={roleOf(userIdFromPeerId(pid))}
+                                            profileAvatarUrl={avatarOf(userIdFromPeerId(pid))}
+                                            cameraOff={voiceFirst || peerVideo[pid]?.cameraOn === false}
+                                            sharing={peerVideo[pid]?.sharing === true}
                                             isPinned={false}
-                                            onPin={() => setPinnedPeerId(pid)}
+                                            onPin={pinPeer}
                                             small
                                         />
                                     ))}
@@ -1913,7 +1834,7 @@ export default function MeetingRoomPage() {
                                 isCameraOff={isCameraOff}
                                 isScreenSharing={isScreenSharing}
                                 displayName={currentUserName || 'You'}
-                                profileAvatarUrl={localProfileAvatarUrl ?? peerAvatarUrls[currentUserId] ?? null}
+                                profileAvatarUrl={localProfileAvatarUrl}
                                 userId={currentUserId}
                                 userRole={currentUserRole}
                                 isMuted={isMuted}
@@ -1922,18 +1843,19 @@ export default function MeetingRoomPage() {
                             />
                         ) : (
                             <>
-                                <div className={`grid h-full min-h-0 gap-3 auto-rows-[minmax(0,1fr)] ${remotePeerCount <= 1 ? 'grid-cols-1' : remotePeerCount === 2 ? 'grid-cols-1 md:grid-cols-2' : remotePeerCount <= 4 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'}`}>
+                                <div className={`grid h-full min-h-0 gap-2 sm:gap-3 overflow-y-auto overscroll-contain ${gridLook(remotePeerCount)} ${remotePeerCount > 9 ? 'pb-28 sm:pb-40' : ''}`}>
                                     {Array.from(peers.entries()).map(([pid, peer]) => (
                                         <RemoteVideo
                                             key={pid}
                                             peer={peer}
-                                            peerId={userIdFromPeerId(pid)}
-                                            presenceRole={peerRawRoleByUserId.get(userIdFromPeerId(pid))}
-                                            profileAvatarUrl={peerAvatarUrls[userIdFromPeerId(pid)] ?? null}
-                                            peerSignalsCameraOff={peerCameraSendingVideo[pid] === false}
-                                            outputDeviceId={speakerOutputId}
+                                            peerKey={pid}
+                                            presenceRole={roleOf(userIdFromPeerId(pid))}
+                                            profileAvatarUrl={avatarOf(userIdFromPeerId(pid))}
+                                            cameraOff={voiceFirst || peerVideo[pid]?.cameraOn === false}
+                                            sharing={peerVideo[pid]?.sharing === true}
                                             isPinned={false}
-                                            onPin={() => setPinnedPeerId(pid)}
+                                            dense={remotePeerCount > 9}
+                                            onPin={pinPeer}
                                         />
                                     ))}
                                 </div>
@@ -1944,7 +1866,7 @@ export default function MeetingRoomPage() {
                                         isCameraOff={isCameraOff}
                                         isScreenSharing={isScreenSharing}
                                         displayName={currentUserName || 'You'}
-                                        profileAvatarUrl={localProfileAvatarUrl ?? peerAvatarUrls[currentUserId] ?? null}
+                                        profileAvatarUrl={localProfileAvatarUrl}
                                         userId={currentUserId}
                                         userRole={currentUserRole}
                                         isMuted={isMuted}
@@ -2229,35 +2151,48 @@ function RemoteVideoRoleBadge({
     return <span className={`${sizeCls} rounded-full font-semibold shrink-0 ${spanCls} ${className}`.trim()}>{label}</span>;
 }
 
-// Separate component for remote video to manage its own ref
-function RemoteVideo({
+/** Few people fill the screen; many keep a size that can be read, and the list scrolls. */
+function gridLook(count: number) {
+    if (count <= 1) return 'grid-cols-1 auto-rows-[minmax(0,1fr)]';
+    if (count === 2) return 'grid-cols-1 md:grid-cols-2 auto-rows-[minmax(0,1fr)]';
+    if (count <= 4) return 'grid-cols-2 auto-rows-[minmax(8rem,1fr)]';
+    if (count <= 9) return 'grid-cols-2 md:grid-cols-3 auto-rows-[minmax(8.5rem,1fr)]';
+    if (count <= 16) return 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 auto-rows-[minmax(8.5rem,1fr)]';
+    return 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 auto-rows-[minmax(7rem,1fr)]';
+}
+
+// Drawn again only when this person changes, not each time anyone in the room does.
+const RemoteVideo = memo(function RemoteVideo({
     peer,
-    peerId,
+    peerKey,
     presenceRole,
     profileAvatarUrl,
-    peerSignalsCameraOff = false,
-    outputDeviceId = null,
+    cameraOff = false,
+    sharing = false,
+    dense = false,
     isPinned,
     onPin,
     small,
 }: {
     peer: PeerState;
-    peerId: string;
+    peerKey: string;
     presenceRole: string | null | undefined;
     profileAvatarUrl: string | null;
     /** Room broadcast says this peer turned camera off — show avatar for everyone (WebRTC often keeps a live unmuted-looking track). */
-    peerSignalsCameraOff?: boolean;
-    outputDeviceId?: string | null;
+    cameraOff?: boolean;
+    sharing?: boolean;
+    /** Many people on the screen: small photo, short text. */
+    dense?: boolean;
     isPinned: boolean;
-    onPin: () => void;
+    onPin: (peerKey: string) => void;
     small?: boolean;
 }) {
+    const peerId = userIdFromPeerId(peerKey);
     const isGuestPeer = peerId.startsWith('guest-');
     const remoteDisplayName = String(peer.userName ?? '').trim() || 'Participant';
     const videoRef = useRef<HTMLVideoElement>(null);
     /** Decoded frames visible in the &lt;video&gt; element (not only RTP flowing). */
     const [hasVideo, setHasVideo] = useState(false);
-    const [isRemoteScreenShare, setIsRemoteScreenShare] = useState(false);
 
     // `remoteStream` is a stable MediaStream instance; tracks are added later in ontrack.
     // Depending only on peer.remoteStream skips re-binding the <video> when tracks appear.
@@ -2287,14 +2222,6 @@ function RemoteVideo({
             const el = videoRef.current;
             const hasDims = Boolean(el && el.videoWidth > 0 && el.videoHeight > 0);
             setHasVideo(hasDims);
-            const sharing = tracks.some((track) => {
-                const settings = track.getSettings?.() as MediaTrackSettings | undefined;
-                const displaySurface = settings?.displaySurface;
-                const label = (track.label || '').toLowerCase();
-                return displaySurface === 'monitor' || displaySurface === 'window' || displaySurface === 'browser' || label.includes('screen') || label.includes('window') || label.includes('tab');
-            });
-            setIsRemoteScreenShare(sharing);
-
             const now = Date.now();
             if (el && live && el.videoWidth === 0 && now - lastBlackRecovery > 6000) {
                 lastBlackRecovery = now;
@@ -2350,21 +2277,21 @@ function RemoteVideo({
         peer.remoteStream?.getVideoTracks().some((t) => t.readyState === 'live'),
     );
     const mediaConnected = peer.connectionState === 'connected';
-    const forceAvatarUi = peerSignalsCameraOff && !isRemoteScreenShare && mediaConnected;
+    const forceAvatarUi = cameraOff && !sharing && mediaConnected;
     const showLivePixels = hasVideo && !forceAvatarUi;
     const showConnectingUi = !mediaConnected;
-    const showCameraOffChrome = forceAvatarUi || (mediaConnected && !hasVideo && !liveVideoTrack && !isRemoteScreenShare);
+    const showCameraOffChrome = forceAvatarUi || (mediaConnected && !hasVideo && !liveVideoTrack && !sharing);
 
     if (small) {
         return (
-            <div className="meet-tile relative w-40 h-24 flex-shrink-0 cursor-pointer group" onClick={onPin}>
+            <div className="meet-tile relative w-40 h-24 flex-shrink-0 cursor-pointer group" onClick={() => onPin(peerKey)}>
                 <video
                     ref={videoRef}
                     autoPlay
                     playsInline
                     muted
                     data-meeting-remote="1"
-                    className="absolute inset-0 w-full h-full object-cover min-h-0"
+                    className={`absolute inset-0 w-full h-full min-h-0 ${sharing ? 'object-contain' : 'object-cover'}`}
                     style={{ display: forceAvatarUi ? 'none' : 'block', opacity: 1 }}
                 />
                 {showConnectingUi && (
@@ -2383,13 +2310,11 @@ function RemoteVideo({
                             compact
                             isGuest={isGuestPeer}
                         />
-                        <p className="text-[8px] text-white/45 uppercase tracking-wide mt-0.5">Camera off</p>
                     </div>
                 )}
-                {peer.remoteStream && <AudioPlayer stream={peer.remoteStream} outputDeviceId={outputDeviceId} />}
-                {isRemoteScreenShare && <div className="absolute top-1 left-1 rounded-md border border-emerald-400/40 bg-emerald-500/20 px-1.5 py-0.5"><p className="text-[9px] text-emerald-200 font-semibold">Sharing</p></div>}
+                {sharing && <div className="absolute top-1 left-1 rounded-md border border-emerald-400/40 bg-emerald-500/20 px-1.5 py-0.5"><p className="text-[9px] text-emerald-200 font-semibold">Sharing</p></div>}
                 {showLivePixels && <div className="absolute top-1 right-1 z-[1]"><RemoteVideoRoleBadge peerId={peerId} userRole={presenceRole} compact /></div>}
-                <div className="absolute bottom-1 left-1 right-8 meet-nameplate rounded px-1.5 py-0.5 flex items-center gap-1.5 flex-wrap min-w-0">
+                <div className="absolute bottom-1 left-1 right-8 z-[2] meet-nameplate rounded px-1.5 py-0.5 flex items-center gap-1.5 flex-wrap min-w-0">
                     <p className="text-white text-[10px] truncate">{remoteDisplayName}</p>
                     {!showLivePixels ? <RemoteVideoRoleBadge peerId={peerId} userRole={presenceRole} compact /> : null}
                 </div>
@@ -2405,120 +2330,40 @@ function RemoteVideo({
                 playsInline
                 muted
                 data-meeting-remote="1"
-                className="absolute inset-0 w-full h-full object-cover min-h-0"
+                className={`absolute inset-0 w-full h-full min-h-0 ${sharing ? 'object-contain' : 'object-cover'}`}
                 style={{ display: forceAvatarUi ? 'none' : 'block', opacity: 1 }}
             />
             {showConnectingUi && (
                 <div className="absolute inset-0 z-[1] flex flex-col items-center justify-center gap-2 px-4 bg-slate-950/90">
-                    <CameraOffAvatar name={remoteDisplayName} profileImageUrl={profileAvatarUrl} isGuest={isGuestPeer} />
+                    <CameraOffAvatar name={remoteDisplayName} profileImageUrl={profileAvatarUrl} compact={dense} isGuest={isGuestPeer} />
                     <RemoteVideoRoleBadge peerId={peerId} userRole={presenceRole} className="text-[10px] px-2.5 py-1" />
                     <p className="text-[10px] text-white/55 uppercase tracking-widest">
                         {peer.connectionState === 'failed' ? 'Connection failed' : 'Connecting video…'}
                     </p>
-                    <p className="text-white/85 text-sm font-medium">{remoteDisplayName}</p>
+                    <p className="max-w-full truncate text-white/85 text-sm font-medium">{remoteDisplayName}</p>
                 </div>
             )}
             {showCameraOffChrome && (
                 <div className="absolute inset-0 z-[1] flex flex-col items-center justify-center gap-2 px-4 bg-slate-950/90">
-                    <CameraOffAvatar name={remoteDisplayName} profileImageUrl={profileAvatarUrl} isGuest={isGuestPeer} />
+                    <CameraOffAvatar name={remoteDisplayName} profileImageUrl={profileAvatarUrl} compact={dense} isGuest={isGuestPeer} />
                     <RemoteVideoRoleBadge peerId={peerId} userRole={presenceRole} className="text-[10px] px-2.5 py-1" />
-                    <p className="text-[10px] text-white/45 uppercase tracking-widest">Camera off</p>
-                    <p className="text-white/85 text-sm font-medium">{remoteDisplayName}</p>
+                    <p className="text-[10px] text-white/45 uppercase tracking-widest">{dense ? null : 'Camera off'}</p>
+                    <p className="max-w-full truncate text-white/85 text-sm font-medium">{remoteDisplayName}</p>
                 </div>
             )}
-            {peer.remoteStream && <AudioPlayer stream={peer.remoteStream} outputDeviceId={outputDeviceId} />}
-            {isRemoteScreenShare && <div className="absolute top-3 left-3 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-2 py-1 z-[1]"><p className="text-[10px] text-emerald-200 font-semibold">Sharing screen</p></div>}
+            {sharing && <div className="absolute top-3 left-3 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-2 py-1 z-[1]"><p className="text-[10px] text-emerald-200 font-semibold">Sharing screen</p></div>}
             {showLivePixels && (
                 <div className="absolute bottom-3 left-3 right-14 meet-nameplate rounded-lg px-3 py-1.5 flex items-center gap-2 flex-wrap max-w-[min(100%,22rem)]">
                     <p className="text-white text-xs font-medium truncate">{remoteDisplayName}{isPinned ? ' · Pinned' : ''}</p>
                     <RemoteVideoRoleBadge peerId={peerId} userRole={presenceRole} compact />
                 </div>
             )}
-            <button type="button" onClick={onPin} className="absolute top-3 right-3 bg-white/10 rounded-full p-1.5 opacity-0 group-hover:opacity-100 hover:bg-white/20 transition-opacity z-[2]" title={isPinned ? 'Unpin' : 'Pin'}>
+            <button type="button" onClick={() => onPin(peerKey)} className="absolute top-3 right-3 bg-white/10 rounded-full p-1.5 opacity-0 group-hover:opacity-100 hover:bg-white/20 transition-opacity z-[2]" title={isPinned ? 'Unpin' : 'Pin'}>
                 {isPinned ? <PinOff className="w-3 h-3 text-white" /> : <Pin className="w-3 h-3 text-white" />}
             </button>
         </div>
     );
-}
-
-// Separate audio element to guarantee audio playback even when video is muted/hidden.
-// Do not use `hidden`/`display:none` — Chrome and Safari often refuse to play those.
-function AudioPlayer({ stream, outputDeviceId }: { stream: MediaStream; outputDeviceId?: string | null }) {
-    const audioRef = useRef<HTMLAudioElement>(null);
-    const audioTrackKey = stream.getAudioTracks().map((t) => t.id).join('|');
-
-    useEffect(() => {
-        const el = audioRef.current;
-        if (!el) return;
-        // Never attach the same MediaStream to both <video> and <audio> — Safari drops playback.
-        const current = el.srcObject instanceof MediaStream ? el.srcObject : null;
-        const currentIds = current?.getAudioTracks().map((t) => t.id).join('|') ?? '';
-        const audioOnly = currentIds === audioTrackKey && current
-            ? current
-            : new MediaStream(stream.getAudioTracks());
-        el.setAttribute('playsinline', 'true');
-        el.setAttribute('webkit-playsinline', 'true');
-        el.muted = false;
-        el.volume = 1;
-        if (el.srcObject !== audioOnly) el.srcObject = audioOnly;
-        const tryPlay = async () => {
-            el.muted = false;
-            el.volume = 1;
-            try {
-                await el.play();
-            } catch {
-                window.setTimeout(() => void el.play().catch(() => undefined), 250);
-            }
-        };
-        void tryPlay();
-
-        const onAdd = (e: MediaStreamTrackEvent) => {
-            if (e.track?.kind !== 'audio') return;
-            if (!audioOnly.getTracks().some((t) => t.id === e.track.id)) audioOnly.addTrack(e.track);
-            void tryPlay();
-        };
-        stream.addEventListener('addtrack', onAdd);
-
-        const trackCleanups: (() => void)[] = [];
-        for (const t of stream.getAudioTracks()) {
-            const onUnmute = () => { void tryPlay(); };
-            t.addEventListener('unmute', onUnmute);
-            trackCleanups.push(() => t.removeEventListener('unmute', onUnmute));
-        }
-
-        return () => {
-            stream.removeEventListener('addtrack', onAdd);
-            trackCleanups.forEach((fn) => fn());
-            disconnectRemoteStreamFromSpeaker(stream.id);
-        };
-    }, [stream, audioTrackKey]);
-
-    useEffect(() => {
-        const el = audioRef.current;
-        if (!el) return;
-        void applyAudioOutputToElement(el, outputDeviceId);
-    }, [outputDeviceId]);
-
-    return (
-        <audio
-            ref={audioRef}
-            data-meeting-remote="1"
-            autoPlay
-            playsInline
-            controls={false}
-            style={{
-                position: 'fixed',
-                left: 8,
-                bottom: 8,
-                width: 32,
-                height: 32,
-                opacity: 0.02,
-                pointerEvents: 'none',
-                zIndex: 0,
-            }}
-        />
-    );
-}
+});
 
 function LocalVideoTile({
     stream,
@@ -2951,7 +2796,7 @@ function ConnectionHealth({ peers, relayAvailable }: { peers: Map<string, PeerSt
         };
 
         void read();
-        const timer = setInterval(() => void read(), 2000);
+        const timer = setInterval(() => void read(), 4000);
         return () => {
             cancelled = true;
             clearInterval(timer);
