@@ -1,4 +1,4 @@
-import { Anybody } from 'next/font/google';
+import { Gabarito } from 'next/font/google';
 
-/** Headings. Its letters can widen, which the page uses like a gas warming up. */
-export const display = Anybody({ subsets: ['latin'], axes: ['wdth'], variable: '--lp-display', display: 'swap' });
+/** Headings. Round and geometric, like the lettering of the logo. */
+export const display = Gabarito({ subsets: ['latin'], variable: '--lp-display', display: 'swap' });

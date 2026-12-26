@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import FlaskMark from '@/components/landing/FlaskMark';
 import { getKickoffSiteUrl } from '@/lib/kickoff';
 import { SMASHOFF_SITE_URL } from '@/lib/smashoff';
 
@@ -7,6 +8,7 @@ export const EMAIL = 'iiche@cb.amrita.edu';
 export default function SiteFooter() {
   return (
     <footer className="lp-footer">
+      <FlaskMark className="lp-footer-mark" />
       <div>
         <p><strong>AIChE and IIChE AVVU SC</strong></p>
         <p>Department of Chemical Engineering and Materials Science<br />Amrita Vishwa Vidyapeetham, Coimbatore</p>

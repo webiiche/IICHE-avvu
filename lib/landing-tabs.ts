@@ -1,13 +1,13 @@
-/** The tabs of the public website. Each one is a page of its own, with its own place on the pH scale. */
+/** The tabs of the public website. Each one is a page of its own. */
 export const TABS = [
-  { id: 'home', href: '/', text: 'Home', ph: 1 },
-  { id: 'events', href: '/events', text: 'Events', ph: 3 },
-  { id: 'photos', href: '/photos', text: 'Photos', ph: 5 },
-  { id: 'people', href: '/people', text: 'People', ph: 7 },
-  { id: 'about', href: '/about', text: 'About', ph: 8 },
-  { id: 'games', href: '/play', text: 'Games', ph: 10 },
-  { id: 'gate', href: '/gate', text: 'GATE practice', ph: 12 },
-  { id: 'join', href: '/join', text: 'Join us', ph: 14 },
+  { id: 'home', href: '/', text: 'Home' },
+  { id: 'events', href: '/events', text: 'Events' },
+  { id: 'photos', href: '/photos', text: 'Photos' },
+  { id: 'people', href: '/people', text: 'People' },
+  { id: 'about', href: '/about', text: 'About' },
+  { id: 'games', href: '/play', text: 'Games' },
+  { id: 'gate', href: '/gate', text: 'GATE practice' },
+  { id: 'join', href: '/join', text: 'Join us' },
 ] as const;
 
 export type TabId = (typeof TABS)[number]['id'];

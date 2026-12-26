@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import FlaskMark from '@/components/landing/FlaskMark';
 import { TABS } from '@/lib/landing-tabs';
 
 export default function SiteHeader() {
@@ -26,7 +26,7 @@ export default function SiteHeader() {
   return (
     <header className="lp-header">
       <Link href="/" className="lp-brand">
-        <span className="lp-logo"><Image src="/logo.png" alt="" width={48} height={48} priority /></span>
+        <FlaskMark className="lp-logo" />
         <span>AIChE and IIChE<br />AVVU SC</span>
       </Link>
       <nav ref={tabs} aria-label="Main" className="lp-links">
@@ -34,7 +34,7 @@ export default function SiteHeader() {
           <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}>{text}</Link>
         ))}
       </nav>
-      <Link href={member ? '/dashboard' : '/login'} className="lp-button is-light">{member ? 'Open portal' : 'Member login'}</Link>
+      <Link href={member ? '/dashboard' : '/login'} className="lp-button is-lime">{member ? 'Open portal' : 'Member login'}</Link>
     </header>
   );
 }
