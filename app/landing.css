@@ -1,6 +1,6 @@
 /*
- * Public home page (app/page.tsx), games and GATE practice. The background runs along the pH scale:
- * acid red at the top, neutral green in the middle, base violet at the end. Everything is under .lp,
+ * Public website: Home (app/page.tsx) and the tabs in lib/landing-tabs.ts. The tabs run along the pH scale:
+ * acid red for Home, neutral green in the middle, base violet at the end. Everything is under .lp,
  * and has its own colours, so the light or dark choice of the portal does not change it.
  */
 .lp {
@@ -12,11 +12,33 @@
   color: var(--ink);
   font-size: 17px;
   line-height: 1.6;
-  background: linear-gradient(180deg, #e5243b 0, #f4622a 14%, #fbb324 27%, #c9da3a 37%, #55c96a 47%, #18b9a5 57%, #1d7fd6 69%, #4338ca 80%, #6d28d9 90%, #3b0a6b 100%);
+  background: #e5243b;
 }
 .lp.is-inner {
   min-height: 100vh;
   background: linear-gradient(165deg, #1766c0, #4338ca 45%, #6d28d9 75%, #3b0a6b);
+}
+.lp.is-home {
+  /* Red where the liquid ends, orange below it. */
+  background: linear-gradient(0deg, #fbb324, #f4622a 420px, #e5243b 760px);
+}
+.lp.is-events {
+  background: linear-gradient(165deg, #f97b2c, #fbb324 60%, #f5cf3a);
+}
+.lp.is-photos {
+  background: linear-gradient(165deg, #f0d43a, #c9da3a 45%, #7fd05a);
+}
+.lp.is-people {
+  background: linear-gradient(165deg, #8fd64f, #55c96a 45%, #18b9a5);
+}
+.lp.is-about {
+  background: linear-gradient(165deg, #4fcf8a, #18b9a5 50%, #35b4d0);
+}
+.lp.is-gate {
+  background: linear-gradient(165deg, #4338ca, #6d28d9 60%, #3b0a6b);
+}
+.lp.is-join {
+  background: linear-gradient(165deg, #6d28d9, #3b0a6b 60%, #23063f);
 }
 html:has(.lp) {
   scroll-behavior: smooth;
@@ -81,62 +103,49 @@ html:has(.lp) {
   transform: scale(2.5) translateY(12.4%);
 }
 .lp-links {
+  position: relative;
   display: flex;
-  gap: 24px;
+  gap: 2px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 14px;
+  background: rgba(18, 14, 38, 0.72);
   font-size: 15px;
   font-weight: 600;
 }
-.lp-links a:hover,
+.lp-links::-webkit-scrollbar {
+  display: none;
+}
+.lp-links a {
+  flex: none;
+  padding: 9px 13px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.lp-links a:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.lp-links a[aria-current] {
+  background: #fff;
+  color: var(--ink);
+}
+.lp-links a:focus-visible {
+  outline-offset: -3px;
+}
 .lp-footer a:hover {
   text-decoration: underline;
   text-underline-offset: 5px;
 }
-.lp-menu {
-  display: none;
-}
-@media (max-width: 960px) {
+/* The tabs get a row of their own, which scrolls sideways on a phone. */
+@media (max-width: 1160px) {
   .lp-header {
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 14px 10px;
   }
   .lp-links {
-    display: none;
-  }
-  .lp-menu {
-    display: block;
-    position: relative;
-  }
-  .lp-menu summary {
-    display: grid;
-    place-items: center;
-    width: 46px;
-    height: 46px;
-    list-style: none;
-    cursor: pointer;
-    border-radius: 12px;
-    background: rgba(18, 14, 38, 0.45);
-  }
-  .lp-menu summary::-webkit-details-marker {
-    display: none;
-  }
-  .lp-menu nav {
-    position: absolute;
-    right: 0;
-    top: 54px;
-    display: grid;
-    width: 220px;
-    padding: 8px;
-    border-radius: 16px;
-    background: var(--paper);
-    color: var(--ink);
-    box-shadow: 0 16px 50px rgba(18, 14, 38, 0.4);
-  }
-  .lp-menu nav a {
-    padding: 11px 14px;
-    border-radius: 10px;
-    font-weight: 600;
-  }
-  .lp-menu nav a:hover {
-    background: #efeafc;
+    order: 1;
+    width: 100%;
   }
 }
 
@@ -321,18 +330,6 @@ html:has(.lp) {
 }
 @media (max-width: 1500px) {
   .lp-ph {
-    inset: 0 0 auto;
-    height: 5px;
-  }
-  .lp-ph-tube {
-    width: 100%;
-    height: 5px;
-    border: 0;
-    border-radius: 0;
-    background: linear-gradient(90deg, #ff5a5f, #ff8a3d, #ffc933, #d8ea4a, #6fe08a, #35d6c2, #53a8f5, #7d73f5, #a86bf5, #d08bff);
-    clip-path: inset(0 calc(100% - var(--at) * 100%) 0 0);
-  }
-  .lp-ph-mark {
     display: none;
   }
 }
@@ -348,7 +345,7 @@ html:has(.lp) {
   color: #fff;
 }
 .lp-section > h1,
-.lp-section > h2 {
+.lp-section > h2:not(.lp-small-heading) {
   font-family: var(--display);
   font-size: clamp(44px, 8vw, 104px);
   font-weight: 850;
@@ -358,7 +355,7 @@ html:has(.lp) {
 }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .lp-section > h2 {
+    .lp-section > h2:not(.lp-small-heading) {
       animation: lpWarm linear both;
       animation-timeline: view();
       animation-range: entry 0% cover 38%;
@@ -409,7 +406,7 @@ html:has(.lp) {
   background: var(--ink);
   color: #fff;
 }
-.lp-event h3 {
+.lp-event h2 {
   font-size: clamp(22px, 2.6vw, 32px);
   font-weight: 800;
   line-height: 1.15;
@@ -585,6 +582,17 @@ html:has(.lp) {
   .lp-story div {
     grid-template-columns: 124px minmax(0, 1fr);
   }
+}
+
+.lp-mission {
+  max-width: 660px;
+  padding-left: 22px;
+  list-style: disc;
+  font-size: clamp(17px, 1.5vw, 20px);
+  font-weight: 500;
+}
+.lp-mission li + li {
+  margin-top: 8px;
 }
 
 /* People */
@@ -1145,6 +1153,12 @@ html .lp .lp-number input::placeholder {
   padding: 36px 0 80px;
   border-top: 2px solid rgba(255, 255, 255, 0.4);
   color: #fff;
+}
+/* These tabs are bright, so white words would be hard to read. */
+.lp:is(.is-home, .is-events, .is-photos, .is-people, .is-about) .lp-footer,
+.lp:is(.is-events, .is-photos, .is-people, .is-about) .lp-brand {
+  border-color: var(--ink);
+  color: var(--ink);
 }
 .lp-footer > div {
   margin-right: auto;

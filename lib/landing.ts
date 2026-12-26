@@ -9,6 +9,7 @@ export type LandingEvent = {
   id: string;
   title: string;
   about: string;
+  wing: string | null;
   start: string;
   end: string | null;
   duration: string | null;
@@ -64,8 +65,8 @@ export function splitEvents<T extends { start: string; end: string | null }>(eve
 const EMPTY: LandingData = { upcoming: [], past: [], slides: [], office: [], wings: [], people: 0, forms: [] };
 
 /**
- * Everything the public home page shows, read as a visitor who is not signed in, so nothing private can
- * appear. The page keeps the result for five minutes for everyone, whatever the number of visitors.
+ * Everything the public website shows, read as a visitor who is not signed in, so nothing private can
+ * appear. Each page keeps the result for five minutes for everyone, whatever the number of visitors.
  */
 export async function loadLanding(): Promise<LandingData> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -75,7 +76,7 @@ export async function loadLanding(): Promise<LandingData> {
   const file = (bucket: string, path: string) => (/^https?:/.test(path) ? path : db.storage.from(bucket).getPublicUrl(path).data.publicUrl);
 
   const answers = await Promise.all([
-    db.from('events').select('id, title, description, event_date, date, end_date, event_duration, location, registration_fee, prize, poster_url, poster_status, status').in('status', ['active', 'in_progress', 'completed']),
+    db.from('events').select('id, title, description, event_date, date, end_date, event_duration, location, registration_fee, prize, poster_url, poster_status, status, committee:committees(name)').in('status', ['active', 'in_progress', 'completed']),
     db.from('forms').select('id, title, event_id, form_type, show_on_homepage, settings').eq('is_active', true),
     db.from('homepage_slideshow').select('id, photo_url, title, description, link_url').eq('is_active', true).eq('approval_status', 'approved').order('display_order').limit(40),
     db.from('committees').select('id, name, description').eq('type', 'regular').eq('active', true).order('name'),
@@ -106,6 +107,7 @@ export async function loadLanding(): Promise<LandingData> {
       id: event.id,
       title: String(event.title ?? '').trim(),
       about: publicAbout(event.description),
+      wing: event.committee?.name ?? null,
       start: event.event_date || event.date,
       end: event.end_date,
       duration: event.event_duration,

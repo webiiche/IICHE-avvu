@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ELEMENTS, elementRound } from '@/lib/elements';
 import { feeText, publicAbout, safeLink, splitEvents } from '@/lib/landing';
+import { tabForOldLink } from '@/lib/landing-tabs';
 import { START, step, type Reactor } from '@/lib/reactor';
 import { wingSymbol } from '@/lib/wing-elements';
 
@@ -27,6 +28,12 @@ describe('home page data', () => {
     expect(upcoming.map((e) => e.start.slice(0, 10))).toEqual(['2026-12-28', '2027-01-06']);
     expect(past.map((e) => e.start.slice(0, 10))).toEqual(['2026-12-19', '2026-07-16']);
     expect(splitEvents(events, '2026-12-31').upcoming).toHaveLength(1);
+  });
+
+  it('opens the right tab for old links to a part of the home page', () => {
+    expect(['#events', '#photos', '#people', '#about', '#games', '#gate', '#join'].map(tabForOldLink)).toEqual(['/events', '/photos', '/people', '/about', '/play', '/gate', '/join']);
+    expect(tabForOldLink('#event-1f0c-22')).toBe('/events#event-1f0c-22');
+    expect(['', '#home', '#content', '#event-', '#//evil.com'].map(tabForOldLink)).toEqual([null, null, null, null, null]);
   });
 
   it('gives every wing its own symbol', () => {

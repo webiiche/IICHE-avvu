@@ -1,89 +1,77 @@
-import PortalName from '@/components/PortalName';
-import { createClient } from '@/lib/supabase/server';
+import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
-import { Calendar, MapPin } from 'lucide-react';
 import AddToCalendar from '@/components/events/AddToCalendar';
 import ShareEvent from '@/components/events/ShareEvent';
-import { eventDayKeys, formatEventDays, formatPortalDate } from '@/lib/portal-date';
+import StartsIn from '@/components/landing/StartsIn';
+import TabPage from '@/components/landing/TabPage';
+import { getKickoffSiteUrl } from '@/lib/kickoff';
+import { loadLanding, type LandingEvent } from '@/lib/landing';
+import { eventDayKeys, formatEventDays, istDayKey } from '@/lib/portal-date';
+import { SMASHOFF_SITE_URL } from '@/lib/smashoff';
+
+// Made once every five minutes and shared by all visitors, so the database is not asked for each of them.
+export const revalidate = 300;
+
+export const metadata: Metadata = { title: 'Events | AIChE and IIChE AVVU SC', description: 'Talks, workshops, visits and sports by the chemical engineering student chapter of Amrita Vishwa Vidyapeetham, Coimbatore.' };
+
+function DateBlock({ event }: { event: LandingEvent }) {
+  const days = eventDayKeys(event.start, event.end);
+  const first = days[0] ?? istDayKey(event.start);
+  const last = days.at(-1) ?? first;
+  const month = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
+  const number = (day: string) => Number(day.slice(8));
+  return (
+    <p className="lp-date">
+      <span className="sr-only">{formatEventDays(event.start, event.end)}</span>
+      <strong aria-hidden>{number(first)}{last !== first && `–${number(last)}`}</strong>
+      <span aria-hidden>{month(first)}{month(last) !== month(first) && `–${month(last)}`} {last.slice(0, 4)}</span>
+    </p>
+  );
+}
+
+function Upcoming({ event, next }: { event: LandingEvent; next: boolean }) {
+  const sports = /kick[\s-]*off/i.test(event.title);
+  return (
+    <li id={`event-${event.id}`} className={`lp-event ${next ? 'is-next' : ''}`}>
+      <DateBlock event={event} />
+      <div className="min-w-0">
+        {next && <p className="lp-soon"><StartsIn start={event.start} /></p>}
+        <h2>{event.title}</h2>
+        {event.about && <p className="lp-about">{event.about}</p>}
+        <p className="lp-facts">{[event.wing, event.location, event.fee, event.prize && `Prizes worth ${event.prize}`].filter(Boolean).join('  ·  ')}</p>
+        <div className="lp-actions">
+          {event.formId && <Link href={`/forms/${event.formId}`} className="lp-button is-strong">Register</Link>}
+          {sports && <a href={getKickoffSiteUrl()} className="lp-button">Kick Off scores</a>}
+          {sports && <a href={SMASHOFF_SITE_URL} className="lp-button">Smash Off scores</a>}
+          <ShareEvent id={event.id} title={event.title} when={formatEventDays(event.start, event.end)} location={event.location} className="lp-button" />
+          <AddToCalendar path={`/events#event-${event.id}`} entry={{ id: event.id, title: event.title, start: event.start, end: event.end, duration: event.duration, location: event.location, details: event.about }} />
+        </div>
+      </div>
+      {event.poster && <div className="lp-poster"><Image src={event.poster} alt={`Poster of ${event.title}`} fill sizes="260px" /></div>}
+    </li>
+  );
+}
 
 export default async function EventsPage() {
-  const supabase = await createClient();
-
-  const { data: events } = await supabase
-    .from('events')
-    .select(`
-      *,
-      committee:committees(name)
-    `)
-    .eq('status', 'active')
-    .order('date', { ascending: false });
-
+  const data = await loadLanding();
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16 items-center">
-            <Link href="/" className="text-2xl font-bold text-blue-600"><PortalName /></Link>
-            <div className="flex gap-4">
-              <Link href="/committees" className="text-gray-700 hover:text-blue-600">Wings</Link>
-              <Link href="/events" className="text-blue-600 font-medium">Events</Link>
-              <Link href="/kickoff" className="text-gray-700 hover:text-blue-600">Kickoff</Link>
-              <Link href="/smashoff" className="text-gray-700 hover:text-blue-600">Smash Off</Link>
-              <Link href="/login" className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Login</Link>
-            </div>
-          </div>
-        </div>
-      </nav>
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="text-center mb-12">
-          <h1 className="text-4xl font-bold text-gray-900 mb-4">Upcoming Events</h1>
-          <p className="text-xl text-gray-600">
-            Stay updated with our latest programs and activities
-          </p>
-        </div>
-
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {(events as any)?.map((event: any) => (
-            <div key={event.id} id={`event-${event.id}`} className="scroll-mt-6 target:ring-2 target:ring-blue-500 bg-white rounded-xl shadow-md hover:shadow-xl transition p-6">
-              <div className="mb-4">
-                <span className="inline-block bg-blue-100 text-blue-800 text-xs font-semibold px-3 py-1 rounded-full">
-                  {event.committee?.name || 'General'}
-                </span>
-              </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-3">{event.title}</h3>
-              {event.description && (
-                <p className="text-gray-600 mb-4 line-clamp-3">{event.description}</p>
-              )}
-              <div className="space-y-2 text-sm text-gray-500">
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4" />
-                  <span>{eventDayKeys(event.date, event.end_date).length > 1 ? formatEventDays(event.date, event.end_date) : formatPortalDate(event.date)}</span>
-                </div>
-                {event.location && (
-                  <div className="flex items-center gap-2">
-                    <MapPin className="w-4 h-4" />
-                    <span>{event.location}</span>
-                  </div>
-                )}
-              </div>
-              <div className="mt-5 flex flex-wrap gap-2">
-                <ShareEvent id={event.id} title={event.title} when={formatEventDays(event.event_date || event.date, event.end_date)} location={event.location} />
-                <AddToCalendar
-                  path={`/events#event-${event.id}`}
-                  entry={{ id: event.id, title: event.title, start: event.event_date || event.date || '', end: event.end_date, duration: event.event_duration, location: event.location, details: event.description }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {(!events || events.length === 0) && (
-          <div className="text-center py-12">
-            <p className="text-gray-500 text-lg">No events scheduled at the moment</p>
-          </div>
-        )}
-      </main>
-    </div>
+    <TabPage tab="events" title="What’s on">
+      {data.upcoming.length ? (
+        <ul className="lp-events">{data.upcoming.map((event, i) => <Upcoming key={event.id} event={event} next={i === 0} />)}</ul>
+      ) : (
+        <p className="lp-intro">No event is planned right now. New ones appear here as soon as they are approved.</p>
+      )}
+      {data.past.length > 0 && (
+        <>
+          <h2 className="lp-small-heading">Past events</h2>
+          <ul className="lp-past">
+            {data.past.map((event) => (
+              <li key={event.id} id={`event-${event.id}`}><strong>{event.title}</strong><span>{formatEventDays(event.start, event.end)}</span></li>
+            ))}
+          </ul>
+        </>
+      )}
+    </TabPage>
   );
 }

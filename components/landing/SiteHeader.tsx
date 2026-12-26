@@ -3,29 +3,25 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Menu } from 'lucide-react';
-
-const LINKS = [
-  ['/#events', 'Events'],
-  ['/#photos', 'Photos'],
-  ['/#people', 'People'],
-  ['/#games', 'Games'],
-  ['/#gate', 'GATE practice'],
-  ['/#join', 'Join us'],
-];
+import { usePathname } from 'next/navigation';
+import { TABS } from '@/lib/landing-tabs';
 
 export default function SiteHeader() {
   const [member, setMember] = useState(false);
-  const menu = useRef<HTMLDetailsElement>(null);
+  const pathname = usePathname();
+  const tabs = useRef<HTMLElement>(null);
 
   // Only for the wording of the button. The dashboard checks the login itself.
   useEffect(() => {
     setMember(/(^|;\s*)sb-.+?-auth-token(\.0)?=./.test(document.cookie));
   }, []);
 
-  const links = LINKS.map(([href, text]) => (
-    <Link key={href} href={href} onClick={() => menu.current?.removeAttribute('open')}>{text}</Link>
-  ));
+  // On a phone the tabs are wider than the screen, so bring the open one into view.
+  useEffect(() => {
+    const row = tabs.current;
+    const open = row?.querySelector<HTMLElement>('[aria-current]');
+    if (row && open) row.scrollLeft = open.offsetLeft - (row.clientWidth - open.offsetWidth) / 2;
+  }, [pathname]);
 
   return (
     <header className="lp-header">
@@ -33,12 +29,12 @@ export default function SiteHeader() {
         <span className="lp-logo"><Image src="/logo.png" alt="" width={48} height={48} priority /></span>
         <span>AIChE and IIChE<br />AVVU SC</span>
       </Link>
-      <nav aria-label="Main" className="lp-links">{links}</nav>
+      <nav ref={tabs} aria-label="Main" className="lp-links">
+        {TABS.map(({ href, text }) => (
+          <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}>{text}</Link>
+        ))}
+      </nav>
       <Link href={member ? '/dashboard' : '/login'} className="lp-button is-light">{member ? 'Open portal' : 'Member login'}</Link>
-      <details ref={menu} className="lp-menu">
-        <summary aria-label="Menu"><Menu aria-hidden /></summary>
-        <nav aria-label="Menu">{links}</nav>
-      </details>
     </header>
   );
 }

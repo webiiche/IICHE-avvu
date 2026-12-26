@@ -141,7 +141,7 @@ export default function SlideshowPage() {
           <h1 className="text-2xl font-bold text-gray-900">Homepage photos</h1>
           <p className="text-gray-600">These photos are shown to everyone on the public website. A change can take five minutes to appear.</p>
         </div>
-        <Link href="/#photos" className="font-semibold text-blue-700 underline">See the website</Link>
+        <Link href="/photos" className="font-semibold text-blue-700 underline">See the website</Link>
       </div>
 
       <section className="mt-6 rounded-xl bg-white p-5 shadow">
