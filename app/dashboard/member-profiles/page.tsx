@@ -1,5 +1,6 @@
 'use client';
 
+import { refreshWebsite } from '@/lib/refresh-website';
 import { PHOTO_TYPES, saveProfilePhoto } from '@/lib/save-profile-photo';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -133,15 +134,18 @@ export default function MemberProfilesPage() {
     try {
       if (photoFile) await saveProfilePhoto(supabase, selected.id, photoFile);
 
-      const { error } = await supabase
+      const { data: saved, error } = await supabase
         .from('profiles')
         .update({
           name: name.trim() || selected.name,
           description: description.trim() || null,
         })
-        .eq('id', selected.id);
+        .eq('id', selected.id)
+        .select('id');
 
       if (error) throw error;
+      if (!saved?.length) throw new Error('The profile was not saved. Please log in again and retry.');
+      await refreshWebsite();
       if (birthDates && birthDate !== (birthDates[selected.id] || '')) {
         await saveBirthDate(supabase, selected.id, birthDate);
       }
@@ -205,9 +209,9 @@ export default function MemberProfilesPage() {
             <div className="space-y-6">
               <div className="flex flex-col items-center">
                 <div className="relative">
-                  <div className="w-40 h-40 rounded-2xl overflow-hidden border-4 border-teal-100 bg-gradient-to-br from-teal-50 to-sky-50 flex items-center justify-center">
+                  <div className="w-48 aspect-[4/5] rounded-2xl overflow-hidden border-4 border-teal-100 bg-gradient-to-br from-teal-50 to-sky-50 flex items-center justify-center">
                     {currentPhoto ? (
-                      <img src={currentPhoto} alt={selected.name || 'Member'} className="w-full h-full object-cover" />
+                      <img src={currentPhoto} alt={selected.name || 'Member'} className="w-full h-full object-cover object-[50%_25%]" />
                     ) : (
                       <Camera className="w-12 h-12 text-teal-300" />
                     )}
