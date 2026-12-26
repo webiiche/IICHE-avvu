@@ -1,6 +1,7 @@
 'use client';
 
-import { shrinkPhoto } from '@/lib/shrink-photo';
+import { PHOTO_TYPES, saveProfilePhoto } from '@/lib/save-profile-photo';
+import { memberAvatarSrc } from '@/lib/member-profile-edit';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { X, Upload, User } from 'lucide-react';
@@ -14,9 +15,9 @@ interface UserProfilePhotoModalProps {
 }
 
 export default function UserProfilePhotoModal({ user, onClose, onSuccess }: UserProfilePhotoModalProps) {
-    const [uploading, setUploading] = useState(false);
-    const [previewUrl, setPreviewUrl] = useState(user.profile_photo || '');
     const supabase = createClient();
+    const [uploading, setUploading] = useState(false);
+    const [previewUrl, setPreviewUrl] = useState(memberAvatarSrc(supabase, user.avatar_url, user.profile_photo) || '');
 
     async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0];
@@ -28,43 +29,16 @@ export default function UserProfilePhotoModal({ user, onClose, onSuccess }: User
             return;
         }
 
-        // Validate file size (max 5MB)
-        if (file.size > 5 * 1024 * 1024) {
-            toast.error('Image must be less than 5MB');
+        // Validate file size (it is made smaller before it is sent)
+        if (file.size > 25 * 1024 * 1024) {
+            toast.error('Image must be less than 25MB');
             return;
         }
 
         setUploading(true);
         try {
-            // Create unique filename
-            const fileName = `${user.id}-${Date.now()}.jpg`;
-            const filePath = `profile-photos/${fileName}`;
-
-            // Upload to Supabase Storage
-            const { error: uploadError } = await supabase.storage
-                .from('profile-photos')
-                .upload(filePath, await shrinkPhoto(file, 1200), {
-                    contentType: 'image/jpeg',
-                    cacheControl: '3600',
-                    upsert: true
-                });
-
-            if (uploadError) throw uploadError;
-
-            // Get public URL
-            const { data: { publicUrl } } = supabase.storage
-                .from('profile-photos')
-                .getPublicUrl(filePath);
-
-            // Update user profile
-            const { error: updateError } = await supabase
-                .from('profiles')
-                .update({ profile_photo: publicUrl, avatar_url: filePath })
-                .eq('id', user.id);
-
-            if (updateError) throw updateError;
-
-            setPreviewUrl(publicUrl);
+            const path = await saveProfilePhoto(supabase, user.id, file);
+            setPreviewUrl(memberAvatarSrc(supabase, path) || '');
             toast.success('Profile photo updated successfully!');
             onSuccess();
         } catch (error: any) {
@@ -80,7 +54,7 @@ export default function UserProfilePhotoModal({ user, onClose, onSuccess }: User
         try {
             const { error } = await supabase
                 .from('profiles')
-                .update({ profile_photo: null })
+                .update({ profile_photo: null, avatar_url: null })
                 .eq('id', user.id);
 
             if (error) throw error;
@@ -133,7 +107,7 @@ export default function UserProfilePhotoModal({ user, onClose, onSuccess }: User
                     <label className="block">
                         <input
                             type="file"
-                            accept="image/*"
+                            accept={PHOTO_TYPES}
                             onChange={handleFileSelect}
                             disabled={uploading}
                             className="hidden"
@@ -163,7 +137,7 @@ export default function UserProfilePhotoModal({ user, onClose, onSuccess }: User
                 </div>
 
                 <p className="text-xs text-gray-500 mt-4 text-center">
-                    Supported formats: JPG, PNG, GIF (max 5MB)
+                    Supported formats: JPG, PNG, WebP (max 25MB)
                 </p>
             </div>
         </div>

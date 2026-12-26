@@ -43,8 +43,8 @@ export function memberAvatarSrc(
   avatarUrl?: string | null,
   profilePhoto?: string | null,
 ): string | null {
-  const raw = String(profilePhoto || avatarUrl || '').trim();
+  const raw = String(avatarUrl || profilePhoto || '').trim();
   if (!raw) return null;
   if (/^https?:\/\//i.test(raw) || raw.startsWith('data:')) return raw;
-  return supabase.storage.from('avatars').getPublicUrl(raw).data.publicUrl || null;
+  return supabase.storage.from(raw.startsWith('profile-photos/') ? 'profile-photos' : 'avatars').getPublicUrl(raw).data.publicUrl || null;
 }

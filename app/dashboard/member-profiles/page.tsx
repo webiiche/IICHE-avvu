@@ -1,6 +1,6 @@
 'use client';
 
-import { shrinkPhoto } from '@/lib/shrink-photo';
+import { PHOTO_TYPES, saveProfilePhoto } from '@/lib/save-profile-photo';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Camera, Save, Search, User } from 'lucide-react';
@@ -112,8 +112,8 @@ export default function MemberProfilesPage() {
       toast.error('Please choose an image');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image must be under 5MB');
+    if (file.size > 25 * 1024 * 1024) {
+      toast.error('Image must be under 25MB');
       return;
     }
     setPhotoFile(file);
@@ -131,24 +131,13 @@ export default function MemberProfilesPage() {
     }
     setSaving(true);
     try {
-      let avatarPath = selected.avatar_url || '';
-      let profilePhoto = selected.profile_photo || '';
-
-      if (photoFile) {
-        const filePath = `${selected.id}/${crypto.randomUUID()}.jpg`;
-        const { error: upErr } = await supabase.storage.from('avatars').upload(filePath, await shrinkPhoto(photoFile, 1200), { upsert: true, contentType: 'image/jpeg' });
-        if (upErr) throw upErr;
-        avatarPath = filePath;
-        profilePhoto = supabase.storage.from('avatars').getPublicUrl(filePath).data.publicUrl;
-      }
+      if (photoFile) await saveProfilePhoto(supabase, selected.id, photoFile);
 
       const { error } = await supabase
         .from('profiles')
         .update({
           name: name.trim() || selected.name,
           description: description.trim() || null,
-          avatar_url: avatarPath || null,
-          profile_photo: profilePhoto || null,
         })
         .eq('id', selected.id);
 
@@ -227,7 +216,7 @@ export default function MemberProfilesPage() {
                     <Camera className="w-5 h-5" />
                     <input
                       type="file"
-                      accept="image/*"
+                      accept={PHOTO_TYPES}
                       className="hidden"
                       onChange={(e) => onPickPhoto(e.target.files?.[0] || null)}
                     />

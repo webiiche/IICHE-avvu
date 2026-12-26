@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type CSSProperties } from 'react';
+import Powder from '@/components/landing/Powder';
 
 const KEY = 'site-intro-seen';
 let played = false;
@@ -31,18 +32,14 @@ function makeComb(): Cell[] {
       const far = Math.hypot(x, y);
       // Always the same "random" number for a cell, so that the server and the browser agree.
       const mix = Math.abs(row * 7 + column * 13 + row * column * 3) % 10;
-      const push = (5 + mix * 0.5) / Math.max(far, 0.6);
       cells.push({
         key: `${row}/${column}`,
         letter: word?.text[column - word.column],
-        look: [word?.look ?? `is-tint${mix % 5}`, Math.abs(row) > 4 && 'is-tall', Math.abs(column) > 4 && 'is-wide', mix % 2 === 0 && 'has-bond'].filter(Boolean).join(' '),
+        look: [word?.look ?? `is-tint${mix % 5}`, Math.abs(row) > 4 && 'is-tall', Math.abs(column) > 4 && 'is-wide'].filter(Boolean).join(' '),
         style: {
           '--x': x,
           '--y': +y.toFixed(3),
-          '--fx': +(x * push).toFixed(2),
-          '--fy': +(y * push).toFixed(2),
           '--in': `${Math.round(word ? 420 + (column - word.column) * 90 + (row + 1) * 260 : far * 70)}ms`,
-          '--out': `${Math.round(far * 55 + mix * 12)}ms`,
         } as CSSProperties,
       });
     }
@@ -52,9 +49,9 @@ function makeComb(): Cell[] {
 const COMB = makeComb();
 
 /**
- * The opening of the website: a honeycomb that spells the names. Every cell then shrinks into an atom, and the atoms
- * fly apart and show the page. It is made with CSS only, so it always ends, even when the scripts are slow. It is
- * shown once in a visit, and a tap or a key ends it early.
+ * The opening of the website: a honeycomb that spells the names. A wind then blows it away as coloured powder and shows
+ * the page. The comb is made with CSS only, so it always ends, even when the scripts are slow; only the powder needs
+ * them. It is shown once in a visit, and a tap or a key ends it early.
  */
 export default function Intro() {
   const [show] = useState(() => !played);
@@ -79,10 +76,13 @@ export default function Intro() {
     <>
       <script dangerouslySetInnerHTML={{ __html: SKIP }} />
       <div className={`lp-opening ${skipped ? 'is-skipped' : ''}`} onPointerDown={() => setSkipped(true)} aria-hidden>
-        <div className="lp-comb-light" />
-        {COMB.map((cell) => (
-          <div key={cell.key} className={`lp-cell ${cell.look}`} style={cell.style}><b>{cell.letter && <i>{cell.letter}</i>}</b></div>
-        ))}
+        <div className="lp-comb">
+          <div className="lp-comb-light" />
+          {COMB.map((cell) => (
+            <div key={cell.key} className={`lp-cell ${cell.look}`} style={cell.style}><b>{cell.letter && <i>{cell.letter}</i>}</b></div>
+          ))}
+        </div>
+        <Powder words={WORDS} />
       </div>
     </>
   );

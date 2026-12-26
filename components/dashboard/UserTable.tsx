@@ -9,6 +9,7 @@ import UserToggle from '@/components/dashboard/UserToggle';
 import UserProfilePhotoModal from '@/components/admin/UserProfilePhotoModal';
 import Image from 'next/image';
 import { officePostLabel } from '@/lib/user-approval';
+import { memberAvatarSrc } from '@/lib/member-profile-edit';
 import { wingRoleLabel } from '@/lib/chapter';
 
 interface User {
@@ -42,6 +43,7 @@ export default function UserTable({ initialUsers, committees }: UserTableProps) 
     emailError?: string | null;
   } | null>(null);
   const supabase = createClient();
+  const photoOf = (u: any) => memberAvatarSrc(supabase, u.avatar_url, u.profile_photo);
 
   async function deleteUser() {
     if (!pendingDelete) return;
@@ -142,10 +144,11 @@ export default function UserTable({ initialUsers, committees }: UserTableProps) 
                     className="relative group"
                     title="Click to change photo"
                   >
-                    {(u as any).profile_photo ? (
+                    {photoOf(u) ? (
                       <div className="relative w-10 h-10 rounded-full overflow-hidden border-2 border-gray-200 group-hover:border-blue-500">
                         <Image
-                          src={(u as any).profile_photo}
+                          src={photoOf(u)!}
+                          sizes="40px"
                           alt={u.name}
                           fill
                           className="object-cover"

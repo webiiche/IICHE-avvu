@@ -210,7 +210,7 @@ html:has(.lp) {
   white-space: normal;
 }
 
-/* Opening of the home page: a honeycomb that breaks into atoms */
+/* Opening of the home page: a honeycomb that is blown away as powder */
 .lp-opening {
   position: fixed;
   inset: 0;
@@ -219,11 +219,23 @@ html:has(.lp) {
   cursor: pointer;
   /* Width of a cell. Five and a half have to fit side by side. */
   --cell: min(17vw, 20svh);
-  --break: 2.75s;
-  animation: lpGone 0s 4.4s forwards;
+  animation: lpGone 0s 4.9s forwards;
 }
 .lp-opening ~ main {
-  --wait: 3200ms;
+  --wait: 3000ms;
+}
+/* The wind takes it away from left to right. The times are also in Powder.tsx. */
+.lp-comb {
+  position: absolute;
+  inset: 0;
+  mask: linear-gradient(90deg, transparent 47%, #000 53%) 100% 0 / 300% 100% no-repeat;
+  animation: lpBlowAway 1.8s 2.3s linear forwards;
+}
+.lp-powder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 /* Shines through between the cells. */
 .lp-comb-light {
@@ -231,7 +243,6 @@ html:has(.lp) {
   inset: 0;
   overflow: hidden;
   background: #170b45;
-  animation: lpFade 0.45s var(--break) forwards;
 }
 .lp-comb-light::before {
   content: '';
@@ -251,8 +262,6 @@ html:has(.lp) {
   width: var(--cell);
   height: calc(var(--cell) * 1.1547);
   --tile: #1d1050;
-  --atom: #e2ccff, #a463ff, #5b1fd0;
-  animation: lpFly 1.05s calc(var(--break) + 0.38s + var(--out)) cubic-bezier(0.6, 0, 0.8, 0.5) forwards;
 }
 .lp-cell b {
   position: absolute;
@@ -266,50 +275,20 @@ html:has(.lp) {
   font-size: calc(var(--cell) * 0.66);
   font-weight: 850;
   line-height: 1;
-  animation: lpCellIn 0.6s var(--in) cubic-bezier(0.2, 1.3, 0.4, 1) backwards, lpCellOut 0.4s calc(var(--break) + var(--out)) ease-in forwards;
+  animation: lpCellIn 0.6s var(--in) cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
 }
 .lp-cell i {
   font-style: normal;
   font-stretch: 100%;
   animation: lpGas 1.5s var(--in) backwards;
 }
-/* The atom that the cell becomes, and its bond to the next one. */
-.lp-cell::after,
-.lp-cell.has-bond::before {
-  content: '';
-  position: absolute;
-  opacity: 0;
-}
-.lp-cell::after {
-  top: 50%;
-  left: 50%;
-  width: 44%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, var(--atom));
-  translate: -50% -50%;
-  animation: lpAtomIn 0.4s calc(var(--break) + var(--out)) ease-in forwards;
-}
-.lp-cell.has-bond::before {
-  top: 47%;
-  left: 50%;
-  width: 100%;
-  height: 6%;
-  background: #fff;
-  animation: lpBondShow 0.6s calc(var(--break) + 0.1s + var(--out));
-}
-.lp-cell.is-tint1 { --tile: #2a1266; --atom: #c4ecff, #38a3f5, #0b56b8; }
-.lp-cell.is-tint2 { --tile: #160b40; --atom: #ffc2d2, #ff4f7b, #b3123f; }
-.lp-cell.is-tint3 { --tile: #331470; --atom: #ffd6b3, #ff8a1f, #d9410b; }
-.lp-cell.is-tint4 { --tile: #211058; --atom: #fff3b0, #ffd43b, #f08c00; }
-.lp-cell.is-aiche { --tile: linear-gradient(150deg, #f2384f, #b0104f); --atom: #ffc2d2, #ff4f7b, #b3123f; }
-.lp-cell.is-iiche { --tile: linear-gradient(150deg, #0b7fd6, #3a2fc0); --atom: #c4ecff, #38a3f5, #0b56b8; }
-.lp-cell.is-avvu { --tile: linear-gradient(150deg, #ffe066, #ff9f1f); --atom: #fff3b0, #ffd43b, #f08c00; }
-.lp-cell.is-aiche::after,
-.lp-cell.is-iiche::after,
-.lp-cell.is-avvu::after {
-  width: 66%;
-}
+.lp-cell.is-tint1 { --tile: #2a1266; }
+.lp-cell.is-tint2 { --tile: #160b40; }
+.lp-cell.is-tint3 { --tile: #331470; }
+.lp-cell.is-tint4 { --tile: #211058; }
+.lp-cell.is-aiche { --tile: linear-gradient(150deg, #f2384f, #b0104f); }
+.lp-cell.is-iiche { --tile: linear-gradient(150deg, #0b7fd6, #3a2fc0); }
+.lp-cell.is-avvu { --tile: linear-gradient(150deg, #ffe066, #ff9f1f); }
 .lp-cell.is-avvu b {
   color: var(--ink);
 }
@@ -339,29 +318,14 @@ html[data-no-intro] .lp-opening ~ main {
 @keyframes lpGoneNow {
   to { visibility: hidden; opacity: 0; transform: scale(1.3); }
 }
-@keyframes lpFade {
-  to { opacity: 0; }
+@keyframes lpBlowAway {
+  to { mask-position: 0 0; }
 }
 @keyframes lpTurn {
   to { transform: rotate(200deg); }
 }
 @keyframes lpCellIn {
   from { transform: scale(0) rotate(-60deg); }
-}
-@keyframes lpCellOut {
-  to { transform: scale(0.3) rotate(60deg); opacity: 0; }
-}
-@keyframes lpAtomIn {
-  0% { opacity: 0; transform: scale(1.5); }
-  60%, 100% { opacity: 1; transform: none; }
-}
-@keyframes lpBondShow {
-  0% { opacity: 0; transform: scaleX(0); }
-  40%, 60% { opacity: 0.85; transform: none; }
-  100% { opacity: 0; }
-}
-@keyframes lpFly {
-  to { transform: translate(calc(var(--cell) * var(--fx)), calc(var(--cell) * var(--fy))) scale(1.5); opacity: 0; }
 }
 /* Thin, then wide like a gas that warms up. */
 @keyframes lpGas {

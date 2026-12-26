@@ -1,6 +1,7 @@
 'use client';
 
-import { shrinkPhoto } from '@/lib/shrink-photo';
+import { PHOTO_TYPES, saveProfilePhoto } from '@/lib/save-profile-photo';
+import { memberAvatarSrc } from '@/lib/member-profile-edit';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import ProfileAppSettings from '@/components/ProfileAppSettings';
 import PageHeader from '@/components/PageHeader';
@@ -24,9 +25,8 @@ export default function ProfilePage() {
   const [savedBirthDate, setSavedBirthDate] = useState<string | null>(null);
   const [birthDateFailed, setBirthDateFailed] = useState(false);
   const [password, setPassword] = useState('');
-  const [photo, setPhoto] = useState<File | null>(null);
   const [photoUrl, setPhotoUrl] = useState('');
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [savingPhoto, setSavingPhoto] = useState(false);
   const [portalTheme, setPortalTheme] = useState<'dark-gradient' | 'light-gradient'>('dark-gradient');
   const [loading, setLoading] = useState(false);
   const supabase = createClient();
@@ -39,6 +39,20 @@ export default function ProfilePage() {
       if (saved === 'light-gradient') setPortalTheme('light-gradient');
     } catch { }
   }, []);
+
+  // The photo may have been changed on another device while this page stayed open.
+  const userId = profile?.id;
+  useEffect(() => {
+    if (!userId) return;
+    const check = async () => {
+      if (document.hidden) return;
+      const { data } = await (supabase as any).from('profiles').select('avatar_url').eq('id', userId).maybeSingle();
+      if (data) setPhotoUrl(data.avatar_url || '');
+    };
+    void check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, [userId]);
 
   const applyPortalTheme = (theme: 'dark-gradient' | 'light-gradient') => {
     setPortalTheme(theme);
@@ -78,16 +92,22 @@ export default function ProfilePage() {
     }
   };
 
+  // Saved at once: a preview that still needed the Save button looked finished, and was then missing on other devices.
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-
-    setPhoto(file);
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPreviewUrl(reader.result as string);
-    };
-    reader.readAsDataURL(file);
+    e.target.value = '';
+    if (!file || !profile) return;
+    setSavingPhoto(true);
+    try {
+      setPhotoUrl(await saveProfilePhoto(supabase, profile.id, file));
+      clearPortalShell();
+      toast.success('Photo saved');
+      router.refresh();
+    } catch (error: any) {
+      toast.error(error.message || 'Could not save the photo');
+    } finally {
+      setSavingPhoto(false);
+    }
   };
 
   const handleSave = async () => {
@@ -101,24 +121,9 @@ export default function ProfilePage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      let avatarPath = photoUrl;
-
-      if (photo) {
-        const fileName = `${crypto.randomUUID()}.jpg`;
-        const filePath = `${user.id}/${fileName}`;
-        const { error: uploadError } = await supabase.storage
-          .from('avatars')
-          .upload(filePath, await shrinkPhoto(photo, 1200), { upsert: true, contentType: 'image/jpeg' });
-
-        if (uploadError) throw uploadError;
-
-        avatarPath = filePath;
-      }
-
       const updateData: any = {
         name,
         description,
-        avatar_url: avatarPath,
       };
 
       if (username) {
@@ -176,13 +181,11 @@ export default function ProfilePage() {
           <div className="flex flex-col items-center mb-8">
             <div className="relative">
               <div className="w-48 h-48 rounded-full bg-gradient-to-br from-teal-50 to-sky-50 flex items-center justify-center overflow-hidden border-4 border-teal-100/80 shadow-inner">
-                {previewUrl ? (
-                  <img src={previewUrl} alt="Profile" className="w-full h-full object-cover" />
-                ) : photoUrl ? (
+                {photoUrl ? (
                   <img
-                    src={supabase.storage.from('avatars').getPublicUrl(photoUrl).data.publicUrl}
+                    src={memberAvatarSrc(supabase, photoUrl) || ''}
                     alt="Profile"
-                    className="w-full h-full object-cover"
+                    className={`w-full h-full object-cover transition-opacity ${savingPhoto ? 'opacity-40' : ''}`}
                   />
                 ) : (
                   <Camera className="w-16 h-16 text-teal-300" />
@@ -190,10 +193,10 @@ export default function ProfilePage() {
               </div>
               <label className="absolute bottom-2 right-2 bg-gradient-to-br from-teal-600 to-blue-600 text-white p-3 rounded-full cursor-pointer hover:from-teal-700 hover:to-blue-700 shadow-lg shadow-teal-500/25 transition">
                 <Camera className="w-5 h-5" />
-                <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+                <input type="file" aria-label="Change profile photo" accept={PHOTO_TYPES} disabled={savingPhoto} onChange={handlePhotoUpload} className="sr-only" />
               </label>
             </div>
-            <p className="mt-4 text-sm text-gray-500">Photo displays at about 5cm × 5cm (~190px)</p>
+            <p className="mt-4 text-sm text-gray-500">{savingPhoto ? 'Saving photo…' : 'Your photo is saved as soon as you choose it. JPG or PNG.'}</p>
           </div>
 
           <div className="space-y-6">
