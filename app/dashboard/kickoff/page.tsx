@@ -653,15 +653,6 @@ export default function KickoffControlPage() {
     }
   };
 
-  const toggleSquadEdit = async (team: KickoffTeam) => {
-    const { error } = await (supabase as any).from('kickoff_teams').update({ squad_edit_open: !team.squad_edit_open }).eq('id', team.id);
-    if (error) toast.error(error.message);
-    else {
-      toast.success(team.squad_edit_open ? 'Squad changes closed for this team' : 'The team can now change its squad at /kickoff/squad');
-      await loadData();
-    }
-  };
-
   const rejectTeam = async (teamId: string) => {
     const { error } = await supabase.from('kickoff_teams').delete().eq('id', teamId);
     if (error) toast.error('Failed to delete team');
@@ -1928,12 +1919,6 @@ export default function KickoffControlPage() {
                     >
                       Manage 10-Player Squad
                     </button>
-                    {'squad_edit_open' in team && (
-                      <label className="flex items-center gap-2 text-xs text-gray-700">
-                        <input type="checkbox" checked={!!team.squad_edit_open} onChange={() => void toggleSquadEdit(team)} />
-                        Team can change its own squad (not the captain)
-                      </label>
-                    )}
                   </div>
                 );
               })}

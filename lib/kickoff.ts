@@ -18,8 +18,6 @@ export interface KickoffTeam {
   name: string;
   captain_name?: string | null;
   vice_captain_name?: string | null;
-  /** The team may change its own squad (not its captain) on /kickoff/squad. */
-  squad_edit_open?: boolean;
   captain_email?: string | null;
   captain_roll?: string | null;
   group_name?: string | null;
