@@ -294,7 +294,7 @@ export default function GroupInfoPanel({
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 24, opacity: 0 }}
         transition={{ duration: 0.14 }}
-        className="bg-[#111b21] w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl max-h-[90dvh] flex flex-col border border-[#2a3942] overflow-hidden"
+        className="chat-window w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl max-h-[90dvh] flex flex-col border border-[#2a3942] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-4 py-3 border-b border-[#2a3942] flex items-center justify-between bg-[#202c33]">

@@ -6,19 +6,17 @@ import { useRouter } from 'next/navigation';
 import PageHeader from '@/components/PageHeader';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
-import { Upload, Image as ImageIcon, ExternalLink } from 'lucide-react';
+import { Image as ImageIcon, ExternalLink } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { isPortalAdmin } from '@/lib/permissions';
-import { findCommitteeIdByName, indexPortalDocument } from '@/lib/portal-document-index';
+import PosterEditor from '@/components/events/PosterEditor';
 import { LOGISTICS_TASK_EVENT_STATUSES } from '@/lib/event-logistics';
-import { isMultimediaMembership, notifyPresidentAndVicePresident } from '@/lib/wing-duties';
+import { isMultimediaMembership } from '@/lib/wing-duties';
 
 export default function PostersPage() {
   const [events, setEvents] = useState<any[]>([]);
   const [selectedEvent, setSelectedEvent] = useState('');
-  const [posterFile, setPosterFile] = useState<File | null>(null);
-  const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
   const [isGraphics, setIsGraphics] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -64,70 +62,7 @@ export default function PostersPage() {
     setPageLoading(false);
   }
 
-  async function handleUpload(e: React.FormEvent) {
-    e.preventDefault();
-    if (!posterFile || !selectedEvent) return;
-
-    setLoading(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-
-      const { data: ev } = await supabase.from('events').select('id, title, committee_id').eq('id', selectedEvent).single();
-      if (!ev) throw new Error('Event not found');
-
-      const fileExt = posterFile.name.includes('.') ? posterFile.name.split('.').pop()! : 'jpg';
-      const fileName = `${selectedEvent}-${Date.now()}.${fileExt}`;
-      const filePath = `event-posters/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage.from('event-documents').upload(filePath, posterFile);
-      if (uploadError) throw uploadError;
-
-      const posterUpdate = {
-        poster_url: filePath,
-        poster_status: 'pending_president_approval',
-        poster_faculty_notes: null,
-        poster_faculty_reviewed_at: null,
-        poster_faculty_reviewed_by: null,
-      };
-
-      const { error: updateError } = await supabase
-        .from('events')
-        .update(posterUpdate)
-        .eq('id', selectedEvent);
-
-      if (updateError) throw updateError;
-
-      const graphicsId = await findCommitteeIdByName(supabase, 'multimedia') || await findCommitteeIdByName(supabase, 'graphics');
-      void indexPortalDocument(supabase, {
-        title: `Poster: ${ev.title}`,
-        fileUrl: filePath,
-        sourceKey: `poster:${selectedEvent}`,
-        documentType: 'other',
-        committeeId: graphicsId || ev.committee_id,
-        eventId: selectedEvent,
-        uploadedBy: user?.id,
-        fileType: posterFile.type,
-        metadata: { kind: 'poster', event_title: ev.title },
-      });
-
-      await notifyPresidentAndVicePresident(supabase, {
-        type: 'poster_approval',
-        title: 'Poster waiting for approval',
-        message: `Multimedia uploaded a poster for "${ev.title}". Either the president or the vice president can approve it.`,
-        link: `/dashboard/event-detail/${selectedEvent}`,
-        related_id: selectedEvent,
-      });
-      toast.success('Poster uploaded. Sent to the president and vice president.');
-
-      setPosterFile(null);
-      setSelectedEvent('');
-      loadData();
-    } catch (error: any) {
-      toast.error(error.message || 'Upload failed');
-    } finally {
-      setLoading(false);
-    }
-  }
+  const chosen = events.find((ev) => ev.id === selectedEvent);
 
   if (pageLoading) {
     return <PortalLoadingScreen message="Loading posters…" variant="events" />;
@@ -154,11 +89,11 @@ export default function PostersPage() {
 
       <div className="max-w-3xl mx-auto px-4 py-8 relative z-10">
         <p className="text-sm text-gray-600 mb-6">
-          Multimedia uploads the poster. The president or vice president approves it, then faculty approves it.
+          Choose an event to see its posters and add more. The president or vice president approves them, then faculty.
         </p>
 
         <div className="premium-panel rounded-2xl p-8 shadow-lg">
-          <form onSubmit={handleUpload} className="space-y-6">
+          <div className="space-y-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Event *</label>
               <select
@@ -186,27 +121,17 @@ export default function PostersPage() {
               )}
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Poster file *</label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => setPosterFile(e.target.files?.[0] || null)}
-                required
-                className="w-full px-4 py-2 border border-gray-200 rounded-xl text-sm"
+            {chosen && (
+              <PosterEditor
+                key={`${chosen.id}:${chosen.poster_url}`}
+                event={chosen}
+                onSaved={() => {
+                  setSelectedEvent('');
+                  void loadData();
+                }}
               />
-              <p className="text-xs text-gray-500 mt-1">PNG or JPG. Uploading replaces the current pending file for that event.</p>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading || !events.length}
-              className="w-full bg-indigo-600 text-white py-3 rounded-xl font-semibold hover:bg-indigo-700 disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              <Upload className="w-5 h-5" />
-              {loading ? 'Uploading…' : 'Upload & send to faculty'}
-            </button>
-          </form>
+            )}
+          </div>
         </div>
 
         {events.length === 0 && (

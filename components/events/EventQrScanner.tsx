@@ -296,7 +296,7 @@ export default function EventQrScanner({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-white p-4 pb-6 sm:pb-4 shadow-xl">
+      <div className="w-full max-w-md rounded-t-2xl sm:rounded-2xl portal-window p-4 pb-6 sm:pb-4 shadow-xl">
         <div className="flex items-center justify-between mb-3 gap-2">
           <div>
             <h4 className="text-sm font-semibold text-gray-900">Scan check-in QR</h4>

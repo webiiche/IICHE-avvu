@@ -1194,7 +1194,7 @@ export default function SecondYearHiringBoard({ applications, committees, rubric
       {draft && openId === draft.id && (
         <div className="fixed inset-0 z-50 bg-black/40 flex justify-end" onClick={() => setOpenId(null)}>
           <div
-            className="h-full w-full max-w-4xl bg-white overflow-y-auto p-6 shadow-2xl"
+            className="h-full w-full max-w-4xl portal-window overflow-y-auto p-6 shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

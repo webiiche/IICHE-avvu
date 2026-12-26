@@ -874,7 +874,7 @@ export default function EventParticipantManager({
             Download attendance report
           </button>
           {reportMenuOpen && (
-            <div className="absolute right-0 top-full z-20 mt-2 w-72 rounded-xl border border-indigo-100 bg-white p-3 shadow-lg">
+            <div className="absolute right-0 top-full z-20 mt-2 w-72 rounded-xl border border-indigo-100 portal-window p-3 shadow-lg">
               <p className="text-xs font-semibold text-gray-800 mb-2">Add group name as a column?</p>
               <div className="flex flex-col gap-1.5">
                 <button

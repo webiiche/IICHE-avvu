@@ -23,6 +23,7 @@ import {
   remainingEmailsAfterSend,
   resolveParticipantSendEmail,
 } from '@/lib/event-participant-qr';
+import { posterPaths } from '@/lib/event-posters';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -48,6 +49,8 @@ function publicEventDocumentUrl(path: string): string {
   const base = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
   return `${base}/storage/v1/object/public/event-documents/${raw.replace(/^\//, '')}`;
 }
+
+const MAX_POSTER_BYTES = 2_000_000;
 
 function posterMime(path: string): string {
   const lower = path.toLowerCase();
@@ -162,19 +165,18 @@ export async function POST(request: Request) {
         qrPageUrl: `${appOriginFromRequest(request)}${participantMyQrPath(eventId)}`,
       });
 
-    const posterPublicUrl = event.poster_url ? publicEventDocumentUrl(event.poster_url) : '';
-    let posterAttachment: { filename: string; content: Buffer; contentType: string } | null = null;
-    if (event.poster_url) {
-      const { data: posterFile } = await supabase.storage.from('event-documents').download(event.poster_url);
-      if (posterFile) {
-        const content = Buffer.from(await posterFile.arrayBuffer());
-        const filename = event.poster_url.split('/').pop() || 'event-poster.png';
-        posterAttachment = {
-          filename,
-          content,
-          contentType: posterMime(filename),
-        };
-      }
+    const posterFiles = posterPaths(event.poster_url);
+    const posters = posterFiles.map(publicEventDocumentUrl);
+    // All posters are in the message. The first is also attached, and the others while the email stays small enough for Outlook.
+    const posterAttachments: EmailFile[] = [];
+    let attachedBytes = 0;
+    for (const path of posterFiles) {
+      const { data: posterFile } = await supabase.storage.from('event-documents').download(path);
+      if (!posterFile) continue;
+      if (posterAttachments.length && attachedBytes + posterFile.size > MAX_POSTER_BYTES) continue;
+      attachedBytes += posterFile.size;
+      const filename = path.split('/').pop() || 'event-poster.png';
+      posterAttachments.push({ filename, content: Buffer.from(await posterFile.arrayBuffer()), contentType: posterMime(filename) });
     }
 
     const previewTo = String(body.previewTo || '').trim().toLowerCase();
@@ -185,13 +187,13 @@ export async function POST(request: Request) {
       const qrJson = JSON.stringify(dummyCheckInPayload(eventId));
       const png = await QRCode.toBuffer(qrJson, { type: 'png', width: 280, margin: 1 });
       const attachments: EmailFile[] = [];
-      if (posterAttachment) attachments.push(posterAttachment);
+      attachments.push(...posterAttachments);
       attachments.push(...checkInQrAttachments('check-in-qr-preview.png', png));
       const emailHtml = buildEventParticipantEmail({
         event,
         subject,
         bodyHtml: `${plainTextToParticipantEmailHtml(messageBody, PREVIEW_PARTICIPANT_NAME)}<p style="margin:16px 0 0;font-size:12px;color:#6b7280;">This is a check email. The QR is a dummy and will not mark attendance.</p>`,
-        posterUrl: posterPublicUrl || undefined,
+        posters,
         checkInQrSrc: CHECK_IN_QR_SRC,
       });
       const result = viaOutlook
@@ -304,7 +306,7 @@ export async function POST(request: Request) {
     for (const recipient of batch) {
       const bodyHtml = plainTextToParticipantEmailHtml(messageBody, recipient.name);
       const attachments: EmailFile[] = [];
-      if (posterAttachment) attachments.push(posterAttachment);
+      attachments.push(...posterAttachments);
 
       const payload = participantCheckInPayload(
         {
@@ -332,7 +334,7 @@ export async function POST(request: Request) {
         event,
         subject,
         bodyHtml,
-        posterUrl: posterPublicUrl || undefined,
+        posters,
         checkInQrSrc: CHECK_IN_QR_SRC,
       });
       const result = viaOutlook

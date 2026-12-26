@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
+import PosterGallery from '@/components/events/PosterGallery';
 import Link from 'next/link';
 import AddToCalendar from '@/components/events/AddToCalendar';
 import ShareEvent from '@/components/events/ShareEvent';
@@ -34,7 +34,7 @@ function Upcoming({ event, next }: { event: LandingEvent; next: boolean }) {
           <AddToCalendar path={`/events#event-${event.id}`} entry={{ id: event.id, title: event.title, start: event.start, end: event.end, duration: event.duration, location: event.location, details: event.about }} />
         </div>
       </div>
-      {event.poster && <div className="lp-poster"><Image src={event.poster} alt={`Poster of ${event.title}`} fill sizes="260px" /></div>}
+      {event.posters.length > 0 && <div className="lp-poster"><PosterGallery posters={event.posters} alt={`Poster of ${event.title}`} sizes="260px" /></div>}
     </li>
   );
 }

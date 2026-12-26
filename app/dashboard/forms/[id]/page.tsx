@@ -46,6 +46,7 @@ import {
   pickEmailField,
   pickNameField,
 } from '@/lib/form-responder-fields';
+import { posterUrls } from '@/lib/event-posters';
 
 async function qrDataUrl(payload: unknown, width = 260): Promise<string> {
   const QRCode = (await import('qrcode')).default;
@@ -444,21 +445,10 @@ export default function FormSubmitPage() {
             const posterApproved =
               ev.poster_status === 'approved' ||
               (ev.poster_url && (ev.poster_status == null || ev.poster_status === ''));
-            let posterUrl: string | null = null;
-            if (posterApproved && ev.poster_url) {
-              posterUrl = ev.poster_url;
-              if (posterUrl && !posterUrl.startsWith('http')) {
-                posterUrl = supabase.storage.from('event-documents').getPublicUrl(posterUrl).data.publicUrl;
-              }
-            }
-            setEventDetails({ ...ev, poster_url: posterUrl });
+            setEventDetails({ ...ev, posters: posterApproved ? posterUrls(supabase, ev.poster_url) : [] });
           }
         } else if (ev) {
-          let posterUrl: string | null = ev.poster_url || null;
-          if (posterUrl && !posterUrl.startsWith('http')) {
-            posterUrl = supabase.storage.from('event-documents').getPublicUrl(posterUrl).data.publicUrl;
-          }
-          setEventDetails({ ...ev, poster_url: posterUrl });
+          setEventDetails({ ...ev, posters: posterUrls(supabase, ev.poster_url) });
         } else {
           setEventDetails(null);
         }
@@ -1071,10 +1061,10 @@ export default function FormSubmitPage() {
             {form?.form_type === 'event_registration' && eventDetails && (
               <div className="mt-5 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4">
                 <p className="text-xs font-semibold text-indigo-600 mb-2">Event Registration</p>
-                <div className="flex gap-4 items-start">
-                  {eventDetails.poster_url && (
-                    <img src={eventDetails.poster_url} alt={eventDetails.title} className="w-20 h-24 object-cover rounded-lg border border-indigo-100" />
-                  )}
+                <div className={`flex gap-4 items-start ${eventDetails.posters.length > 1 ? 'flex-wrap' : ''}`}>
+                  {eventDetails.posters.map((src: string) => (
+                    <img key={src} src={src} alt={eventDetails.title} className="w-20 h-24 object-cover rounded-lg border border-indigo-100" />
+                  ))}
                   <div className="text-sm text-indigo-900">
                     <p className="font-bold">{eventDetails.title}</p>
                     <p>

@@ -81,9 +81,9 @@ export function buildEventParticipantEmail(options: {
   subject: string;
   bodyHtml: string;
   checkInQrSrc?: string;
-  posterUrl?: string;
+  posters?: string[];
 }): string {
-  const { event, bodyHtml, checkInQrSrc, posterUrl } = options;
+  const { event, bodyHtml, checkInQrSrc, posters = [] } = options;
 
   let dateLine = '';
   if (event.event_date) {
@@ -108,10 +108,10 @@ export function buildEventParticipantEmail(options: {
       ${bodyHtml}
 
       ${
-        posterUrl
+        posters.length
           ? `<div style="text-align:center;margin:24px 0;">
-        <p style="margin:0 0 12px;font-weight:600;color:#312e81;">Event poster</p>
-        <img src="${posterUrl}" alt="Event poster" width="480" style="display:block;margin:0 auto;max-width:100%;border-radius:12px;" />
+        <p style="margin:0 0 12px;font-weight:600;color:#312e81;">${posters.length > 1 ? 'Event posters' : 'Event poster'}</p>
+        ${posters.map((src) => `<img src="${src}" alt="Event poster" width="480" style="display:block;margin:0 auto 12px;max-width:100%;border-radius:12px;" />`).join('\n        ')}
       </div>`
           : ''
       }

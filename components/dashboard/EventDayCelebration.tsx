@@ -92,7 +92,7 @@ export default function EventDayCelebration() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="event-day-title"
-              className="relative z-[91] w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+              className="relative z-[91] w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 portal-window shadow-2xl"
               initial={reduceMotion ? false : { opacity: 0, y: 18, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={reduceMotion ? undefined : { opacity: 0, y: 10, scale: 0.98 }}

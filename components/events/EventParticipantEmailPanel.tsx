@@ -16,6 +16,7 @@ import {
 } from '@/lib/event-participant-qr';
 import { formatPortalDateTime } from '@/lib/portal-date';
 import { mapProfileDisplayNames } from '@/lib/profile-display-names';
+import PosterGallery from '@/components/events/PosterGallery';
 
 type SendLog = {
   id: string;
@@ -39,7 +40,7 @@ type Props = {
   location?: string | null;
   participants: any[];
   canSend: boolean;
-  posterUrl?: string | null;
+  posters: string[];
 };
 
 export default function EventParticipantEmailPanel({
@@ -49,7 +50,7 @@ export default function EventParticipantEmailPanel({
   location,
   participants,
   canSend,
-  posterUrl,
+  posters,
 }: Props) {
   const [page, setPage] = useState<'compose' | 'log'>('log');
   const [subject, setSubject] = useState('');
@@ -727,9 +728,9 @@ export default function EventParticipantEmailPanel({
             students can open. Amrita mail may still put the first send in Junk.
           </p>
 
-          {posterUrl ? (
-            <img
-              src={posterUrl}
+          {posters.length ? (
+            <PosterGallery
+              posters={posters}
               alt="Event poster"
               className="w-full max-h-40 object-contain rounded-lg border border-indigo-100 bg-indigo-50/40"
             />

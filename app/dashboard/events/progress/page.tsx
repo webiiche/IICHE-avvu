@@ -897,7 +897,7 @@ ${reportAdditionalDetails ? `## Additional Details\n${reportAdditionalDetails}` 
       {/* Task Modal */}
       {showTaskModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl p-6 max-w-md w-full">
+          <div className="portal-window rounded-xl p-6 max-w-md w-full">
             <h2 className="text-xl font-bold text-gray-900 mb-4">Assign Task</h2>
             <form onSubmit={createTask} className="space-y-4">
               <p className="text-sm text-indigo-900 bg-indigo-50 border border-indigo-200 rounded-lg p-3">
@@ -959,7 +959,7 @@ ${reportAdditionalDetails ? `## Additional Details\n${reportAdditionalDetails}` 
 
       {showTaskDetail && selectedTask && (
         <div className="fixed inset-0 bg-black/45 backdrop-blur-sm flex items-end sm:items-center justify-center z-50 p-0 sm:p-4">
-          <div className="bg-white rounded-t-2xl sm:rounded-2xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+          <div className="portal-window rounded-t-2xl sm:rounded-2xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="flex items-start justify-between gap-3 mb-3">
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-500">{committeeNameOf(selectedTask)}</p>
@@ -1061,7 +1061,7 @@ ${reportAdditionalDetails ? `## Additional Details\n${reportAdditionalDetails}` 
       {/* Update Modal */}
       {showUpdateModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl p-6 max-w-md w-full">
+          <div className="portal-window rounded-xl p-6 max-w-md w-full">
             <h2 className="text-xl font-bold text-gray-900 mb-4">Post Update</h2>
             <form onSubmit={postUpdate} className="space-y-4">
               <div>
@@ -1103,7 +1103,7 @@ ${reportAdditionalDetails ? `## Additional Details\n${reportAdditionalDetails}` 
       {/* Delete Event Confirmation Modal */}
       {showDeleteModal && eventToDelete && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl p-6 max-w-md w-full">
+          <div className="portal-window rounded-xl p-6 max-w-md w-full">
             <h2 className="text-xl font-bold text-red-600 mb-4">Delete Event</h2>
             <p className="text-gray-700 mb-4">
               Are you sure you want to delete <span className="font-bold">"{eventToDelete.title}"</span>?
@@ -1138,7 +1138,7 @@ ${reportAdditionalDetails ? `## Additional Details\n${reportAdditionalDetails}` 
       {/* Photo Upload Modal */}
       {showPhotoUpload && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto">
+          <div className="portal-window rounded-xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-gray-900">Upload Event Photos</h2>
               <button onClick={closePhotoUpload} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
@@ -1233,7 +1233,7 @@ ${reportAdditionalDetails ? `## Additional Details\n${reportAdditionalDetails}` 
       {/* Report Creation Modal */}
       {showReportModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl p-6 max-w-lg w-full">
+          <div className="portal-window rounded-xl p-6 max-w-lg w-full">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-gray-900">Create Event Report</h2>
               <button onClick={() => setShowReportModal(false)} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>

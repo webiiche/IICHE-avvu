@@ -288,10 +288,11 @@ describe('draftParticipantInviteMessage', () => {
       event: { id: 'e1', title: 'ACE Orientation' },
       subject: 'Invite',
       bodyHtml: '<p>Hello</p>',
-      posterUrl: 'https://example.com/poster.png',
+      posters: ['https://example.com/poster.png', 'https://example.com/second.png'],
       checkInQrSrc: CHECK_IN_QR_SRC,
     });
     expect(html).toContain('https://example.com/poster.png');
+    expect(html).toContain('https://example.com/second.png');
     expect(html).toContain('src="cid:check-in-qr"');
     expect(html.toLowerCase()).not.toContain('view event');
   });

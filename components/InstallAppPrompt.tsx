@@ -71,7 +71,7 @@ export default function InstallAppPrompt() {
       role="region"
       aria-label="Install app"
     >
-      <div className="mx-auto max-w-lg pointer-events-auto rounded-2xl border border-indigo-200/80 bg-white/95 backdrop-blur-md shadow-xl p-4">
+      <div className="mx-auto max-w-lg pointer-events-auto rounded-2xl border border-indigo-200/80 portal-window shadow-xl p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-gray-900">Install IIChE</p>

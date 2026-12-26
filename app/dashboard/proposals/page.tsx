@@ -794,7 +794,7 @@ function ProposalsPageClient() {
       <AnimatePresence>
         {showRejectModal && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl">
+            <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="portal-window rounded-2xl p-6 max-w-md w-full shadow-2xl">
               <h2 className="text-xl font-bold text-gray-900 mb-2">Reject Proposal</h2>
               <p className="text-sm text-gray-500 mb-4">Reason for rejecting &quot;{selectedProposal?.title}&quot;</p>
               <textarea value={rejectionReason} onChange={(e) => setRejectionReason(e.target.value)} rows={4} className="w-full px-4 py-3 border border-gray-200 rounded-xl mb-4 focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all" placeholder="Explain why..." />
@@ -807,7 +807,7 @@ function ProposalsPageClient() {
         )}
         {showCancelModal && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl">
+            <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="portal-window rounded-2xl p-6 max-w-md w-full shadow-2xl">
               <h2 className="text-xl font-bold text-red-600 mb-2">Cancel Event</h2>
               <p className="text-sm text-gray-500 mb-4">This will permanently cancel &quot;{selectedProposal?.title}&quot;</p>
               <textarea value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} rows={3} className="w-full px-4 py-3 border border-gray-200 rounded-xl mb-4 focus:ring-2 focus:ring-red-500 focus:border-transparent" placeholder="Reason..." />
@@ -820,7 +820,7 @@ function ProposalsPageClient() {
         )}
         {showDateModal && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl">
+            <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="portal-window rounded-2xl p-6 max-w-md w-full shadow-2xl">
               <h2 className="text-xl font-bold text-gray-900 mb-2">Change Date</h2>
               <p className="text-sm text-gray-500 mb-4">Update date for &quot;{selectedProposal?.title}&quot;</p>
               <div className="grid grid-cols-2 gap-3 mb-3">
@@ -842,7 +842,7 @@ function ProposalsPageClient() {
         )}
         {showSendReviewModal && selectedProposal && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl">
+            <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="portal-window rounded-2xl p-6 max-w-md w-full shadow-2xl">
               <h2 className="text-xl font-bold text-gray-900 mb-2">Send for Review</h2>
               <p className="text-sm text-gray-500 mb-4">Send &quot;{selectedProposal?.title}&quot; for review</p>
               <label className="block text-sm font-medium text-gray-600 mb-1.5">Send to:</label>

@@ -14,8 +14,8 @@ export default async function PhotosPage() {
   const pictures = [
     ...data.slides,
     ...[...data.upcoming, ...data.past]
-      .filter((event) => event.poster)
-      .map((event) => ({ id: event.id, src: event.poster!, title: event.title, text: formatEventDays(event.start, event.end), href: null })),
+      .flatMap((event) => event.posters.map((src, i) => ({ event, src, id: i ? `${event.id}-${i + 1}` : event.id })))
+      .map(({ event, src, id }) => ({ id, src, title: event.title, text: formatEventDays(event.start, event.end), href: null })),
   ];
   return (
     <TabPage tab="photos" title="In pictures">

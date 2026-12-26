@@ -992,7 +992,7 @@ export default function ChatWindow({
                             initial={{ opacity: 0, y: 12 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.12 }}
-                            className="relative w-full sm:max-w-md bg-[#1f2c34] rounded-t-2xl sm:rounded-2xl border border-[#2a3942] shadow-2xl max-h-[75dvh] flex flex-col overflow-hidden"
+                            className="relative w-full sm:max-w-md chat-window rounded-t-2xl sm:rounded-2xl border border-[#2a3942] shadow-2xl max-h-[75dvh] flex flex-col overflow-hidden"
                             onClick={(e) => e.stopPropagation()}
                         >
                             <div className="px-4 py-3 border-b border-[#2a3942] flex items-center justify-between">
@@ -1217,7 +1217,7 @@ export default function ChatWindow({
             <AnimatePresence>
                 {showPoll && (
                     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => { setShowPoll(false); setPollQ(''); setPollOpts(['', '']); setPollMultiple(false); }}>
-                        <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+                        <div className="portal-window rounded-2xl max-w-md w-full shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
                             <div className="bg-gradient-to-r from-indigo-600 to-cyan-500 px-5 py-4">
                                 <h2 className="text-white font-bold text-lg">Create poll</h2>
                             </div>
@@ -1378,7 +1378,7 @@ function PollBubble({ poll, msgId, myId, onVote, allUsers }: { poll: any; msgId:
                         className="fixed inset-0 bg-black/40 flex items-center justify-center z-[60] p-4"
                         onClick={() => setShowVoters(false)}>
                         <div
-                            className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden max-h-[70vh] flex flex-col"
+                            className="portal-window rounded-2xl max-w-md w-full shadow-2xl overflow-hidden max-h-[70vh] flex flex-col"
                             onClick={e => e.stopPropagation()}>
                             <div className="bg-gradient-to-r from-indigo-500 to-purple-500 px-5 py-4 flex items-center justify-between">
                                 <h2 className="text-white font-bold text-lg">Poll Results</h2>

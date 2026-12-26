@@ -28,16 +28,16 @@ export default function ProfilePanel({ user, isOnline, onClose }: Props) {
         animate={{ x: 0, opacity: 1 }}
         exit={{ x: '100%', opacity: 0 }}
         transition={{ duration: 0.15, ease: 'easeOut' }}
-        className="fixed inset-y-0 right-0 w-full max-w-sm sm:relative sm:inset-auto sm:w-[340px] sm:max-w-none bg-white border-l border-gray-200 flex flex-col h-full overflow-y-auto z-50 sm:z-auto shadow-2xl sm:shadow-none pb-[env(safe-area-inset-bottom)]"
+        className="fixed inset-y-0 right-0 w-full max-w-sm sm:relative sm:inset-auto sm:w-[340px] sm:max-w-none portal-window border-l border-gray-200 flex flex-col h-full overflow-y-auto z-50 sm:z-auto shadow-2xl sm:shadow-none pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="px-4 py-3 bg-[#f0f2f5] flex items-center gap-3 border-b border-gray-200 sticky top-0 z-10">
+        <div className="px-4 py-3 bg-gray-50 flex items-center gap-3 border-b border-gray-200 sticky top-0 z-10">
           <button type="button" onClick={onClose} className="text-gray-500 hover:text-gray-700 transition-colors p-1">
             <X className="w-5 h-5" />
           </button>
           <h3 className="font-semibold text-gray-800">Contact Info</h3>
         </div>
 
-        <div className="flex flex-col items-center py-8 bg-[#f0f2f5]">
+        <div className="flex flex-col items-center py-8 bg-gray-50">
           <div className="relative mb-4">
             {user.avatar_url ? (
               <img src={user.avatar_url} alt="" className="w-24 h-24 rounded-full object-cover shadow-lg" />

@@ -5,6 +5,7 @@ import { isFormBeforeStart, isFormPastDeadline } from '@/lib/form-access';
 import { eventDayKeys, istDayKey } from '@/lib/portal-date';
 import { photoSources } from '@/lib/profile-photo';
 import { isCurrentOfficePost, officePostLabel, EXECUTIVE_OFFICE_OPTIONS } from '@/lib/user-approval';
+import { posterPaths } from '@/lib/event-posters';
 
 export type LandingEvent = {
   id: string;
@@ -17,7 +18,7 @@ export type LandingEvent = {
   location: string | null;
   fee: string | null;
   prize: string | null;
-  poster: string | null;
+  posters: string[];
   formId: string | null;
 };
 export type LandingPerson = { id: string; name: string; role: string; photos: string[] };
@@ -114,7 +115,7 @@ export async function loadLanding(): Promise<LandingData> {
       location: String(event.location ?? '').trim() || null,
       fee: feeText(event.registration_fee),
       prize: feeText(event.prize),
-      poster: event.poster_url && (!event.poster_status || event.poster_status === 'approved') ? file('event-documents', event.poster_url) : null,
+      posters: !event.poster_status || event.poster_status === 'approved' ? posterPaths(event.poster_url).map((path) => file('event-documents', path)) : [],
       formId: open.find((form) => form.form_type === 'event_registration' && form.event_id === event.id)?.id ?? null,
       done: event.status === 'completed',
     }));

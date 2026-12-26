@@ -37,7 +37,7 @@ export default function ReminderConfirmationModal({
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.95 }}
                         transition={{ duration: 0.2 }}
-                        className="bg-white rounded-xl shadow-xl max-w-sm w-full p-6"
+                        className="portal-window rounded-xl shadow-xl max-w-sm w-full p-6"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <h3 className="text-lg font-semibold text-gray-900 mb-2">

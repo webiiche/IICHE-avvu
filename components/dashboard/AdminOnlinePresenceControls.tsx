@@ -73,7 +73,7 @@ export default function AdminOnlinePresenceControls() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: motionTokens.modal.duration, ease: motionTokens.easing }}
-              className="portal-online-panel absolute right-0 top-full mt-1.5 w-[min(100vw-1.5rem,280px)] max-h-72 overflow-hidden rounded-xl border border-emerald-200/80 bg-white shadow-xl z-[70]"
+              className="portal-online-panel absolute right-0 top-full mt-1.5 w-[min(100vw-1.5rem,280px)] max-h-72 overflow-hidden rounded-xl border border-emerald-200/80 portal-window shadow-xl z-[70]"
             >
               <div className="portal-online-head px-3 py-2 border-b border-gray-100 bg-emerald-50/50">
                 <p className="portal-online-title text-[11px] font-bold text-emerald-900 uppercase tracking-wide">In portal now</p>

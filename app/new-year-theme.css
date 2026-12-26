@@ -40,16 +40,6 @@ html[data-newyear='true'] button[title^='Switch to'] {
   display: none;
 }
 
-html[data-newyear='true'] .premium-panel,
-html[data-newyear='true'] .glass-strong {
-  background: linear-gradient(180deg, rgba(18, 27, 66, 0.94), rgba(10, 16, 42, 0.94));
-  border-color: rgba(245, 196, 81, 0.32);
-}
-html[data-newyear='true'] .premium-card,
-html[data-newyear='true'] .glass {
-  background: linear-gradient(165deg, rgba(29, 41, 92, 0.92), rgba(13, 20, 52, 0.92));
-  border-color: rgba(160, 180, 235, 0.28);
-}
 html[data-newyear='true'] .btn-gradient-blue {
   background: linear-gradient(135deg, #f7d77c, #e0a52f);
   border-color: #f7d77c;

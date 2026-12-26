@@ -71,7 +71,7 @@ export default function UserProfilePhotoModal({ user, onClose, onSuccess }: User
 
     return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl p-6 max-w-md w-full">
+            <div className="portal-window rounded-xl p-6 max-w-md w-full">
                 <div className="flex justify-between items-center mb-4">
                     <h2 className="text-xl font-bold text-gray-900">Update Profile Photo</h2>
                     <button onClick={onClose} className="text-gray-400 hover:text-gray-600">

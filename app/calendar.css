@@ -1,6 +1,6 @@
 /* Calendar of the portal (components/dashboard/ChapterCalendar.tsx), in the font and colours of the website. */
 .cal {
-  --cal-back: #14102b;
+  --cal-back: #10183b;
   --cal-text: #fff;
   --cal-soft: #aaa4c6;
   --cal-line: rgba(255, 255, 255, 0.1);
@@ -12,7 +12,7 @@
   border: 1px solid var(--cal-line);
   border-radius: 26px;
   color: var(--cal-text);
-  background: var(--cal-back);
+  background: var(--window);
   box-shadow: 0 24px 60px rgba(8, 4, 30, 0.35);
 }
 html[data-portal-theme='light'] .cal {
@@ -255,7 +255,7 @@ html[data-portal-theme='light'] .cal > header h2 { background-image: linear-grad
   border: 0;
   border-radius: 24px;
   color: var(--cal-text);
-  background: var(--cal-back);
+  background: var(--window);
   box-shadow: 0 30px 80px rgba(8, 4, 30, 0.6);
 }
 .cal-details[open] { animation: calPop 0.32s cubic-bezier(0.2, 1.2, 0.4, 1); }

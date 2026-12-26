@@ -109,7 +109,7 @@ export default function SearchableParticipantSelect({ people, value, onSelect, e
             maxHeight: menuPos.maxHeight,
             zIndex: 9999,
           }}
-          className="rounded-xl border border-gray-200 bg-white shadow-2xl overflow-hidden flex flex-col"
+          className="rounded-xl border border-gray-200 portal-window shadow-2xl overflow-hidden flex flex-col"
         >
           <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-100 shrink-0">
             <Search className="w-4 h-4 text-gray-400 flex-shrink-0" />

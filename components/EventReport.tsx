@@ -16,6 +16,8 @@ import { notifyCommittee } from '@/lib/portal-notify-helpers';
 import { upsertEditorialEventReportDocument } from '@/lib/editorial-event-document';
 import { indexCompletedEventAttendanceReport } from '@/lib/portal-document-index';
 import { formatPortalDate, formatPortalDateTime } from '@/lib/portal-date';
+import PosterGallery from '@/components/events/PosterGallery';
+import { posterUrls } from '@/lib/event-posters';
 
 interface EventReportProps {
     event: any;
@@ -33,6 +35,12 @@ function resolveStorageUrl(
     const s = String(pathOrUrl).trim();
     if (s.startsWith('http://') || s.startsWith('https://')) return s;
     return supabase.storage.from(bucket).getPublicUrl(s).data.publicUrl;
+}
+
+/** The posters in a report. Reports from before events could have more than one keep only poster_url. */
+function reportPosters(supabase: ReturnType<typeof createClient>, data: any): string[] {
+    if (Array.isArray(data.poster_urls)) return data.poster_urls;
+    return posterUrls(supabase, data.poster_url);
 }
 
 /** Fetch image for jsPDF addImage (CORS must allow storage origin). */
@@ -168,10 +176,7 @@ export default function EventReport({ event, tasks, eventPhotos = [], canEdit }:
         const posterApproved =
             event.poster_status === 'approved' ||
             (event.poster_url && (event.poster_status == null || event.poster_status === ''));
-        const posterUrl =
-            posterApproved && event.poster_url
-                ? resolveStorageUrl(supabase, event.poster_url, 'event-documents') || null
-                : null;
+        const posters = posterApproved ? posterUrls(supabase, event.poster_url) : [];
         const photoUrls = (eventPhotos || [])
             .map((p: any) => resolveStorageUrl(supabase, p.photo_url, 'event-photos'))
             .filter(Boolean);
@@ -204,7 +209,8 @@ export default function EventReport({ event, tasks, eventPhotos = [], canEdit }:
                     submitted_at: p.created_at ? formatPortalDateTime(p.created_at) : '-',
                 }))
                 : [],
-            poster_url: posterUrl,
+            poster_url: posters[0] ?? null,
+            poster_urls: posters,
             event_photo_urls: photoUrls,
         };
     }
@@ -372,7 +378,7 @@ This document is generated from the ${portalName} portal.`;
         if (!data || !report) return;
         const tid = toast.loading('Building Word document…');
         try {
-            const posterUrl = data.poster_url ? resolveStorageUrl(supabase, data.poster_url, 'event-documents') : '';
+            const posters = reportPosters(supabase, data);
             const photoUrls = (Array.isArray(data.event_photo_urls) ? data.event_photo_urls : []).map((raw: string) =>
                 resolveStorageUrl(supabase, raw, 'event-photos'),
             );
@@ -408,11 +414,11 @@ This document is generated from the ${portalName} portal.`;
             }
 
             let figures = '';
-            if (posterUrl) {
-                figures += `<p class="section">Official event poster</p><div class="img-block"><img src="${escapeHtml(posterUrl)}" alt="Event poster"/></div><p class="figure-cap">Figure 1 — Approved event poster.</p>`;
-            }
+            posters.forEach((src, i) => {
+                figures += `<p class="section">Official event poster${posters.length > 1 ? ` ${i + 1}` : ''}</p><div class="img-block"><img src="${escapeHtml(src)}" alt="Event poster"/></div><p class="figure-cap">Figure ${i + 1} — Approved event poster.</p>`;
+            });
             photoUrls.forEach((u: string, i: number) => {
-                figures += `<p class="section">Event photograph ${i + 1}</p><div class="img-block"><img src="${escapeHtml(u)}" alt="Event photo ${i + 1}"/></div><p class="figure-cap">Figure ${(posterUrl ? 2 : 1) + i} — On-site documentation.</p>`;
+                figures += `<p class="section">Event photograph ${i + 1}</p><div class="img-block"><img src="${escapeHtml(u)}" alt="Event photo ${i + 1}"/></div><p class="figure-cap">Figure ${posters.length + 1 + i} — On-site documentation.</p>`;
             });
 
             const inner = `
@@ -618,13 +624,13 @@ ${report.additional_notes ? `<p class="section">Additional remarks</p><p class="
                 y += 12;
             }
 
-            const posterDisplayUrl = data.poster_url ? resolveStorageUrl(supabase, data.poster_url, 'event-documents') : '';
-            if (posterDisplayUrl) {
+            const posters = reportPosters(supabase, data);
+            for (const [posterIndex, posterDisplayUrl] of posters.entries()) {
                 newPage();
                 doc.setFont('helvetica', 'bold');
                 doc.setFontSize(12);
                 doc.setTextColor(30, 58, 138);
-                doc.text('Official event poster', margin, y);
+                doc.text(`Official event poster${posters.length > 1 ? ` ${posterIndex + 1}` : ''}`, margin, y);
                 y += 6;
                 doc.setDrawColor(148, 163, 184);
                 doc.line(margin, y, W - margin, y);
@@ -645,14 +651,14 @@ ${report.additional_notes ? `<p class="section">Additional remarks</p><p class="
                     doc.setFont('helvetica', 'italic');
                     doc.setFontSize(9);
                     doc.setTextColor(71, 85, 105);
-                    doc.text('Figure 1 — Approved event poster.', margin, y);
+                    doc.text(`Figure ${posterIndex + 1} — Approved event poster.`, margin, y);
                     y += 20;
                 }
             }
 
             const photoList = Array.isArray(data.event_photo_urls) ? data.event_photo_urls : [];
             const photoCap = 24;
-            let fig = posterDisplayUrl ? 2 : 1;
+            let fig = posters.length + 1;
             for (let i = 0; i < Math.min(photoList.length, photoCap); i++) {
                 const url = resolveStorageUrl(supabase, photoList[i], 'event-photos');
                 const pimg = await loadImageForPdf(url);
@@ -828,11 +834,13 @@ ${report.additional_notes ? `<p class="section">Additional remarks</p><p class="
                     {reportData.poster_url && (
                         <div>
                             <p className="font-semibold text-gray-500 text-sm mb-2">Event Poster</p>
-                            <img
-                                src={resolveStorageUrl(supabase, reportData.poster_url, 'event-documents')}
-                                alt="Event poster"
-                                className="w-full max-w-md rounded-lg border border-gray-200 object-contain bg-gray-50 max-h-[480px]"
-                            />
+                            <div className="max-w-md">
+                                <PosterGallery
+                                    posters={reportPosters(supabase, reportData)}
+                                    alt="Event poster"
+                                    className="w-full rounded-lg border border-gray-200 object-contain bg-gray-50 max-h-[480px]"
+                                />
+                            </div>
                         </div>
                     )}
                     {Array.isArray(reportData.event_photo_urls) && reportData.event_photo_urls.length > 0 && (

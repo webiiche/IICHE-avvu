@@ -130,6 +130,7 @@ html[data-christmas='true'] button[aria-label^='25/12/2026'] {
 /* Unified dark red-green surfaces from the start (login card, glass panels,
    premium cards): every surface uses the same deep red-to-green tint, so
    no page feels patched-on. */
+html[data-christmas='true'] .portal-window,
 html[data-christmas='true'] .glass-strong,
 html[data-christmas='true'] .glass {
   background-image: linear-gradient(145deg, rgba(92, 7, 22, 0.88), rgba(3, 25, 14, 0.88)) !important;

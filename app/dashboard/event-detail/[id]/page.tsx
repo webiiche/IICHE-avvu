@@ -30,7 +30,10 @@ import { isPortalAdmin } from '@/lib/permissions';
 import { canSendEventParticipantEmail } from '@/lib/member-profile-edit';
 import { insertPortalNotifications } from '@/lib/portal-notifications-client';
 import { eventEndFromDay, formatEventDays, formatPortalDate, formatPortalDateTime, istDayKey } from '@/lib/portal-date';
-import { findCommitteeIdByName, indexPortalDocument } from '@/lib/portal-document-index';
+import { createPortal } from 'react-dom';
+import { posterUrls } from '@/lib/event-posters';
+import PosterEditor from '@/components/events/PosterEditor';
+import PosterGallery from '@/components/events/PosterGallery';
 import { computeEventOverallProgress, eventProgressTasks } from '@/lib/event-progress';
 import WavyEventProgressBar, { buildEventProgressMarks } from '@/components/events/WavyEventProgressBar';
 import { mapProfileDisplayNames, profileDisplayName } from '@/lib/profile-display-names';
@@ -290,6 +293,7 @@ export default function EventDetailPage() {
   >(async () => false);
   const [slideshowUrls, setSlideshowUrls] = useState<Set<string>>(new Set());
   /** Faculty poster review: reject or request changes (with notes). */
+  const [posterEditorOpen, setPosterEditorOpen] = useState(false);
   const [posterReviewOpen, setPosterReviewOpen] = useState(false);
   const [posterReviewKind, setPosterReviewKind] = useState<'reject' | 'alteration' | null>(null);
   const [posterReviewNotes, setPosterReviewNotes] = useState('');
@@ -1240,64 +1244,6 @@ export default function EventDetailPage() {
     await ingestEventPhotos(photoFiles, photoCaption);
   }
 
-  async function uploadPoster(file: File) {
-    if (!event) return;
-
-    const { data: { user } } = await supabase.auth.getUser();
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${event.id}-${Date.now()}.${fileExt}`;
-    const filePath = `event-posters/${fileName}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from('event-documents')
-      .upload(filePath, file);
-
-    if (uploadError) {
-      toast.error('Failed to upload poster');
-      return;
-    }
-
-    const posterUpdate = {
-      poster_url: filePath,
-      poster_status: 'pending_president_approval',
-      poster_faculty_notes: null,
-      poster_faculty_reviewed_at: null,
-      poster_faculty_reviewed_by: null,
-    };
-
-    const { error: updateError } = await supabase
-      .from('events')
-      .update(posterUpdate)
-      .eq('id', event.id);
-
-    if (updateError) {
-      await supabase.from('events').update({ poster_url: filePath }).eq('id', event.id);
-    }
-
-    await notifyPresidentAndVicePresident(supabase, {
-      type: 'poster_approval',
-      title: 'Poster waiting for approval',
-      message: `Multimedia uploaded a poster for "${event.title}". Either the president or the vice president can approve it.`,
-      link: `/dashboard/event-detail/${event.id}`,
-      related_id: event.id,
-    });
-    toast.success('Poster uploaded. Sent to the president and vice president.');
-
-    const graphicsId = await findCommitteeIdByName(supabase, 'multimedia') || await findCommitteeIdByName(supabase, 'graphics');
-    void indexPortalDocument(supabase, {
-      title: `Poster: ${event.title}`,
-      fileUrl: filePath,
-      sourceKey: `poster:${event.id}`,
-      documentType: 'other',
-      committeeId: graphicsId || event.committee_id,
-      eventId: event.id,
-      uploadedBy: user?.id,
-      metadata: { kind: 'poster', event_title: event.title },
-    });
-
-    loadEventDetails();
-  }
-
   async function notifyGraphicsCommittee(eventId: string, title: string, body: string) {
     await notifyMultimedia(supabase, {
       type: 'poster_feedback',
@@ -1439,13 +1385,7 @@ export default function EventDetailPage() {
   // Count pending tasks for EC approval
   const pendingECApprovalCount = tasks.filter(t => t.status === 'pending_ec_approval').length;
 
-  let posterUrl = null;
-  if (event.poster_url) {
-    const { data } = supabase.storage
-      .from('event-documents')
-      .getPublicUrl(event.poster_url);
-    posterUrl = data.publicUrl;
-  }
+  const posters = posterUrls(supabase, event.poster_url);
 
   const isAdminUser = isPortalAdmin(userProfile);
   const userCommittees =
@@ -1565,7 +1505,7 @@ export default function EventDetailPage() {
         <div id="poster" className="premium-panel rounded-2xl p-8 mb-6 scroll-mt-24">
           <h3 className="text-xl font-bold text-gray-900 mb-4 flex flex-wrap items-center gap-2">
             <ImageIcon className="w-6 h-6" />
-            Event Poster
+            {posters.length > 1 ? 'Event Posters' : 'Event Poster'}
             {event.poster_status === 'pending_president_approval' && (
               <span className="text-xs bg-indigo-100 text-indigo-800 px-2 py-1 rounded-full font-semibold">Waiting for the president or vice president</span>
             )}
@@ -1590,13 +1530,11 @@ export default function EventDetailPage() {
             </div>
           )}
 
-          {posterUrl && canPreviewPosterDraft ? (
+          {posters.length > 0 && canPreviewPosterDraft ? (
             <div className="relative">
-              <img
-                src={posterUrl}
-                alt={event.title}
-                className="w-full max-w-2xl mx-auto rounded-xl shadow-lg"
-              />
+              <div className="max-w-2xl mx-auto">
+                <PosterGallery posters={posters} alt={event.title} className="w-full rounded-xl shadow-lg" />
+              </div>
               {leadershipPosterActions && (
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   <button
@@ -1654,21 +1592,15 @@ export default function EventDetailPage() {
               )}
               {canUploadPoster && (
                 <div className="mt-4 text-center">
-                  <label className="inline-flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 cursor-pointer text-sm font-semibold">
+                  <button type="button" onClick={() => setPosterEditorOpen(true)} className="inline-flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm font-semibold">
                     <Palette className="w-4 h-4" />
-                    {event.poster_status === 'needs_alteration' ? 'Upload revised poster' : 'Update poster'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => e.target.files?.[0] && uploadPoster(e.target.files[0])}
-                    />
-                  </label>
+                    {event.poster_status === 'needs_alteration' ? 'Upload revised posters' : 'Update posters'}
+                  </button>
                   <p className="text-xs text-gray-500 mt-2">The president or vice president approves first. Faculty approves after that.</p>
                 </div>
               )}
             </div>
-          ) : posterUrl && !canPreviewPosterDraft ? (
+          ) : posters.length > 0 && !canPreviewPosterDraft ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-8 text-center text-amber-900 text-sm max-w-xl mx-auto">
               A poster is being reviewed. It appears for everyone after the president or vice president approves it, and then faculty approves it.
             </div>
@@ -1686,31 +1618,42 @@ export default function EventDetailPage() {
                 </div>
               )}
               {canUploadPoster && (
-                <label className="inline-flex items-center gap-2 bg-purple-600 text-white px-6 py-3 rounded-lg hover:bg-purple-700 cursor-pointer font-semibold">
+                <button type="button" onClick={() => setPosterEditorOpen(true)} className="inline-flex items-center gap-2 bg-purple-600 text-white px-6 py-3 rounded-lg hover:bg-purple-700 font-semibold">
                   <ImageIcon className="w-5 h-5" />
-                  Upload poster
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => e.target.files?.[0] && uploadPoster(e.target.files[0])}
-                  />
-                </label>
+                  Upload posters
+                </button>
               )}
             </div>
           )}
         </div>
 
+        {posterEditorOpen && createPortal(
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-[210] p-4" role="dialog" aria-modal="true" aria-label="Posters of this event">
+            <div className="portal-window rounded-2xl p-5 sm:p-6 max-w-2xl w-full max-h-[90dvh] overflow-y-auto shadow-xl">
+              <h2 className="text-lg font-bold text-gray-900 mb-4">Posters for {event.title}</h2>
+              <PosterEditor
+                event={event}
+                onCancel={() => setPosterEditorOpen(false)}
+                onSaved={() => {
+                  setPosterEditorOpen(false);
+                  void loadEventDetails();
+                }}
+              />
+            </div>
+          </div>,
+          document.body,
+        )}
+
         {posterReviewOpen && posterReviewKind && (
           <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-xl">
+            <div className="portal-window rounded-2xl p-6 max-w-md w-full shadow-xl">
               <h2 className="text-lg font-bold text-gray-900 mb-1">
                 {posterReviewKind === 'alteration' ? 'Request changes' : 'Reject poster'}
               </h2>
               <p className="text-sm text-gray-500 mb-3">
                 {posterReviewKind === 'alteration'
                   ? 'Multimedia will see these notes and can upload a revised poster.'
-                  : 'The poster file will be removed. Multimedia will be notified with your reason.'}
+                  : 'All posters of this event will be removed. Multimedia will be notified with your reason.'}
               </p>
               <textarea
                 value={posterReviewNotes}
@@ -1829,7 +1772,7 @@ export default function EventDetailPage() {
         {/* Photo Upload Modal */}
         {showPhotoUpload && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto">
+            <div className="portal-window rounded-xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-xl font-bold text-gray-900">Upload Event Photos</h2>
                 <button onClick={closePhotoUpload} className="text-gray-400 hover:text-gray-600 text-xl">✕</button>
@@ -2501,7 +2444,7 @@ export default function EventDetailPage() {
                 location={event.location}
                 participants={participants}
                 canSend={canEmailParticipants}
-                posterUrl={posterUrl}
+                posters={posters}
               />
             )}
           </div>

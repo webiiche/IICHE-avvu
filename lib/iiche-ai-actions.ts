@@ -29,6 +29,7 @@ import {
   type FeedbackFieldSpec,
 } from '@/lib/event-feedback-form';
 import { publicFormUrl } from '@/lib/form-public-access';
+import { packPosters, posterPaths, POSTER_SENT_FOR_APPROVAL } from '@/lib/event-posters';
 
 export type IicheAiToolCtx = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1750,13 +1751,9 @@ export async function uploadPoster(ctx: IicheAiToolCtx, args: Record<string, unk
     if (upErr) return `Could not upload the poster: ${upErr.message}`;
   }
   if (!path) return 'There is no poster in this chat to upload yet. Ask me to create a poster first.';
-  const posterUpdate = {
-    poster_url: path,
-    poster_status: 'pending_president_approval',
-    poster_faculty_notes: null,
-    poster_faculty_reviewed_at: null,
-    poster_faculty_reviewed_by: null,
-  };
+  const { data: current, error: readError } = await ctx.supabase.from('events').select('poster_url').eq('id', draft.eventId).maybeSingle();
+  if (readError) return `Could not attach the poster: ${readError.message}`;
+  const posterUpdate = { poster_url: packPosters([...posterPaths(current?.poster_url), path]), ...POSTER_SENT_FOR_APPROVAL };
   const { error: upd } = await ctx.supabase.from('events').update(posterUpdate).eq('id', draft.eventId);
   if (upd) return `Could not attach the poster: ${upd.message}`;
   const title = str(args.event_title) || draft.title || 'the event';

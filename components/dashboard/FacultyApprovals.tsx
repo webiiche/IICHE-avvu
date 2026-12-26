@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/client';
 import { Calendar, CheckCircle, AlertCircle, TrendingUp, ImageIcon, Check, X, Pencil } from 'lucide-react';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
+import PosterGallery from '@/components/events/PosterGallery';
+import { posterUrls } from '@/lib/event-posters';
 import { formatPortalDate } from '@/lib/portal-date';
 import { officePostLabel } from '@/lib/user-approval';
 import { notifyMultimedia } from '@/lib/wing-duties';
@@ -262,12 +264,13 @@ export default function FacultyApprovals() {
                     </h3>
                     <div className="space-y-4">
                         {pendingPosters.map((event: any) => {
-                            const { data: urlData } = supabase.storage.from('event-documents').getPublicUrl(event.poster_url);
                             return (
                                 <div key={event.id} className="glass-strong rounded-xl p-4">
                                     <p className="font-bold text-gray-900 mb-1">{event.title}</p>
                                     <p className="text-xs text-gray-500 mb-3">{event.committees?.name}</p>
-                                    <img src={urlData.publicUrl} alt="Poster" className="w-full max-w-xs rounded-lg mb-3 shadow" />
+                                    <div className="mb-3 max-w-xs">
+                                        <PosterGallery posters={posterUrls(supabase, event.poster_url)} alt={`Poster of ${event.title}`} className="w-full rounded-lg shadow" />
+                                    </div>
                                     <div className="flex flex-wrap gap-2">
                                         <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={() => approvePoster(event.id)}
                                             className="flex-1 min-w-[100px] flex items-center justify-center gap-1 bg-green-600 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-green-700">
@@ -294,14 +297,14 @@ export default function FacultyApprovals() {
             {posterModalEvent && posterModalKind && (
                 <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                     <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
-                        className="bg-white rounded-2xl p-6 max-w-md w-full shadow-xl">
+                        className="portal-window rounded-2xl p-6 max-w-md w-full shadow-xl">
                         <h2 className="text-lg font-bold text-gray-900 mb-1">
                             {posterModalKind === 'alteration' ? 'Request changes' : 'Reject poster'}
                         </h2>
                         <p className="text-sm text-gray-500 mb-3">
                             {posterModalKind === 'alteration'
                                 ? 'Multimedia will see these notes and can upload a revised poster.'
-                                : 'The poster file will be removed. Multimedia will be notified.'}
+                                : 'All posters of this event will be removed. Multimedia will be notified.'}
                         </p>
                         <textarea
                             value={posterModalNotes}

@@ -529,7 +529,7 @@ export default function EventWorkflowPage() {
               initial={{ scale: 0.9, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.9, y: 20 }}
-              className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl"
+              className="portal-window rounded-2xl p-6 max-w-md w-full shadow-2xl"
             >
               <h2 className="text-xl font-bold text-red-600 mb-2">Reject Event</h2>
               <p className="text-sm text-gray-500 mb-4">Rejecting &quot;{selectedEvent.title}&quot;</p>
