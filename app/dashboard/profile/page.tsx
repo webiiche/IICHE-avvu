@@ -1,5 +1,6 @@
 'use client';
 
+import { refreshWebsite } from '@/lib/refresh-website';
 import { PHOTO_TYPES, saveProfilePhoto } from '@/lib/save-profile-photo';
 import { memberAvatarSrc } from '@/lib/member-profile-edit';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
@@ -130,13 +131,17 @@ export default function ProfilePage() {
         updateData.username = username;
       }
 
-      const { error } = await (supabase as any)
+      // An update that the rules refuse changes nothing and reports no error, so ask which row changed.
+      const { data: saved, error } = await (supabase as any)
         .from('profiles')
         .update(updateData)
-        .eq('id', user.id);
+        .eq('id', user.id)
+        .select('id');
 
       if (error) throw error;
+      if (!saved?.length) throw new Error('Your profile was not saved. Please log in again and retry.');
       clearPortalShell();
+      await refreshWebsite();
 
       if (savedBirthDate !== null && birthDate !== savedBirthDate) {
         await saveBirthDate(supabase, user.id, birthDate);

@@ -1,5 +1,6 @@
 'use client';
 
+import { refreshWebsite } from '@/lib/refresh-website';
 import { PHOTO_TYPES, saveProfilePhoto } from '@/lib/save-profile-photo';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -133,15 +134,18 @@ export default function MemberProfilesPage() {
     try {
       if (photoFile) await saveProfilePhoto(supabase, selected.id, photoFile);
 
-      const { error } = await supabase
+      const { data: saved, error } = await supabase
         .from('profiles')
         .update({
           name: name.trim() || selected.name,
           description: description.trim() || null,
         })
-        .eq('id', selected.id);
+        .eq('id', selected.id)
+        .select('id');
 
       if (error) throw error;
+      if (!saved?.length) throw new Error('The profile was not saved. Please log in again and retry.');
+      await refreshWebsite();
       if (birthDates && birthDate !== (birthDates[selected.id] || '')) {
         await saveBirthDate(supabase, selected.id, birthDate);
       }

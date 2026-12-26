@@ -1,5 +1,6 @@
 'use client';
 
+import { refreshWebsite } from '@/lib/refresh-website';
 import { PHOTO_TYPES, saveProfilePhoto } from '@/lib/save-profile-photo';
 import { memberAvatarSrc } from '@/lib/member-profile-edit';
 import { useState } from 'react';
@@ -58,6 +59,7 @@ export default function UserProfilePhotoModal({ user, onClose, onSuccess }: User
                 .eq('id', user.id);
 
             if (error) throw error;
+            await refreshWebsite();
 
             setPreviewUrl('');
             toast.success('Profile photo removed');
