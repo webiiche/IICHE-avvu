@@ -34,7 +34,7 @@ export default function SiteHeader() {
           <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}>{text}</Link>
         ))}
       </nav>
-      <Link href={member ? '/dashboard' : '/login'} className="lp-button is-lime">{member ? 'Open portal' : 'Member login'}</Link>
+      <Link href={member ? '/dashboard' : '/login'} className="lp-button is-blue">{member ? 'Open portal' : 'Member login'}</Link>
     </header>
   );
 }

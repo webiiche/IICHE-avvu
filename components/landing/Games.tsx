@@ -222,14 +222,14 @@ function Runaway() {
       </div>
       <div>
         <svg viewBox="0 0 360 190" className="lp-reactor" role="img" aria-label={`Reactor at ${Math.round(temperature)} °C`}>
-          <rect x="104" y="16" width="152" height="160" rx="42" fill="none" stroke={held && running ? '#38bdf8' : '#37706f'} strokeWidth="8" />
-          <rect x="116" y="28" width="128" height="136" rx="32" fill="#0e3638" />
+          <rect x="104" y="16" width="152" height="160" rx="42" fill="none" stroke={held && running ? '#38bdf8' : '#5b5383'} strokeWidth="8" />
+          <rect x="116" y="28" width="128" height="136" rx="32" fill="#1d1938" />
           <path d="M116 78H244V132A32 32 0 0 1 212 164H148A32 32 0 0 1 116 132Z" fill={`hsl(${hue} 88% 56%)`} />
           {running && [0, 1, 2, 3, 4].map((i) => <circle key={i} cx={136 + i * 22} cy="150" r={3 + (i % 3)} fill="#fff" opacity=".65" className="lp-bubble" style={{ animationDuration: `${Math.max(0.35, 2.6 - part(temperature) * 2.2) + i * 0.13}s`, animationDelay: `${-i * 0.4}s` }} />)}
           <text x="180" y="66" textAnchor="middle" fill="#fff" fontSize="26" fontWeight="800">{Math.round(temperature)} °C</text>
-          <text x="52" y="88" textAnchor="middle" fill="#c2e0db" fontSize="13">Cooling</text>
+          <text x="52" y="88" textAnchor="middle" fill="#cfcbe8" fontSize="13">Cooling</text>
           <text x="52" y="110" textAnchor="middle" fill="#fff" fontSize="18" fontWeight="700">{Math.round((now?.cooling ?? 0) * 100)}%</text>
-          <text x="308" y="88" textAnchor="middle" fill="#c2e0db" fontSize="13">Points</text>
+          <text x="308" y="88" textAnchor="middle" fill="#cfcbe8" fontSize="13">Points</text>
           <text x="308" y="110" textAnchor="middle" fill="#fff" fontSize="18" fontWeight="700">{Math.floor(now?.points ?? 0)}</text>
         </svg>
         <div className="lp-gauge" aria-hidden>

@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import Celebrations from '@/components/dashboard/Celebrations';
 import FestivalBanner from '@/components/dashboard/FestivalBanner';
+import Atoms from '@/components/landing/Atoms';
 import { display } from '@/components/landing/fonts';
-import LiveFlask from '@/components/landing/LiveFlask';
+import LiveFlask, { type Liquid } from '@/components/landing/LiveFlask';
 import OldLinks from '@/components/landing/OldLinks';
 import SiteFooter from '@/components/landing/SiteFooter';
 import SiteHeader from '@/components/landing/SiteHeader';
@@ -26,17 +27,17 @@ export const metadata: Metadata = {
   openGraph: { title: 'AIChE and IIChE AVVU SC', description: DESCRIPTION, type: 'website', url: 'https://www.iicheavvu.in' },
 };
 
-/** The liquid in the flask, in the colours of the day. */
-const LIQUID: Record<FestivalId | 'new-year' | 'usual', string> = {
-  usual: '#0b7f86',
-  'new-year': '#0b7f86',
-  pongal: '#d9480f',
-  republic: '#1e3a8a',
-  independence: '#1e3a8a',
-  holi: '#c2186b',
-  onam: '#c2410c',
-  diwali: '#6b21a8',
+/** The liquid in the flask on festival days. */
+const LIQUID: Record<FestivalId, Liquid> = {
+  pongal: ['#ffd23f', '#d9480f'],
+  republic: ['#ff9933', '#138808'],
+  independence: ['#ff9933', '#138808'],
+  holi: ['#ffd23f', '#e0218a'],
+  onam: ['#ffe066', '#c2410c'],
+  diwali: ['#ffc94d', '#b4233a'],
 };
+
+const LINES = ['Ignite.', 'Innovate.', 'Inspire.'];
 
 function newYearLine(today: string): string | null {
   if (today < NEW_YEAR_START || today > NEW_YEAR_END) return null;
@@ -62,16 +63,23 @@ export default async function HomePage() {
 
       <main id="content">
         <div className="lp-hero">
-          <div className="lp-hero-text">
+          <Atoms count={26} />
+          <div className="lp-hero-text" data-clear>
             {newYear && <p className="lp-season">{newYear}</p>}
-            <h1><span>Ignite.</span> <span>Innovate.</span> <span>Inspire.</span></h1>
+            <h1 aria-label={LINES.join(' ')}>
+              {LINES.map((line, i) => (
+                <span key={line} aria-hidden>
+                  {[...line].map((letter, j) => <i key={j} style={{ animationDelay: `${i * 180 + j * 45}ms` }}>{letter}</i>)}
+                </span>
+              ))}
+            </h1>
             <p className="lp-lead">We are the chemical engineering student chapter of Amrita Vishwa Vidyapeetham, Coimbatore. One team, two societies: AIChE and IIChE.</p>
             <div className="lp-actions">
-              <Link href="/events" className="lp-button">See events</Link>
+              <Link href="/events" className="lp-button is-sun">See events</Link>
               <Link href="/join" className="lp-button is-light">Join us</Link>
             </div>
           </div>
-          <LiveFlask liquid={LIQUID[festival?.id ?? (newYear ? 'new-year' : 'usual')]} />
+          <LiveFlask festive={festival ? LIQUID[festival.id] : null} />
         </div>
 
         {next && (
@@ -89,9 +97,10 @@ export default async function HomePage() {
           <section className="lp-fact" aria-labelledby="fact">
             <h2 id="fact">{fact.dated ? 'On this day' : 'Did you know?'}</h2>
             <p>{fact.text}</p>
+            <svg viewBox="-60 -60 120 120" className="lp-ring" aria-hidden><path d="M0-50 43-25V25L0 50-43 25V-25Z" /><circle r="27" /></svg>
           </section>
           <Link href="/play" className="lp-teaser">
-            <span className="lp-tiles" aria-hidden>{[...'CHEMWORD'].map((letter, i) => <i key={i}>{letter}</i>)}</span>
+            <span className="lp-tiles" aria-hidden>{[...'CHEMWORD'].map((letter, i) => <i key={i} style={{ animationDelay: `${i * 130}ms` }}>{letter}</i>)}</span>
             <strong>Play today’s ChemWord</strong>
             <span>One chemical engineering word a day, and three more games. No login needed.</span>
           </Link>

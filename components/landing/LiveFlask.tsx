@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FLASK } from '@/components/landing/FlaskMark';
 
 const BUBBLES = 18;
@@ -16,8 +16,18 @@ function surface(time: number, tilt: number, lift: number): string {
   return `${path}V1400H160Z`;
 }
 
-/** The logo as a working flask: the liquid leans with the pointer, and a tap makes it fizz. */
-export default function LiveFlask({ liquid }: { liquid: string }) {
+/** Top and bottom colour of the liquid. */
+export type Liquid = [string, string];
+// Neighbours are close on the colour wheel, so a change never passes through grey.
+const REACTIONS: Liquid[] = [['#ff8a3d', '#ff2e7e'], ['#ff6fb5', '#8b2cf5'], ['#4fe3ff', '#9a6bff'], ['#ff8fd0', '#ff2e7e']];
+
+/**
+ * The logo as a working flask: the liquid leans with the pointer, and changes colour by itself and on a tap.
+ * festive: keeps to the colours of a festival instead.
+ */
+export default function LiveFlask({ festive }: { festive: Liquid | null }) {
+  const [reaction, setReaction] = useState(0);
+  const liquid = festive ?? REACTIONS[reaction % REACTIONS.length];
   const svg = useRef<SVGSVGElement>(null);
   const front = useRef<SVGPathElement>(null);
   const back = useRef<SVGPathElement>(null);
@@ -69,7 +79,9 @@ export default function LiveFlask({ liquid }: { liquid: string }) {
     const onMove = (e: PointerEvent) => {
       aim = Math.max(-1, Math.min(1, aim + e.movementX / 260));
     };
-    const onDown = () => {
+    const onDown = (e: PointerEvent) => {
+      if ((e.target as Element).closest('a, button')) return;
+      setReaction((n) => n + 1);
       fizz = 16;
       wait = 0;
       speed += 2.4;
@@ -79,11 +91,13 @@ export default function LiveFlask({ liquid }: { liquid: string }) {
       run();
     });
     seen.observe(svg.current);
+    const change = window.setInterval(() => { if (visible && !document.hidden) setReaction((n) => n + 1); }, 5000);
     area.addEventListener('pointermove', onMove, { passive: true });
     area.addEventListener('pointerdown', onDown, { passive: true });
     document.addEventListener('visibilitychange', run);
     return () => {
       cancelAnimationFrame(raf);
+      window.clearInterval(change);
       seen.disconnect();
       area.removeEventListener('pointermove', onMove);
       area.removeEventListener('pointerdown', onDown);
@@ -94,20 +108,24 @@ export default function LiveFlask({ liquid }: { liquid: string }) {
   return (
     <svg ref={svg} viewBox="60 -40 1240 1500" className="lp-flask" aria-hidden>
       <clipPath id="flask-inside"><circle cx="680" cy="830" r="500" /></clipPath>
-      <ellipse cx="680" cy="1412" rx="430" ry="26" fill="#9dbd2c" />
-      <path d="M560 90H800V360H560Z" fill="#f4fbdc" />
-      <circle cx="680" cy="830" r="500" fill="#f4fbdc" />
+      <linearGradient id="flask-liquid" x1="0" y1="0" x2="0" y2="1">
+        <stop style={{ stopColor: liquid[0] }} />
+        <stop offset="0.75" style={{ stopColor: liquid[1] }} />
+      </linearGradient>
+      <ellipse cx="680" cy="1412" rx="430" ry="26" fill="#160b45" opacity="0.45" />
+      <path d="M567 90H793V340H567Z" fill="#4a3cf0" />
+      <circle cx="680" cy="830" r="500" fill="#4a3cf0" />
       <g clipPath="url(#flask-inside)">
-        <path ref={back} d={surface(2, 0, -26)} fill={liquid} opacity="0.45" />
-        <path ref={front} d={surface(0, 0, 0)} fill={liquid} />
+        <path ref={back} d={surface(2, 0, -26)} fill="url(#flask-liquid)" opacity="0.5" />
+        <path ref={front} d={surface(0, 0, 0)} fill="url(#flask-liquid)" />
       </g>
-      <path d={FLASK.tealLeaf} fill="#4fb9c2" />
-      <path d={FLASK.limeLeaf} fill="#c8e64b" />
+      <path d={FLASK.tealLeaf} fill="#ffd23f" />
+      <path d={FLASK.limeLeaf} fill="#fff" />
       <g ref={bubbles} fill="#fff" opacity="0.85">
         {Array.from({ length: BUBBLES }, (_, i) => <circle key={i} r="0" />)}
       </g>
-      <path d={FLASK.glass} fill="#042b2d" />
-      <path d="M1096 640A456 456 0 0 1 1118 960" fill="none" stroke="#fff" strokeWidth="22" strokeLinecap="round" opacity="0.8" />
+      <path d={FLASK.glass} fill="#fff" />
+      <path d="M1096 640A456 456 0 0 1 1118 960" fill="none" stroke="#fff" strokeWidth="18" strokeLinecap="round" opacity="0.8" />
     </svg>
   );
 }

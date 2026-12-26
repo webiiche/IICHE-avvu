@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Celebrations from '@/components/dashboard/Celebrations';
+import Atoms from '@/components/landing/Atoms';
 import FlaskMark from '@/components/landing/FlaskMark';
 import { display } from '@/components/landing/fonts';
 import SiteFooter from '@/components/landing/SiteFooter';
@@ -11,13 +12,14 @@ import '@/app/landing.css';
 export default function TabPage({ tab, title, children }: { tab: Exclude<TabId, 'home'>; title: string; children: ReactNode }) {
   const deep = tab === 'games' || tab === 'gate' || tab === 'join';
   return (
-    <div className={`lp ${deep ? 'is-deep' : ''} ${display.variable}`}>
+    <div className={`lp is-${tab} ${deep ? 'is-deep' : ''} ${display.variable}`}>
       <a href="#content" className="lp-skip">Skip to content</a>
       <Celebrations />
       <SiteHeader />
       <main id="content">
         <div className="lp-top">
-          <h1>{title}</h1>
+          <Atoms count={16} />
+          <h1 data-clear>{title}</h1>
           <FlaskMark plain className="lp-top-mark" />
         </div>
         <div className="lp-section">{children}</div>

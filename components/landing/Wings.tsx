@@ -5,7 +5,7 @@ import Portrait from '@/components/landing/Portrait';
 import type { LandingWing } from '@/lib/landing';
 import { wingSymbol } from '@/lib/wing-elements';
 
-const COLOURS = ['#e5243b', '#f97316', '#facc15', '#65c946', '#14b8a6', '#38a3f5', '#7c6cf6', '#d65bd0'];
+const COLOURS = ['#e5243b', '#f97316', '#facc15', '#ff8fc7', '#14b8a6', '#38a3f5', '#7c6cf6', '#d65bd0'];
 
 /** The wings as a periodic table. A tile shows who is in that wing. */
 export default function Wings({ wings }: { wings: LandingWing[] }) {
