@@ -26,6 +26,8 @@ export default function SiteHeader() {
   return (
     <header className="lp-header">
       <Link href="/" className="lp-brand">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/aiche-mark.svg" alt="" className="lp-logo" width={62} height={58} />
         <FlaskMark className="lp-logo" />
         <span>AIChE and IIChE<br />AVVU SC</span>
       </Link>

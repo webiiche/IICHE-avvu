@@ -8,7 +8,11 @@ export const EMAIL = 'iiche@cb.amrita.edu';
 export default function SiteFooter() {
   return (
     <footer className="lp-footer">
-      <FlaskMark className="lp-footer-mark" />
+      <span className="lp-footer-marks">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/aiche-mark.svg" alt="" className="is-white" width={62} height={58} />
+        <FlaskMark />
+      </span>
       <div>
         <p><strong>AIChE and IIChE AVVU SC</strong></p>
         <p>Department of Chemical Engineering and Materials Science<br />Amrita Vishwa Vidyapeetham, Coimbatore</p>

@@ -145,11 +145,11 @@ html:has(.lp) {
 }
 @media (max-width: 480px) {
   .lp-brand {
-    gap: 10px;
-    font-size: 16px;
+    gap: 7px;
+    font-size: 14px;
   }
   .lp-logo {
-    height: 50px;
+    height: 42px;
   }
   .lp-header .lp-button {
     padding: 10px 14px;
@@ -1305,10 +1305,17 @@ html .lp .lp-number input::placeholder {
   background: var(--ink);
   color: #fff;
 }
-.lp-footer-mark {
+.lp-footer-marks {
+  display: flex;
+  gap: 18px;
+}
+.lp-footer-marks > * {
   width: auto;
-  height: 104px;
-  margin-right: -36px;
+  height: 96px;
+}
+/* The dark red of the AIChE peacock cannot be seen on the dark footer. */
+.lp-footer-marks .is-white {
+  filter: brightness(0) invert(1);
 }
 .lp-footer a:hover {
   text-decoration: underline;
