@@ -27,7 +27,16 @@ function authorName(notice: Notice): string {
   return author?.name || 'Member';
 }
 
-export default function NoticeBoard({ embedded = false, initialNotices }: { embedded?: boolean; initialNotices?: Notice[] }) {
+export default function NoticeBoard({
+  embedded = false,
+  hideApprovals = false,
+  initialNotices,
+}: {
+  embedded?: boolean;
+  /** The president and vice president have them in LeaderApprovals. */
+  hideApprovals?: boolean;
+  initialNotices?: Notice[];
+}) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const [loading, setLoading] = useState(!initialNotices);
@@ -114,7 +123,7 @@ export default function NoticeBoard({ embedded = false, initialNotices }: { embe
   const noticesBlock = (
     <div className="space-y-3">
       {ownBirthday && <BirthdayWish id={ownBirthday.id} name={ownBirthday.name} />}
-      {embedded ? <NoticeApprovalFeed onCount={setQueueCount} /> : null}
+      {embedded && !hideApprovals ? <NoticeApprovalFeed onCount={setQueueCount} /> : null}
       {birthdays.length > 0 && (
         <ul className="space-y-3">
           {birthdays.map((member) => (

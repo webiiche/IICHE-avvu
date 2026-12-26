@@ -6,6 +6,8 @@ import { Crown, Send, ClipboardList, CalendarPlus } from 'lucide-react';
 import { formatExecutiveRole } from '@/lib/ec-election';
 import { chapterHeaderName, portalRoleBadges } from '@/lib/chapter';
 import { isCurrentOfficePost } from '@/lib/user-approval';
+import { isPresidentOrVicePresident } from '@/lib/event-logistics';
+import LeaderApprovals from '@/components/dashboard/LeaderApprovals';
 import DashboardNav from '@/components/dashboard/DashboardNav';
 import AnimatedSection from '@/components/dashboard/AnimatedSection';
 import AnimatedCommitteeCard from '@/components/dashboard/AnimatedCommitteeCard';
@@ -83,6 +85,8 @@ export default async function DashboardPage() {
   const pendingTaskCount: number = home?.pending_tasks ?? 0;
   const isExecutive = profile.executive_role !== null;
   const isFaculty = profile.is_faculty === true;
+  // The president and vice president have a home of their own, with their approvals first.
+  const isLeader = isPresidentOrVicePresident(profile.executive_role);
   const pendingApprovalCount: number =
     (home?.head_approvals ?? 0) +
     (isExecutive ? home?.office_approvals ?? 0 : 0) +
@@ -97,7 +101,7 @@ export default async function DashboardPage() {
   const greetingFirst = profileName.split(/\s+/).filter(Boolean)[0] || 'there';
 
   return (
-    <div className="min-h-screen bg-mesh relative">
+    <div className={`min-h-screen bg-mesh relative ${isLeader ? 'leader-home' : ''}`}>
       <GradientMesh className="opacity-30" fade="none" />
       <DashboardNav
         userName={profileName || 'Member'}
@@ -112,7 +116,7 @@ export default async function DashboardPage() {
             firstName={greetingFirst}
             hello={hello}
             roleLine={festival ? null : line}
-            welcome={committeeNames.length > 0 ? `Welcome to ${committeeNames.join(' · ')}` : 'Welcome to your dashboard'}
+            welcome={isLeader ? `${formatExecutiveRole(profile.executive_role)}'s desk` : committeeNames.length > 0 ? `Welcome to ${committeeNames.join(' · ')}` : 'Welcome to your dashboard'}
             actions={
               <>
                 <Link href="/dashboard/proposals" className={`relative premium-panel rounded-2xl px-3 py-2 hover:shadow-xl transition-all border h-full ${hasOpenProposals ? 'border-indigo-400' : 'border-transparent hover:border-indigo-200'}`}>
@@ -122,13 +126,13 @@ export default async function DashboardPage() {
                       <span className="relative inline-flex h-3 w-3 rounded-full bg-indigo-500" />
                     </span>
                   )}
-                  <span className="flex items-center gap-2">
+                  <span className="flex flex-col items-center gap-1.5 text-center sm:flex-row sm:gap-2 sm:text-left">
                     <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-md shadow-indigo-500/20">
                       <Send className="w-4 h-4 text-white" />
                     </span>
                     <span>
                       <span className="block text-sm font-bold text-gray-900">Proposals</span>
-                      <span className="block text-[11px] text-gray-500">
+                      <span className="block text-[11px] leading-tight text-gray-500">
                         {pendingApprovalCount > 0 ? `${pendingApprovalCount} waiting` : 'Review and approve'}
                       </span>
                     </span>
@@ -141,26 +145,26 @@ export default async function DashboardPage() {
                       <span className="relative inline-flex h-3 w-3 rounded-full bg-orange-500" />
                     </span>
                   )}
-                  <span className="flex items-center gap-2">
+                  <span className="flex flex-col items-center gap-1.5 text-center sm:flex-row sm:gap-2 sm:text-left">
                     <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-md shadow-orange-500/20">
                       <ClipboardList className="w-4 h-4 text-white" />
                     </span>
                     <span>
                       <span className="block text-sm font-bold text-gray-900">Tasks</span>
-                      <span className="block text-[11px] text-gray-500">
+                      <span className="block text-[11px] leading-tight text-gray-500">
                         {hasPendingTasks ? `${pendingTaskCount} for your wing` : 'Your wing tasks'}
                       </span>
                     </span>
                   </span>
                 </Link>
                 <Link href="/dashboard/propose-event" className="premium-panel rounded-2xl px-3 py-2 hover:shadow-xl transition-all border border-transparent hover:border-purple-200 h-full">
-                  <span className="flex items-center gap-2">
+                  <span className="flex flex-col items-center gap-1.5 text-center sm:flex-row sm:gap-2 sm:text-left">
                     <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-fuchsia-600 flex items-center justify-center shadow-md shadow-purple-500/20">
                       <CalendarPlus className="w-4 h-4 text-white" />
                     </span>
                     <span>
                       <span className="block text-sm font-bold text-gray-900">Propose</span>
-                      <span className="block text-[11px] text-gray-500">New event</span>
+                      <span className="block text-[11px] leading-tight text-gray-500">New event</span>
                     </span>
                   </span>
                 </Link>
@@ -178,6 +182,12 @@ export default async function DashboardPage() {
           </DashboardHero>
         </AnimatedSection>
 
+        {isLeader && (
+          <LeaderApprovals
+            profile={{ id: profile.id, executive_role: profile.executive_role, is_admin: profile.is_admin, role: profile.role }}
+          />
+        )}
+
         <AnimatedSection delay={0.1}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6 mb-6 sm:mb-8 items-start w-full min-w-0">
             <section className="min-w-0 w-full space-y-3">
@@ -186,7 +196,7 @@ export default async function DashboardPage() {
             </section>
             <section className="min-w-0 w-full space-y-3">
               <h3 className="text-xl sm:text-2xl font-bold dashboard-section-title">Notice board</h3>
-              <NoticeBoard embedded initialNotices={home?.notices ?? []} />
+              <NoticeBoard embedded hideApprovals={isLeader} initialNotices={home?.notices ?? []} />
             </section>
           </div>
         </AnimatedSection>

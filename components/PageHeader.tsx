@@ -35,12 +35,12 @@ export default function PageHeader({ title, showBack = true, rightContent, gradi
                 <div className="flex justify-between h-[64px] sm:h-[74px] items-center gap-2 min-w-0">
                     <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
                         <SidebarMenuButton />
-                        <Link href="/dashboard" className="flex items-center gap-2.5 group shrink-0">
+                        <Link href="/dashboard" className="flex items-center gap-1.5 sm:gap-2.5 group shrink-0">
                             <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-white/85 border border-white/80 shadow-sm flex items-center justify-center">
-                              <AicheLogo size={36} />
+                              <AicheLogo size={36} className="h-7 w-7 sm:h-9 sm:w-9" />
                             </div>
                             <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-white/85 border border-white/80 shadow-sm flex items-center justify-center">
-                                <DynamicLogo width={42} height={42} />
+                                <DynamicLogo width={42} height={42} className="h-8 w-8 sm:h-[42px] sm:w-[42px]" />
                             </div>
                             <span className="text-base font-extrabold portal-header-brand hidden md:inline">
                                 <GradientText
@@ -71,11 +71,12 @@ export default function PageHeader({ title, showBack = true, rightContent, gradi
                             <div className="hidden sm:contents">{rightContent}</div>
                         )}
                         {showBack && (
-                            <button onClick={() => router.back()} className="flex items-center gap-1 text-[11px] sm:text-xs text-gray-600 hover:text-indigo-700 transition-colors font-semibold px-2 sm:px-3 py-1.5 rounded-lg hover:bg-indigo-50 portal-header-link">
-                                <ArrowLeft className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Back</span>
+                            <button onClick={() => router.back()} className="flex items-center gap-1 text-[11px] sm:text-xs text-gray-600 hover:text-indigo-700 transition-colors font-semibold min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 justify-center px-2 sm:px-3 py-1.5 rounded-lg hover:bg-indigo-50 portal-header-link" aria-label="Back">
+                                <ArrowLeft className="w-5 h-5 sm:w-3.5 sm:h-3.5" /> <span className="hidden sm:inline">Back</span>
                             </button>
                         )}
-                        <Link href="/dashboard" className="flex items-center gap-1 text-[11px] sm:text-xs text-gray-600 hover:text-indigo-700 transition-colors font-semibold px-2 sm:px-3 py-1.5 rounded-lg hover:bg-indigo-50 portal-header-link">
+                        {/* On a phone the logos lead there. */}
+                        <Link href="/dashboard" className="hidden sm:flex items-center gap-1 text-[11px] sm:text-xs text-gray-600 hover:text-indigo-700 transition-colors font-semibold px-2 sm:px-3 py-1.5 rounded-lg hover:bg-indigo-50 portal-header-link">
                             <LayoutDashboard className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Dashboard</span>
                         </Link>
                     </div>

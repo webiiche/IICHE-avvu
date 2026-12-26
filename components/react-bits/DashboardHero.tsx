@@ -47,7 +47,7 @@ export default function DashboardHero({
           stagger={0.04}
         />
       </div>
-      {actions ? <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full">{actions}</div> : null}
+      {actions ? <div className="grid grid-cols-3 gap-2 w-full">{actions}</div> : null}
     </div>
   );
 }

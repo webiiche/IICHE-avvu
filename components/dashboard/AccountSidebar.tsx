@@ -16,10 +16,12 @@ const NotificationBell = dynamic(() => import('@/components/dashboard/Notificati
 
 export default function AccountSidebar({
   open,
+  phoneOpen,
   onClose,
   onSearch,
 }: {
   open: boolean;
+  phoneOpen: boolean;
   onClose: () => void;
   onSearch: () => void;
 }) {
@@ -64,10 +66,10 @@ export default function AccountSidebar({
   const itemClass =
     'flex flex-col items-center justify-center gap-1 w-full px-1 py-2.5 rounded-xl text-gray-700 hover:text-indigo-700 hover:bg-white/70 transition-colors portal-header-link';
 
-  if (!open) return null;
+  if (!open && !phoneOpen) return null;
 
   return (
-    <aside className="fixed top-0 left-0 z-[60] flex h-dvh w-[4.75rem] flex-col items-center gap-1 border-r border-white/40 premium-panel px-1.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+    <aside className={`${phoneOpen ? 'flex' : 'hidden'} ${open ? 'md:flex' : 'md:hidden'} fixed top-0 left-0 z-[205] md:z-[60] h-dvh w-[4.75rem] flex-col items-center gap-1 border-r border-white/40 premium-panel px-1.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3`}>
       <button
         type="button"
         onClick={onClose}

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Globe } from 'lucide-react';
 import AicheLogo from '@/components/AicheLogo';
 import DynamicLogo from '@/components/DynamicLogo';
 import AdminOnlinePresenceControls from '@/components/dashboard/AdminOnlinePresenceControls';
@@ -28,12 +29,12 @@ export default function DashboardNav({ userName, roleBadges, society }: Dashboar
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 min-h-16 py-2">
           <div className="flex items-center gap-2 shrink-0">
             <SidebarMenuButton />
-            <Link href="/dashboard" className="flex items-center gap-3 shrink-0">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-white/85 border border-white/80 shadow-sm flex items-center justify-center">
-              <AicheLogo size={36} />
+            <Link href="/dashboard" className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-white/85 border border-white/80 shadow-sm flex items-center justify-center">
+              <AicheLogo size={36} className="h-7 w-7 sm:h-9 sm:w-9" />
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-white/85 border border-white/80 shadow-sm flex items-center justify-center">
-              <DynamicLogo width={38} height={38} />
+            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-white/85 border border-white/80 shadow-sm flex items-center justify-center">
+              <DynamicLogo width={38} height={38} className="h-8 w-8 sm:h-[38px] sm:w-[38px]" />
             </div>
             <h1 className="text-base sm:text-xl font-bold portal-header-brand leading-none whitespace-nowrap">
               <GradientText
@@ -45,7 +46,7 @@ export default function DashboardNav({ userName, roleBadges, society }: Dashboar
             </h1>
             </Link>
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 sm:gap-x-3">
+          <div className="flex w-full sm:w-auto flex-wrap items-center sm:justify-end gap-x-2 gap-y-1.5 sm:gap-x-3">
             <AdminOnlinePresenceControls />
             <span className="text-gray-700 font-medium text-xs sm:text-sm whitespace-nowrap portal-header-link">
               {userName || 'Member'}
@@ -58,6 +59,9 @@ export default function DashboardNav({ userName, roleBadges, society }: Dashboar
                 {badge.toUpperCase()}
               </span>
             ))}
+            <Link href="/" className="ml-auto flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-gray-700 portal-header-link md:hidden">
+              <Globe className="h-4 w-4" aria-hidden /> Website
+            </Link>
           </div>
         </div>
       </div>

@@ -3,42 +3,48 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { Globe, PanelLeft, Search } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { Globe, PanelLeft } from 'lucide-react';
 import AccountSidebar from '@/components/dashboard/AccountSidebar';
 import { usePortalName } from '@/components/PortalName';
 import { setUnreadBadge } from '@/lib/app-badge';
+import { isPresidentOrVicePresident } from '@/lib/event-logistics';
 import { loadPortalShell } from '@/lib/portal-shell';
 
 const QuickSearch = dynamic(() => import('@/components/dashboard/QuickSearch'), { ssr: false });
 
 const STORAGE_KEY = 'portal-sidebar';
+const onPhone = () => window.matchMedia('(max-width: 767px)').matches;
 
 type SidebarControls = {
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
   onSearch: () => void;
+  /** There are alerts that have not been read. */
+  unread: boolean;
 };
 
 const SidebarContext = createContext<SidebarControls | null>(null);
 
-/** Menu and search buttons in the page header while the sidebar, which has both, is closed. */
+const headerButton =
+  'relative h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/80 text-gray-700 shadow-sm hover:text-indigo-700';
+
+/** Menu and website buttons in the page header while the sidebar, which has both, is closed. On a phone it opens over the page. */
 export function SidebarMenuButton() {
   const ctx = useContext(SidebarContext);
-  if (!ctx || ctx.open) return null;
-  const buttonClass =
-    'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/80 text-gray-700 shadow-sm hover:text-indigo-700';
+  if (!ctx) return null;
   return (
     <>
-      <button type="button" onClick={ctx.onOpen} className={buttonClass} title="Open menu" aria-label="Open menu">
+      <button type="button" onClick={ctx.onOpen} className={`flex ${ctx.open ? 'md:hidden' : ''} ${headerButton}`} title="Open menu" aria-label={ctx.unread ? 'Open menu, new alerts' : 'Open menu'}>
         <PanelLeft className="w-5 h-5" />
+        {ctx.unread && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-rose-500" aria-hidden />}
       </button>
-      <button type="button" onClick={ctx.onSearch} className={buttonClass} title="Search (Ctrl+K)" aria-label="Search">
-        <Search className="w-5 h-5" />
-      </button>
-      <Link href="/" className={buttonClass} title="Go to the website" aria-label="Go to the website">
-        <Globe className="w-5 h-5" />
-      </Link>
+      {!ctx.open && (
+        <Link href="/" className={`hidden md:flex ${headerButton}`} title="Go to the website" aria-label="Go to the website">
+          <Globe className="w-5 h-5" />
+        </Link>
+      )}
     </>
   );
 }
@@ -46,7 +52,13 @@ export function SidebarMenuButton() {
 export default function DashboardShell({ children }: { children: ReactNode }) {
   usePortalName();
   const [open, setOpen] = useState(true);
+  // On a phone the sidebar lies over the page, and starts closed.
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [unread, setUnread] = useState(false);
   const [searching, setSearching] = useState(false);
+  const pathname = usePathname();
+
+  useEffect(() => setPhoneOpen(false), [pathname]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -62,7 +74,12 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   // The bell keeps the app icon up to date, but it is not there while the sidebar is closed.
   useEffect(() => {
     void loadPortalShell().then((shell) => {
-      if (shell) setUnreadBadge(shell.notifications.filter((n) => n.read !== true).length);
+      // Gold instead of violet on every page for the president and vice president (app/portal-look.css).
+      document.documentElement.toggleAttribute('data-leader', isPresidentOrVicePresident(shell?.profile?.executive_role));
+      if (!shell) return;
+      const count = shell.notifications.filter((n) => n.read !== true).length;
+      setUnreadBadge(count);
+      setUnread(count > 0);
     }).catch(() => {});
   }, []);
 
@@ -85,15 +102,20 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
 
   const controls: SidebarControls = {
     open,
-    onOpen: () => setOpenPersist(true),
-    onClose: () => setOpenPersist(false),
-    onSearch: () => setSearching(true),
+    onOpen: () => (onPhone() ? setPhoneOpen(true) : setOpenPersist(true)),
+    onClose: () => (onPhone() ? setPhoneOpen(false) : setOpenPersist(false)),
+    onSearch: () => {
+      setPhoneOpen(false);
+      setSearching(true);
+    },
+    unread,
   };
 
   return (
     <SidebarContext.Provider value={controls}>
-      <AccountSidebar open={open} onClose={controls.onClose} onSearch={controls.onSearch} />
-      <div className={open ? 'pl-[4.75rem] transition-[padding] duration-200' : ''}>{children}</div>
+      {phoneOpen && <button type="button" className="fixed inset-0 z-[204] bg-black/60 md:hidden" onClick={controls.onClose} aria-label="Close menu" />}
+      <AccountSidebar open={open} phoneOpen={phoneOpen} onClose={controls.onClose} onSearch={controls.onSearch} />
+      <div className={open ? 'md:pl-[4.75rem] transition-[padding] duration-200' : ''}>{children}</div>
       {searching && <QuickSearch onClose={() => setSearching(false)} />}
     </SidebarContext.Provider>
   );

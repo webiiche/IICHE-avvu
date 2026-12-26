@@ -319,6 +319,26 @@ export default function EventDetailPage() {
     }
   }, [searchParams]);
 
+  // The page is empty while it loads, so the browser cannot go to #poster or #task-approvals by itself.
+  // Parts of the page that arrive later push it down, so stay there for a while, unless the reader moves.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (loading || !id) return;
+    const go = () => document.getElementById(id)?.scrollIntoView({ block: 'start' });
+    go();
+    const watcher = new ResizeObserver(go);
+    watcher.observe(document.body);
+    const stop = () => watcher.disconnect();
+    const timer = window.setTimeout(stop, 5000);
+    const moves = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    moves.forEach((name) => window.addEventListener(name, stop, { once: true, passive: true }));
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+      moves.forEach((name) => window.removeEventListener(name, stop));
+    };
+  }, [loading]);
+
   // Live countdown to the event start; pauses while the tab is hidden.
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -1374,7 +1394,7 @@ export default function EventDetailPage() {
         await notifyGraphicsCommittee(
           event.id,
           'Poster rejected',
-          `Faculty rejected the poster for "${event.title}". Reason: ${notes}`,
+          `${isPresidentOrVicePresident(userProfile?.executive_role) ? 'The president or vice president' : 'Faculty'} rejected the poster for "${event.title}". Reason: ${notes}`,
         );
         toast.success('Poster rejected. Multimedia has been notified.');
       }
@@ -1542,7 +1562,7 @@ export default function EventDetailPage() {
         {activeTab === 'info' && (
           <>
         {/* Event Poster — faculty approves before public visibility */}
-        <div className="premium-panel rounded-2xl p-8 mb-6">
+        <div id="poster" className="premium-panel rounded-2xl p-8 mb-6 scroll-mt-24">
           <h3 className="text-xl font-bold text-gray-900 mb-4 flex flex-wrap items-center gap-2">
             <ImageIcon className="w-6 h-6" />
             Event Poster
@@ -1585,6 +1605,17 @@ export default function EventDetailPage() {
                     className="bg-indigo-600 text-white px-5 py-2 rounded-lg hover:bg-indigo-700 flex items-center gap-2 text-sm font-semibold"
                   >
                     <Check className="w-4 h-4" /> Approve for faculty
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPosterReviewKind('reject');
+                      setPosterReviewNotes('');
+                      setPosterReviewOpen(true);
+                    }}
+                    className="bg-red-600 text-white px-5 py-2 rounded-lg hover:bg-red-700 flex items-center gap-2 text-sm font-semibold"
+                  >
+                    <X className="w-4 h-4" /> Reject
                   </button>
                 </div>
               )}
@@ -2118,7 +2149,7 @@ export default function EventDetailPage() {
 
           {/* Pending EC Approval Section */}
           {isEC && tasks.filter(t => t.status === 'pending_ec_approval').length > 0 && (
-            <div className="mb-8 p-6 bg-yellow-50 border-2 border-yellow-200 rounded-xl">
+            <div id="task-approvals" className="scroll-mt-24 mb-8 p-3 sm:p-6 bg-yellow-50 border-2 border-yellow-200 rounded-xl">
               <h4 className="text-lg font-bold text-yellow-900 mb-4 flex items-center gap-2">
                 <AlertCircle className="w-5 h-5" />
                 Tasks Awaiting EC Approval ({tasks.filter(t => t.status === 'pending_ec_approval').length})
@@ -2132,8 +2163,8 @@ export default function EventDetailPage() {
 
                   return (
                     <div key={task.id} className="bg-white border-2 border-yellow-300 rounded-lg p-4">
-                      <div className="flex justify-between items-start mb-3">
-                        <div className="flex-1">
+                      <div className="flex flex-col sm:flex-row justify-between items-start gap-2 mb-3">
+                        <div className="w-full flex-1">
                           {isEditing ? (
                             <input
                               type="text"

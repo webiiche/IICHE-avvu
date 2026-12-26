@@ -128,6 +128,19 @@ function ProposalsPageClient() {
 
   useEffect(() => { loadProposals(); }, []);
 
+  // ?event= opens the list at that proposal.
+  const eventParam = searchParams.get('event');
+  const shownEvent = useRef('');
+  useEffect(() => {
+    if (!eventParam || shownEvent.current === eventParam || pageLoading) return;
+    const proposal = proposals.find((p) => p.id === eventParam);
+    if (!proposal) return;
+    // Its step has changed since the link was made.
+    if (statusFilter !== 'all' && proposal.status !== statusFilter) { setStatusFilter('all'); return; }
+    shownEvent.current = eventParam;
+    requestAnimationFrame(() => document.getElementById(`proposal-${eventParam}`)?.scrollIntoView({ block: 'center' }));
+  }, [eventParam, pageLoading, proposals, statusFilter]);
+
   async function loadProposals() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return router.push('/login');
@@ -515,10 +528,10 @@ function ProposalsPageClient() {
                 (id && (joined?.name || profilesMap[id]?.name)) || '';
 
               return (
-                <motion.div key={proposal.id}
+                <motion.div key={proposal.id} id={`proposal-${proposal.id}`}
                   initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
                   transition={{ duration: 0.45, delay: idx * 0.05 }}
-                  className="premium-panel rounded-2xl p-6 relative overflow-hidden group hover:shadow-xl transition-all duration-300"
+                  className={`premium-panel rounded-2xl p-6 relative overflow-hidden group hover:shadow-xl transition-all duration-300 ${proposal.id === eventParam ? 'portal-target' : ''}`}
                 >
                   {/* Top gradient accent */}
                   <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${grad}`} />
