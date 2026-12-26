@@ -58,7 +58,7 @@ export default function SiteHeader() {
             draggable={false}
             onClick={(event) => go(event, href)}
             className={going === href ? 'is-going' : going ? 'is-left' : undefined}
-            aria-current={pathname === href ? 'page' : undefined}
+            aria-current={pathname === href ? 'page' : href !== '/' && pathname.startsWith(`${href}/`) ? 'true' : undefined}
           >
             {text}
           </Link>

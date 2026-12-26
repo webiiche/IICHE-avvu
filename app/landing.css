@@ -975,6 +975,193 @@ main.lp-section {
   }
 }
 
+/* Games: the list, and what only the Word Ladder has. In the portal they stand on the portal's own page. */
+.lp.is-portal {
+  display: block;
+  min-height: 0;
+  background: none;
+}
+.lp-top.is-low {
+  padding-bottom: 40px;
+}
+.lp-top.is-low h1 {
+  margin-top: 28px;
+  font-size: clamp(34px, 5.4vw, 68px);
+}
+.lp-section:has(> .lp-back) {
+  padding-top: 0;
+}
+.lp-back + .lp-panel {
+  border-radius: 24px;
+}
+.lp-back {
+  margin: 0 0 16px;
+}
+.lp-section .lp-back {
+  margin-top: 8px;
+}
+.lp-game-list {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 28px;
+}
+.lp.is-portal .lp-game-list {
+  margin-top: 0;
+}
+.lp-game-list li {
+  grid-column: span 2;
+}
+.lp-game-list li:nth-child(n + 4) {
+  grid-column: span 3;
+}
+.lp-game {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  padding-bottom: 20px;
+  border-radius: 24px;
+  background: var(--ink);
+  color: #fff;
+  transition: transform 0.18s ease;
+}
+.lp-game:hover {
+  transform: translateY(-5px);
+}
+.lp-game > :not(.lp-game-picture) {
+  padding: 0 22px;
+}
+.lp-game h2 {
+  margin: 18px 0 6px;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.lp-game-when {
+  margin-top: auto;
+  padding-top: 12px !important;
+  color: #ffd43b;
+  font-size: 15px;
+  font-weight: 700;
+}
+.lp-game-picture {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 5px;
+  height: 172px;
+}
+.lp-game.is-chemword .lp-game-picture { background: linear-gradient(135deg, #0b7fd6, #4338ca); }
+.lp-game.is-ladder .lp-game-picture { background: linear-gradient(135deg, #e8590c, #d61a6e); }
+.lp-game.is-question .lp-game-picture { background: linear-gradient(135deg, #8a22d8, #e0218a); }
+.lp-game.is-elements .lp-game-picture { background: linear-gradient(135deg, #0a7f8f, #0b5fc0); }
+.lp-game.is-runaway .lp-game-picture { background: linear-gradient(135deg, #1d6fd8, #b0157a 55%, #e5243b); }
+.lp-game-tiles {
+  display: flex;
+  gap: 5px;
+}
+.lp-game-tiles b {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 9px;
+  background: var(--ink);
+  font-size: 21px;
+  font-weight: 800;
+}
+.lp-game-sign {
+  font-family: var(--display);
+  font-size: 92px;
+  font-weight: 850;
+  line-height: 1;
+}
+.lp-ladder-ends {
+  margin-bottom: 10px;
+  font-size: 22px;
+}
+.lp-ladder-ends strong {
+  font-weight: 800;
+}
+.lp-ladder {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 250px);
+  margin: 0 auto;
+}
+.lp-rung {
+  display: flex;
+  gap: 6px;
+}
+.lp-rung.is-now {
+  margin: 4px 0;
+}
+.lp-rung.is-now .lp-tile {
+  height: 58px;
+  font-size: 26px;
+  cursor: pointer;
+}
+.lp-rung.is-now .lp-tile[aria-pressed='true'] {
+  outline: 3px solid #ffd43b;
+  outline-offset: 2px;
+}
+.lp-rung.is-goal .lp-tile {
+  border-style: dashed;
+}
+.lp-ladder-tools {
+  justify-content: center;
+}
+@media (max-width: 900px) {
+  .lp-game-list li,
+  .lp-game-list li:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .lp-game-list li:last-child:nth-child(odd) {
+    grid-column: span 6;
+  }
+}
+@media (max-width: 620px) {
+  .lp-game-list li,
+  .lp-game-list li:nth-child(n + 4) {
+    grid-column: span 6;
+  }
+  .lp-game {
+    display: grid;
+    grid-template-columns: 124px minmax(0, 1fr);
+    padding: 0;
+  }
+  .lp-game-picture {
+    grid-row: span 3;
+    height: 100%;
+    min-height: 136px;
+  }
+  .lp-game h2 {
+    margin: 14px 0 2px;
+    font-size: 20px;
+  }
+  .lp-game > :not(.lp-game-picture) {
+    padding: 0 16px;
+  }
+  .lp-game p {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .lp-game-when {
+    padding: 6px 16px 14px !important;
+  }
+  .lp-game-tiles b {
+    width: 23px;
+    height: 27px;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  .lp-game-sign {
+    font-size: 44px;
+  }
+}
+
 /* Games and GATE practice */
 .lp-later {
   min-height: 560px;
@@ -1018,7 +1205,7 @@ main.lp-section {
   gap: 24px 56px;
   outline: none;
 }
-.lp-word h3 {
+.lp-word h2 {
   margin-bottom: 10px;
   font-family: var(--display);
   font-size: clamp(28px, 3.4vw, 42px);
@@ -1142,6 +1329,7 @@ main.lp-section {
   padding: 24px 0;
   text-align: center;
 }
+.lp-result h3,
 .lp-result h4 {
   font-family: var(--display);
   font-size: clamp(28px, 4vw, 44px);

@@ -30,17 +30,21 @@ export function dayKey(day: number): string {
 /** Sends a finished game once. If it fails, the next visit that day tries again. */
 export async function reportGame(userId: string, result: GameResult): Promise<void> {
   const scored = pointsFor(result);
-  if (!scored || result.day !== quizDay()) return;
-  const key = `portal-points-sent:${userId}:${scored.game}`;
+  if (scored) await sendPoints(userId, scored.game, result.day, result);
+}
+
+export async function sendPoints(userId: string, game: string, day: number, result: object): Promise<void> {
+  if (day !== quizDay()) return;
+  const key = `portal-points-sent:${userId}:${game}`;
   try {
-    if (localStorage.getItem(key) === String(result.day)) return;
+    if (localStorage.getItem(key) === String(day)) return;
     const res = await fetch('/api/games/points', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(result),
       keepalive: true,
     });
-    if (res.ok) localStorage.setItem(key, String(result.day));
+    if (res.ok) localStorage.setItem(key, String(day));
   } catch {
     // Offline or storage blocked. The game itself is not affected.
   }

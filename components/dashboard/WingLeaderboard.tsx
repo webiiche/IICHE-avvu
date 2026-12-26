@@ -58,7 +58,7 @@ export default function WingLeaderboard() {
           })}
         </ol>
       )}
-      <p className="mt-4 text-xs text-gray-600">Question: 3 points if right, 1 for trying. ChemWord: 6 down to 1. Updates every ten minutes.</p>
+      <p className="mt-4 text-xs text-gray-600">Question: 3 points if right, 1 for trying. ChemWord and Word Ladder: 6 down to 1. Updates every ten minutes.</p>
     </section>
   );
 }

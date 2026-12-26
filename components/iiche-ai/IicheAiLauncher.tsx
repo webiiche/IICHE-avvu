@@ -10,8 +10,8 @@ export default function IicheAiLauncher() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
-  // On ChemWord the button would cover the keys on a phone.
-  if (pathname === '/dashboard/ai' || pathname === '/dashboard/chemword') return null;
+  // In a game the button would cover the keys on a phone.
+  if (pathname === '/dashboard/ai' || pathname?.startsWith('/dashboard/games/')) return null;
 
   return (
     <>

@@ -27,7 +27,7 @@ export const SEARCH_PAGES: SearchPage[] = [
   { href: '/dashboard/forms', title: 'Forms', hint: 'Fill in or manage forms', words: 'survey feedback registration responses' },
   { href: '/dashboard/documents', title: 'Documents', hint: 'Wing documents', words: 'files upload onedrive' },
   { href: '/dashboard/accounts', title: 'Statement of Accounts', hint: 'Finance records', words: 'money budget treasurer balance expense income' },
-  { href: '/dashboard/chemword', title: 'ChemWord', hint: 'Guess the word of the day', words: 'game wordle puzzle play fun' },
+  { href: '/dashboard/games', title: 'Games', hint: 'ChemWord, Word Ladder and more', words: 'wordle puzzle play fun element rush runaway quiz leaderboard' },
   { href: '/kickoff', title: 'Kickoff', hint: 'Football: scores, teams and points table', words: 'tournament match' },
   { href: '/smashoff', title: 'Smash Off', hint: 'Badminton: scores, players and points table', words: 'tournament match' },
   { href: '/dashboard/hiring', title: 'Hiring', hint: 'Applications and interviews', words: 'recruitment', who: 'hiring' },

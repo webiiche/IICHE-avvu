@@ -22,12 +22,12 @@ const LIQUID: Record<Tab, string[]> = {
 };
 
 /** One tab of the public website, other than Home. */
-export default function TabPage({ tab, title, children }: { tab: Tab; title: string; children: ReactNode }) {
+export default function TabPage({ tab, title, low = false, children }: { tab: Tab; title: string; /** A lower top, for pages where people come to do something. */ low?: boolean; children: ReactNode }) {
   return (
     <div className={`lp is-${tab} ${display.variable}`}>
       <a href="#content" className="lp-skip">Skip to content</a>
       <Celebrations />
-      <div className="lp-top">
+      <div className={`lp-top ${low ? 'is-low' : ''}`}>
         <LiquidHero colours={LIQUID[tab]} />
         <Atoms count={5} />
         <SiteHeader />

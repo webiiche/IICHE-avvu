@@ -16,7 +16,7 @@ import DashboardHero from '@/components/react-bits/DashboardHero';
 import GradientMesh from '@/components/react-bits/GradientMesh';
 import DashboardEventProgressLoader from '@/components/dashboard/DashboardEventProgressLoader';
 import DashboardBusyRetry from '@/components/dashboard/DashboardBusyRetry';
-import ChemWordCard from '@/components/dashboard/ChemWordCard';
+import GamesCard from '@/components/dashboard/GamesCard';
 import DailyFact from '@/components/dashboard/DailyFact';
 import WingLeaderboard from '@/components/dashboard/WingLeaderboard';
 import { quizDay } from '@/lib/cheme-quiz';
@@ -209,7 +209,7 @@ export default async function DashboardPage() {
             <DailyFact day={quizDay()} />
           </div>
           <div className="min-w-0 space-y-4 lg:space-y-6">
-            <ChemWordCard />
+            <GamesCard />
             <WingLeaderboard />
           </div>
         </div>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { Briefcase, Calendar, CalendarDays, ChevronLeft, ClipboardList, FolderOpen, Globe, Image as ImageIcon, LogOut, Moon, Search, ShieldCheck, Sun, User, Vote } from 'lucide-react';
+import { Briefcase, Calendar, CalendarDays, ChevronLeft, ClipboardList, FolderOpen, Gamepad2, Globe, Image as ImageIcon, LogOut, Moon, Search, ShieldCheck, Sun, User, Vote } from 'lucide-react';
 import { isPortalAdmin, isPortalLeader } from '@/lib/permissions';
 import { loadPortalShell } from '@/lib/portal-shell';
 import { inMediaWing } from '@/lib/quick-search';
@@ -112,6 +112,10 @@ export default function AccountSidebar({
       <Link href="/dashboard/records" className={itemClass} title="Documents and statement of accounts">
         <FolderOpen className="w-5 h-5" aria-hidden />
         <span className="text-[10px] font-medium leading-none">Documents</span>
+      </Link>
+      <Link href="/dashboard/games" className={itemClass} title="Games">
+        <Gamepad2 className="w-5 h-5" aria-hidden />
+        <span className="text-[10px] font-medium leading-none">Games</span>
       </Link>
       {showHiring && (
         <Link href="/dashboard/hiring" className={itemClass} title="Hiring">

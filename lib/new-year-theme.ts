@@ -10,9 +10,9 @@ export function hasSnow(path: string): boolean {
   return !/^\/meet(\/|$)/.test(path);
 }
 
-/** No snow lying where people type at the bottom of the screen (also the ChemWord keys). */
+/** No snow lying where people type at the bottom of the screen (also the keys of the games). */
 export function hasSnowPile(path: string): boolean {
-  return hasSnow(path) && !/^\/(chat|play|gate|dashboard\/(chat|messages|ai|chemword))(\/|$)/.test(path);
+  return hasSnow(path) && !/^\/(chat|play|gate|dashboard\/(chat|messages|ai|games))(\/|$)/.test(path);
 }
 
 const MIDNIGHT = Date.parse('2027-01-01T00:00:00+05:30');
