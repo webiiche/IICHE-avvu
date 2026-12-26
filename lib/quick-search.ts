@@ -11,6 +11,7 @@ export const SEARCH_PAGES: SearchPage[] = [
   { href: '/dashboard/profile', title: 'Profile', hint: 'Your details, photo and settings', words: 'account password theme birthday photo bio notifications install' },
   { href: '/dashboard/calendar', title: 'Calendar', hint: 'Events, meetings and holidays', words: 'dates schedule academic exam' },
   { href: '/dashboard/notices', title: 'Notice board', hint: 'Chapter notices', words: 'announcements news' },
+  { href: '/dashboard/news', title: 'Chemical engineering news', hint: 'Industry, innovations, incidents, internships and our papers', words: 'jobs apprentice research publications projects department safety' },
   { href: '/dashboard/notifications', title: 'Notifications', hint: 'All your alerts', words: 'unread bell' },
   { href: '/chat', title: 'Chat', hint: 'Messages and groups', words: 'whatsapp talk' },
   { href: '/dashboard/ai', title: 'IIChE AI', hint: 'Ask the assistant', words: 'bot help question' },
