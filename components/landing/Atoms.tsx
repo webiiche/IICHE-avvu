@@ -23,8 +23,8 @@ function sprites(): HTMLCanvasElement[] {
 }
 
 /**
- * Coloured atoms that drift, bump, and bond when they are close. They keep away from the pointer, from the words
- * (elements with data-clear) and from the flask. A tap sends a burst out of the flask, or from the tap itself.
+ * Coloured atoms that drift, bump, and bond when they are close. They keep away from the pointer and from the
+ * words (elements with data-clear). A tap sends out a burst.
  */
 export default function Atoms({ count }: { count: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -36,10 +36,8 @@ export default function Atoms({ count }: { count: number }) {
     if (!canvas || !area || !pen) return;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const pictures = sprites();
-    const flask = area.querySelector<SVGSVGElement>('.lp-flask');
     let width = 0, height = 0, raf = 0, last = 0, visible = true;
     let words: { left: number; right: number; top: number; bottom: number }[] = [];
-    let glass: { x: number; y: number; r: number; mouth: number } | null = null;
     let pointer = { x: -999, y: -999 };
     let balls: Ball[] = [];
     let drops: Ball[] = [];
@@ -56,8 +54,6 @@ export default function Atoms({ count }: { count: number }) {
         const r = item.getBoundingClientRect();
         return { left: r.left - box.left - 12, right: r.right - box.left + 12, top: r.top - box.top - 8, bottom: r.bottom - box.top + 8 };
       });
-      const m = flask?.getScreenCTM();
-      glass = m ? { x: m.a * 680 + m.e - box.left, y: m.d * 830 + m.f - box.top, r: m.a * 600, mouth: m.d * 60 + m.f - box.top } : null;
     };
 
     const start = () => {
@@ -82,10 +78,6 @@ export default function Atoms({ count }: { count: number }) {
             [w.right - a.x, 1, 0, width - w.right], [a.x - w.left, -1, 0, w.left], [a.y - w.top, 0, -1, w.top], [w.bottom - a.y, 0, 1, height - w.bottom],
           ].filter(([, , , room]) => room > a.r * 2).sort((p, q) => p[0] - q[0]);
           if (ways[0]) push(ways[0][1], ways[0][2], 700);
-        }
-        if (glass) {
-          const dx = a.x - glass.x, dy = a.y - glass.y, d = Math.hypot(dx, dy) || 1;
-          if (d < glass.r + a.r) push(dx / d, dy / d, 700);
         }
         const px = a.x - pointer.x, py = a.y - pointer.y, p = Math.hypot(px, py) || 1;
         if (p < 150) push(px / p, py / p, (150 - p) * 9);
@@ -152,9 +144,8 @@ export default function Atoms({ count }: { count: number }) {
     const onDown = (e: PointerEvent) => {
       if ((e.target as Element).closest('a, button')) return;
       onMove(e);
-      const from = glass ? { x: glass.x, y: glass.mouth } : pointer;
       for (let i = 0; i < 26 && drops.length < 120; i++) {
-        drops.push({ x: from.x + (Math.random() - 0.5) * 24, y: from.y, vx: (Math.random() - 0.5) * 420, vy: -160 - Math.random() * 400, r: 4 + Math.random() * 11, colour: i % COLOURS.length, life: 1 });
+        drops.push({ x: pointer.x + (Math.random() - 0.5) * 24, y: pointer.y, vx: (Math.random() - 0.5) * 420, vy: -160 - Math.random() * 400, r: 4 + Math.random() * 11, colour: i % COLOURS.length, life: 1 });
       }
       if (e.pointerType === 'touch') onLeave();
     };

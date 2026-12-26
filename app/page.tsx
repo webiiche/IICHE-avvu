@@ -6,13 +6,12 @@ import FestivalBanner from '@/components/dashboard/FestivalBanner';
 import Atoms from '@/components/landing/Atoms';
 import { display } from '@/components/landing/fonts';
 import LiquidHero from '@/components/landing/LiquidHero';
-import LiveFlask, { type Liquid } from '@/components/landing/LiveFlask';
 import OldLinks from '@/components/landing/OldLinks';
 import SiteFooter from '@/components/landing/SiteFooter';
 import SiteHeader from '@/components/landing/SiteHeader';
 import { factFor } from '@/lib/cheme-facts';
 import { quizDay } from '@/lib/cheme-quiz';
-import { festivalOn, type FestivalId } from '@/lib/festivals';
+import { festivalOn } from '@/lib/festivals';
 import { loadLanding } from '@/lib/landing';
 import { NEW_YEAR_END, NEW_YEAR_START } from '@/lib/new-year-theme';
 import { formatEventDays, istDayKey } from '@/lib/portal-date';
@@ -26,16 +25,6 @@ export const metadata: Metadata = {
   title: 'AIChE and IIChE AVVU SC',
   description: DESCRIPTION,
   openGraph: { title: 'AIChE and IIChE AVVU SC', description: DESCRIPTION, type: 'website', url: 'https://www.iicheavvu.in' },
-};
-
-/** The liquid in the flask on festival days. */
-const LIQUID: Record<FestivalId, Liquid> = {
-  pongal: ['#ffd23f', '#d9480f'],
-  republic: ['#ff9933', '#138808'],
-  independence: ['#ff9933', '#138808'],
-  holi: ['#ffd23f', '#e0218a'],
-  onam: ['#ffe066', '#c2410c'],
-  diwali: ['#ffc94d', '#b4233a'],
 };
 
 /** From the logos: the dark red of AIChE, the teal and lime of IIChE. The last one is the dye of a tap. */
@@ -68,7 +57,7 @@ export default async function HomePage() {
       <main id="content">
         <div className="lp-hero">
           <LiquidHero colours={LOGO_COLOURS} />
-          <Atoms count={26} />
+          <Atoms count={34} />
           <div className="lp-hero-text" data-clear>
             {newYear && <p className="lp-season">{newYear}</p>}
             <h1 aria-label={LINES.join(' ')}>
@@ -84,10 +73,7 @@ export default async function HomePage() {
               <Link href="/join" className="lp-button is-glass">Join us</Link>
             </div>
           </div>
-          <div className="lp-art">
-            <div className="lp-fan" />
-            <LiveFlask festive={festival ? LIQUID[festival.id] : null} />
-          </div>
+          <p className="lp-hint" data-clear>Tap anywhere to start a reaction</p>
         </div>
 
         {next && (

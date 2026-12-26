@@ -210,9 +210,7 @@ html:has(.lp) {
 /* Hero */
 .lp-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   align-items: center;
-  gap: 24px;
   min-height: min(calc(100svh - 160px), 860px);
   position: relative;
   isolation: isolate;
@@ -270,7 +268,7 @@ html:has(.lp) {
 }
 .lp-hero h1 {
   font-family: var(--display);
-  font-size: clamp(56px, min(10vw, 17.5svh), 148px);
+  font-size: clamp(64px, min(13vw, 18.5svh), 180px);
   font-weight: 800;
   line-height: 0.92;
   letter-spacing: -0.035em;
@@ -308,38 +306,17 @@ html:has(.lp) {
   color: var(--ink);
   font-weight: 700;
 }
-.lp-art {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: min(calc(100svh - 200px), 800px);
-}
-/* The feathers of the AIChE peacock, opened behind the flask of IIChE. */
-.lp-fan {
+.lp-hint {
   position: absolute;
-  height: 100%;
-  max-width: 100%;
-  aspect-ratio: 1480 / 1390;
-  background: linear-gradient(115deg, #ff9fb6, #ffd9e1 35%, #c9e25a 62%, #8fdde4);
-  mask: url('/aiche-mark.svg') center / contain no-repeat;
-  -webkit-mask: url('/aiche-mark.svg') center / contain no-repeat;
-  transform-origin: 50% 80%;
-  animation: lpOpen 1.6s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards, lpBreathe 7s 1.6s ease-in-out infinite alternate;
+  right: var(--side);
+  bottom: 28px;
+  font-size: 15px;
+  font-weight: 600;
 }
-@keyframes lpOpen {
-  from { transform: scale(0.35); opacity: 0; }
-}
-@keyframes lpBreathe {
-  to { transform: scale(1.05) rotate(1.5deg); }
-}
-.lp-flask {
-  display: block;
-  position: relative;
-  width: 62%;
-  height: 62%;
-  cursor: pointer;
-  animation: lpFloat 6s ease-in-out infinite alternate;
+@media (prefers-reduced-motion: reduce) {
+  .lp-hint {
+    display: none;
+  }
 }
 @keyframes lpFloat {
   from { transform: translateY(6px) rotate(-2.5deg); }
@@ -347,14 +324,12 @@ html:has(.lp) {
 }
 @media (max-width: 760px) {
   .lp-hero {
-    grid-template-columns: minmax(0, 1fr);
-    padding-top: 32px;
+    align-items: start;
+    min-height: min(calc(100svh - 200px), 720px);
+    padding: 32px 16px 80px;
   }
   .lp-hero::after {
     background: linear-gradient(180deg, rgba(42, 4, 18, 0.66) 45%, rgba(42, 4, 18, 0) 75%);
-  }
-  .lp-art {
-    height: min(92vw, 460px);
   }
 }
 .lp-next {
@@ -1370,9 +1345,7 @@ html .lp .lp-number input::placeholder {
     scroll-behavior: auto;
   }
   .lp-glow,
-  .lp-fan,
   .lp-hero h1 i,
-  .lp-flask,
   .lp-next svg,
   .lp-top-mark,
   .lp-ring,
@@ -1388,8 +1361,7 @@ html .lp .lp-number input::placeholder {
 }
 @media print {
   .lp-atoms,
-  .lp-liquid,
-  .lp-art {
+  .lp-liquid {
     display: none;
   }
 }
