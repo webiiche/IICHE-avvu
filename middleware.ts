@@ -152,6 +152,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const authCookies = request.cookies.getAll().map((c) => c.name).filter((n) => n.startsWith('sb-') && n.includes('auth-token'));
   let response = NextResponse.next({
     request: { headers: request.headers },
   });
@@ -224,9 +225,22 @@ export async function middleware(request: NextRequest) {
     const sessionResult = await withBudget(supabase.auth.getSession());
     let user = sessionResult?.data.session?.user ?? null;
 
+    let failure = sessionResult?.error;
     if (!user) {
       const userResult = await withBudget(supabase.auth.getUser());
       user = userResult?.data.user ?? null;
+      failure = failure ?? userResult?.error;
+    }
+
+    // Auth answered that this sign-in has ended. Go to the login page now, instead of sending the whole portal first.
+    // Too many requests (429), a timeout or a server error says nothing about the sign-in.
+    const status = failure?.status ?? 0;
+    if (!user && isProtected && status >= 400 && status < 500 && status !== 429) {
+      const login = new URL('/login', request.url);
+      if (path.startsWith('/chat')) login.searchParams.set('next', path + request.nextUrl.search);
+      const redirect = NextResponse.redirect(login);
+      for (const name of [...authCookies, GATE_COOKIE]) redirect.cookies.set({ name, value: '', path: '/', maxAge: 0 });
+      return redirect;
     }
 
     // Auth hung or failed under load: fail open so dashboard does not 504.
