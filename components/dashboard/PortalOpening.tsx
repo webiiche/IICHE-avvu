@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import FlaskMark from '@/components/landing/FlaskMark';
 import { PORTAL_OPENING_KEY as KEY, portalOpening, replayPortalDoors } from '@/lib/portal-opening';
 
@@ -12,6 +12,9 @@ const SKIP = `try{var n=performance.getEntriesByType('navigation')[0],r=document
 
 /** An app that was in the background for this long is opened again, although it never closed. */
 const AWAY = 30 * 60_000;
+
+/** The key has turned and the bars are out (app/portal-look.css). The doors do not open before. */
+const KEY_DONE = 1400;
 
 const BOLTS = Array.from({ length: 16 }, (_, i) => {
   const angle = ((i + 0.5) * Math.PI) / 8;
@@ -64,6 +67,7 @@ export default function PortalOpening() {
   /** Which showing this is. 0: none. */
   const [run, setRun] = useState(() => (portalOpening.played ? 0 : 1));
   const [skipped, setSkipped] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     portalOpening.played = true;
@@ -73,6 +77,19 @@ export default function PortalOpening() {
     const skip = () => setSkipped(true);
     window.addEventListener('keydown', skip, { once: true });
     return () => window.removeEventListener('keydown', skip);
+  }, [run]);
+
+  // The key takes as long as the page needs: the doors open once its loading screen is gone, at the latest when the CSS says.
+  useEffect(() => {
+    const doors = box.current;
+    if (!doors) return;
+    const timer = window.setInterval(() => {
+      const shown = Number(doors.getAnimations?.()[0]?.currentTime ?? KEY_DONE);
+      if (shown < KEY_DONE || document.querySelector('.pl-root')) return;
+      window.clearInterval(timer);
+      if (shown < 4000) doors.style.setProperty('--open', `${Math.round(shown)}ms`);
+    }, 50);
+    return () => window.clearInterval(timer);
   }, [run]);
 
   useEffect(() => {
@@ -94,7 +111,7 @@ export default function PortalOpening() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: SKIP }} />
-      <div key={run} className={`portal-opening ${skipped ? 'is-skipped' : ''}`} onPointerDown={() => setSkipped(true)} aria-hidden>
+      <div key={run} ref={box} className={`portal-opening ${skipped ? 'is-skipped' : ''}`} onPointerDown={() => setSkipped(true)} aria-hidden>
         <div className="po-door is-left">
           <span className="po-pipe" /><span className="po-bar" /><span className="po-bar" />
           <Lock />

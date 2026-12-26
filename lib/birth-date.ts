@@ -48,15 +48,33 @@ export function birthDatesForToday(now: Date = new Date()): string[] {
   return dates;
 }
 
-/** Approved members with a birthday today. The birth date itself is not fetched. */
+const BIRTHDAYS_KEY = 'portal-birthdays';
+const BIRTHDAYS_FRESH_MS = 30 * 60_000;
+
+/** Approved members with a birthday today. Asked again after half an hour, not each time the home page opens. */
 export async function loadBirthdaysToday(supabase: SupabaseClient): Promise<BirthdayMember[]> {
+  const day = latestBirthDate();
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(BIRTHDAYS_KEY) || 'null');
+    if (kept?.day === day && Date.now() - kept.at < BIRTHDAYS_FRESH_MS) return kept.members;
+  } catch {}
+  const members = await fetchBirthdaysToday(supabase);
+  if (!members) return [];
+  try {
+    sessionStorage.setItem(BIRTHDAYS_KEY, JSON.stringify({ day, at: Date.now(), members }));
+  } catch {}
+  return members;
+}
+
+/** The birth date itself is not fetched. Null: it failed. */
+async function fetchBirthdaysToday(supabase: SupabaseClient): Promise<BirthdayMember[] | null> {
   const { data, error } = await supabase
     .from('member_birth_dates')
     .select('user_id, member:profiles(name, approved, role)')
     .in('date_of_birth', birthDatesForToday());
   if (error) {
     console.error('Birthday load error:', error);
-    return [];
+    return null;
   }
   type Member = { name?: string | null; approved?: boolean | null; role?: string | null };
   return ((data || []) as { user_id: string; member: Member | Member[] | null }[])

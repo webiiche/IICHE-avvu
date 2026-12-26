@@ -23,5 +23,7 @@ export async function GET() {
     return NextResponse.json({ error: 'busy', events: [] }, { status: 503 });
   }
 
-  return NextResponse.json({ events });
+  // Six database requests: opening the home page again within a minute uses the same answer. It is kept only in the
+  // member's own browser, for this sign-in.
+  return NextResponse.json({ events }, { headers: { 'Cache-Control': 'private, max-age=60', Vary: 'Cookie' } });
 }
