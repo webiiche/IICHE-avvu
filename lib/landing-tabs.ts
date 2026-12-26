@@ -1,12 +1,12 @@
 /** The tabs of the public website. Each one is a page of its own. */
 export const TABS = [
   { id: 'home', href: '/', text: 'Home' },
+  { id: 'games', href: '/play', text: 'Games' },
+  { id: 'gate', href: '/gate', text: 'GATE practice' },
   { id: 'events', href: '/events', text: 'Events' },
   { id: 'photos', href: '/photos', text: 'Photos' },
   { id: 'people', href: '/people', text: 'People' },
   { id: 'about', href: '/about', text: 'About' },
-  { id: 'games', href: '/play', text: 'Games' },
-  { id: 'gate', href: '/gate', text: 'GATE practice' },
   { id: 'join', href: '/join', text: 'Join us' },
 ] as const;
 

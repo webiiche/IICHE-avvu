@@ -1,21 +1,36 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import FlaskMark from '@/components/landing/FlaskMark';
 import { TABS } from '@/lib/landing-tabs';
 import { replayPortalDoors } from '@/lib/portal-opening';
 
 export default function SiteHeader() {
   const [member, setMember] = useState(false);
+  const [going, setGoing] = useState<string | null>(null);
   const pathname = usePathname();
+  const router = useRouter();
   const tabs = useRef<HTMLElement>(null);
 
   // Only for the wording of the button. The dashboard checks the login itself.
   useEffect(() => {
     setMember(/(^|;\s*)sb-.+?-auth-token(\.0)?=./.test(document.cookie));
   }, []);
+
+  // Fetches the other tabs, also those outside the screen of a phone, so that a click opens them at once.
+  useEffect(() => {
+    const timer = window.setTimeout(() => TABS.forEach(({ href }) => router.prefetch(href)), 1500);
+    return () => window.clearTimeout(timer);
+  }, [router]);
+
+  useEffect(() => setGoing(null), [pathname]);
+
+  // The tab lights up with the click, also when its page still has to come over a slow connection.
+  const go = (event: MouseEvent, href: string) => {
+    if (href !== pathname && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setGoing(href);
+  };
 
   // Whoever goes from here into the portal sees its doors open.
   useEffect(replayPortalDoors, []);
@@ -37,7 +52,16 @@ export default function SiteHeader() {
       </Link>
       <nav ref={tabs} aria-label="Main" className="lp-links">
         {TABS.map(({ href, text }) => (
-          <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}>{text}</Link>
+          <Link
+            key={href}
+            href={href}
+            draggable={false}
+            onClick={(event) => go(event, href)}
+            className={going === href ? 'is-going' : going ? 'is-left' : undefined}
+            aria-current={pathname === href ? 'page' : undefined}
+          >
+            {text}
+          </Link>
         ))}
       </nav>
       <Link href={member ? '/dashboard' : '/login'} className="lp-button is-light">{member ? 'Open portal' : 'Member login'}</Link>

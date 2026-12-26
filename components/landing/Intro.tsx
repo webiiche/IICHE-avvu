@@ -62,9 +62,11 @@ export default function Intro() {
     } catch {}
     const skip = () => setSkipped(true);
     window.addEventListener('keydown', skip, { once: true });
+    window.addEventListener('pointerdown', skip, { once: true });
     window.addEventListener('wheel', skip, { once: true, passive: true });
     return () => {
       window.removeEventListener('keydown', skip);
+      window.removeEventListener('pointerdown', skip);
       window.removeEventListener('wheel', skip);
     };
   }, []);
@@ -73,7 +75,8 @@ export default function Intro() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: SKIP }} />
-      <div className={`lp-opening ${skipped ? 'is-skipped' : ''}`} onPointerDown={() => setSkipped(true)} aria-hidden>
+      <div className={`lp-opening ${skipped ? 'is-skipped' : ''}`} aria-hidden>
+        <div className="lp-opening-cover" />
         <div className="lp-comb">
           <div className="lp-comb-light" />
           {COMB.map((cell) => (
