@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import FlaskMark from '@/components/landing/FlaskMark';
 import { TABS } from '@/lib/landing-tabs';
+import { replayPortalDoors } from '@/lib/portal-opening';
 
 export default function SiteHeader() {
   const [member, setMember] = useState(false);
@@ -15,6 +16,9 @@ export default function SiteHeader() {
   useEffect(() => {
     setMember(/(^|;\s*)sb-.+?-auth-token(\.0)?=./.test(document.cookie));
   }, []);
+
+  // Whoever goes from here into the portal sees its doors open.
+  useEffect(replayPortalDoors, []);
 
   // On a phone the tabs are wider than the screen, so bring the open one into view.
   useEffect(() => {

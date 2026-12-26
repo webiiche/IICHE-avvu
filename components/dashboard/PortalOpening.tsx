@@ -2,12 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import FlaskMark from '@/components/landing/FlaskMark';
-import { PORTAL_OPENING_KEY as KEY } from '@/lib/portal-opening';
+import { PORTAL_OPENING_KEY as KEY, portalOpening, replayPortalDoors } from '@/lib/portal-opening';
 
-let played = false;
+/**
+ * Runs before the first paint. The doors stay away only when someone is already inside: they refresh the page, go back
+ * to it, or come from another page of the portal. A page that the phone had closed to save memory counts as opened again.
+ */
+const SKIP = `try{var n=performance.getEntriesByType('navigation')[0],r=document.referrer,o=location.origin;if(sessionStorage.getItem('${KEY}')&&!document.wasDiscarded&&((n&&n.type!=='navigate')||(r.indexOf(o+'/')===0&&/^\\/(dashboard|chat|meet|profile)(\\/|\\?|$)/.test(r.slice(o.length)))))document.documentElement.setAttribute('data-no-doors','')}catch(e){}`;
 
-/** Runs before the first paint, so someone who opens another page does not see a flash of the doors. */
-const SKIP = `try{if(sessionStorage.getItem('${KEY}'))document.documentElement.setAttribute('data-no-doors','')}catch(e){}`;
+/** An app that was in the background for this long is opened again, although it never closed. */
+const AWAY = 30 * 60_000;
 
 const BOLTS = Array.from({ length: 16 }, (_, i) => {
   const angle = ((i + 0.5) * Math.PI) / 8;
@@ -53,27 +57,44 @@ function Lock() {
 /**
  * The opening of the portal: two steel doors with the two logos on their lock. A key goes in and
  * turns, the lock fills with pressure and spins, and the doors part. The portal loads behind it. It is made with CSS
- * only, so it always ends. It is shown after each login and once in a visit, and a tap or a key ends it early.
+ * only, so it always ends. It is shown each time someone opens the portal, also when
+ * they are still logged in. A tap or a key ends it early.
  */
 export default function PortalOpening() {
-  const [show] = useState(() => !played);
+  /** Which showing this is. 0: none. */
+  const [run, setRun] = useState(() => (portalOpening.played ? 0 : 1));
   const [skipped, setSkipped] = useState(false);
 
   useEffect(() => {
-    played = true;
+    portalOpening.played = true;
     try {
       sessionStorage.setItem(KEY, '1');
     } catch {}
     const skip = () => setSkipped(true);
     window.addEventListener('keydown', skip, { once: true });
     return () => window.removeEventListener('keydown', skip);
+  }, [run]);
+
+  useEffect(() => {
+    let left = 0;
+    const onChange = () => {
+      if (document.hidden) {
+        left = Date.now();
+      } else if (left && Date.now() - left > AWAY && !document.querySelector('dialog[open]')) {
+        replayPortalDoors();
+        setSkipped(false);
+        setRun((before) => before + 1);
+      }
+    };
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
   }, []);
 
-  if (!show) return null;
+  if (!run) return null;
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: SKIP }} />
-      <div className={`portal-opening ${skipped ? 'is-skipped' : ''}`} onPointerDown={() => setSkipped(true)} aria-hidden>
+      <div key={run} className={`portal-opening ${skipped ? 'is-skipped' : ''}`} onPointerDown={() => setSkipped(true)} aria-hidden>
         <div className="po-door is-left">
           <span className="po-pipe" /><span className="po-bar" /><span className="po-bar" />
           <Lock />
