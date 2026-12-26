@@ -68,8 +68,14 @@ export default function LeaderApprovals({ profile }: { profile: { id: string; ex
   }, [id, executive_role, is_admin, role]);
 
   useEffect(() => {
+    let lastLoad = Date.now();
     void load();
-    const onVisible = () => { if (!document.hidden) void load(); };
+    // Coming back to the page asks again, at most once a minute.
+    const onVisible = () => {
+      if (document.hidden || Date.now() - lastLoad < 60_000) return;
+      lastLoad = Date.now();
+      void load();
+    };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [load]);

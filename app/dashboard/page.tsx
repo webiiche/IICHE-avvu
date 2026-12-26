@@ -74,7 +74,9 @@ export default async function DashboardPage() {
     await supabase.auth.signOut();
     redirect('/');
   }
+  // The middleware leaves these two checks to this page.
   if (profile.hiring_portal_only) redirect('/hiring/portal');
+  if (profile.role !== 'super_admin' && profile.approved !== true) redirect('/account-pending');
 
   const userMemberships: any[] = home?.memberships ?? [];
   const wingMemberships = userMemberships.filter(
