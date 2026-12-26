@@ -59,10 +59,10 @@ export default function AccountPendingPage() {
     <div className="min-h-screen bg-mesh flex items-center justify-center p-4">
       <div className="glass-strong rounded-2xl shadow-xl p-8 w-full max-w-md text-center">
         <div className="flex justify-center gap-3 mb-4">
-          <div className="w-14 h-14 rounded-2xl bg-white/80 border border-white/60 flex items-center justify-center">
+          <div className="logo-tile w-14 h-14 rounded-2xl flex items-center justify-center">
             <AicheLogo size={42} />
           </div>
-          <div className="w-14 h-14 rounded-2xl bg-white/80 border border-white/60 flex items-center justify-center">
+          <div className="logo-tile w-14 h-14 rounded-2xl flex items-center justify-center">
             <DynamicLogo width={44} height={44} />
           </div>
         </div>

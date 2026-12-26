@@ -2,9 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from 'react';
 import Powder from '@/components/landing/Powder';
-
-const KEY = 'site-intro-seen';
-let played = false;
+import { SITE_OPENING_KEY as KEY, siteOpening } from '@/lib/site-opening';
 
 /** Runs before the first paint, so someone who opens the page again does not see a flash of the opening. */
 const SKIP = `try{if(sessionStorage.getItem('${KEY}'))document.documentElement.setAttribute('data-no-intro','')}catch(e){}`;
@@ -51,14 +49,14 @@ const COMB = makeComb();
 /**
  * The opening of the website: a honeycomb that spells the names. A wind then blows it away as coloured powder and shows
  * the page. The comb is made with CSS only, so it always ends, even when the scripts are slow; only the powder needs
- * them. It is shown once in a visit, and a tap or a key ends it early.
+ * them. It is shown once in a visit and each time someone comes back from the portal. A tap or a key ends it early.
  */
 export default function Intro() {
-  const [show] = useState(() => !played);
+  const [show] = useState(() => !siteOpening.played);
   const [skipped, setSkipped] = useState(false);
 
   useEffect(() => {
-    played = true;
+    siteOpening.played = true;
     try {
       sessionStorage.setItem(KEY, '1');
     } catch {}

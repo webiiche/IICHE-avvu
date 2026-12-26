@@ -2,7 +2,6 @@ import PortalOpening from '@/components/dashboard/PortalOpening';
 import { display } from '@/components/landing/fonts';
 import '@/app/portal-look.css';
 import PortalPresenceProvider from '@/components/dashboard/PortalPresenceProvider';
-import PortalLogoProvider from '@/components/dashboard/PortalLogoProvider';
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 import InstallAppPrompt from '@/components/InstallAppPrompt';
 import DemoModeBanner from '@/components/DemoModeBanner';
@@ -16,12 +15,10 @@ import ChristmasWish from '@/components/ChristmasWish';
 import NewYearWish from '@/components/NewYearWish';
 
 /**
- * Sync layout — no per-navigation server logo fetch (was a major delay with force-dynamic).
- * Logo resolves client-side via PortalLogoProvider + session cache.
+ * Sync layout — nothing is loaded here, because that delayed every page.
  */
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <PortalLogoProvider>
       <div className={`portal-look ${display.variable}`}>
       <PortalOpening />
       <div className="portal-sky" aria-hidden><i /><i /><i /><i /></div>
@@ -39,6 +36,5 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <InstallAppPrompt />
       </PortalPresenceProvider>
       </div>
-    </PortalLogoProvider>
   );
 }

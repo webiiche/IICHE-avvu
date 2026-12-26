@@ -81,10 +81,10 @@ export default function ChatSidebar({
               <ArrowLeft className="w-5 h-5" />
             </button>
           )}
-          <div className="w-9 h-9 rounded-lg bg-white/95 flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="logo-tile w-9 h-9 rounded-lg flex items-center justify-center shrink-0 overflow-hidden">
             <AicheLogo size={28} />
           </div>
-          <div className="w-9 h-9 rounded-lg bg-white/95 flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="logo-tile w-9 h-9 rounded-lg flex items-center justify-center shrink-0 overflow-hidden">
             <DynamicLogo width={30} height={30} />
           </div>
           <div className="min-w-0">

@@ -300,10 +300,30 @@ html[data-portal-theme='dark'] .portal-header-divider {
   background: rgba(251, 191, 36, 0.35);
 }
 
-/* The AIChE logo is dark red, which cannot be seen on dark. */
-html[data-portal-theme='dark'] .aiche-logo,
-.pl-theme-dark .aiche-logo {
+/* Both logos are white, as on the website, and lie on its violet so that they also show on the light theme. */
+.logo-tile {
+  background: linear-gradient(145deg, #4a1fa8, #24106b 55%, #7a1250);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+.pl-home-logo-wrap.logo-tile {
+  border-radius: 50%;
+}
+.aiche-logo {
   filter: brightness(0) invert(1);
+}
+.portal-logo {
+  display: inline-block;
+  flex: none;
+  color: #fff;
+}
+.logo-tile .portal-logo {
+  max-width: 76%;
+  max-height: 76%;
+}
+.portal-logo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* ========== DARK THEME: BLACK / GOLD / SILVER SYSTEM ========== */

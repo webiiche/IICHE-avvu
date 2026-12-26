@@ -126,7 +126,7 @@ export default function ProfileAppSettings() {
         <div className="grid grid-cols-1 gap-3">
           <div className="rounded-xl border border-indigo-100 bg-white p-4 space-y-2">
             <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-lg bg-white border border-gray-100 flex items-center justify-center overflow-hidden">
+              <div className="logo-tile w-9 h-9 rounded-lg flex items-center justify-center overflow-hidden">
                 <DynamicLogo width={28} height={28} />
               </div>
               <div>

@@ -9,6 +9,7 @@ import AccountSidebar from '@/components/dashboard/AccountSidebar';
 import { usePortalName } from '@/components/PortalName';
 import { setUnreadBadge } from '@/lib/app-badge';
 import { isPresidentOrVicePresident } from '@/lib/event-logistics';
+import { replaySiteOpening } from '@/lib/site-opening';
 import { loadPortalShell } from '@/lib/portal-shell';
 
 const QuickSearch = dynamic(() => import('@/components/dashboard/QuickSearch'), { ssr: false });
@@ -59,6 +60,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   useEffect(() => setPhoneOpen(false), [pathname]);
+  useEffect(replaySiteOpening, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

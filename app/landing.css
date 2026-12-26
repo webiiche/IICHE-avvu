@@ -582,7 +582,7 @@ main.lp-section {
   background: var(--ink);
   color: #fff;
 }
-.lp-event h2 {
+.lp-event :is(h2, h3) {
   font-size: clamp(22px, 2.6vw, 32px);
   font-weight: 800;
   line-height: 1.15;
@@ -635,6 +635,32 @@ main.lp-section {
 .lp-poster img {
   object-fit: cover;
 }
+/* On the home page the whole card leads to the event. */
+.lp-event.is-link {
+  align-items: center;
+  transition: transform 0.2s ease;
+}
+.lp-event.is-link:hover {
+  transform: translateY(-3px);
+}
+.lp-event.is-link .lp-about {
+  -webkit-line-clamp: 2;
+}
+.lp-place {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+  font-weight: 700;
+}
+.lp-place svg {
+  flex: none;
+  width: 20px;
+  margin-top: 2px;
+}
+.lp-go {
+  width: 28px;
+  height: 28px;
+}
 .lp-past {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
@@ -648,6 +674,9 @@ main.lp-section {
 @media (max-width: 860px) {
   .lp-event {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .lp-go {
+    display: none;
   }
   .lp-date {
     display: flex;
@@ -1322,53 +1351,6 @@ html .lp .lp-number input::placeholder {
   }
   .lp-options:has(button:nth-child(4)) button {
     min-height: 52px;
-  }
-}
-
-/* Way into the games */
-.lp-teaser {
-  display: grid;
-  gap: 6px;
-  padding: clamp(20px, 3.4vw, 44px);
-  border-radius: 24px;
-  background: var(--ink);
-}
-.lp-teaser strong {
-  font-family: var(--display);
-  font-size: clamp(26px, 3.4vw, 44px);
-  font-weight: 850;
-  font-stretch: 112%;
-  line-height: 1.1;
-}
-.lp-tiles {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: clamp(6px, 1vw, 14px);
-  margin-bottom: 20px;
-}
-.lp-tiles i {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  border-radius: 18px;
-  background: linear-gradient(150deg, #6d28d9, #4338ca);
-  font: 850 clamp(30px, 6vw, 78px) var(--display);
-  animation: lpFlip 5s ease-in-out infinite;
-}
-.lp-tiles i:nth-child(3n + 1) {
-  background: linear-gradient(150deg, #ffd43b, #ff8a1f);
-  color: var(--ink);
-}
-.lp-tiles i:nth-child(5) {
-  background: linear-gradient(150deg, #ff5a8a, #e5243b);
-}
-@keyframes lpFlip {
-  0%, 12%, 100% { transform: none; }
-  6% { transform: rotateX(90deg) translateY(-6px); }
-}
-@media (max-width: 760px) {
-  .lp-tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

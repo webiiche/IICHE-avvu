@@ -30,10 +30,10 @@ export default function DashboardNav({ userName, roleBadges, society }: Dashboar
           <div className="flex items-center gap-2 shrink-0">
             <SidebarMenuButton />
             <Link href="/dashboard" className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-white/85 border border-white/80 shadow-sm flex items-center justify-center">
+            <div className="logo-tile w-9 h-9 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center">
               <AicheLogo size={36} className="h-7 w-7 sm:h-9 sm:w-9" />
             </div>
-            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-white/85 border border-white/80 shadow-sm flex items-center justify-center">
+            <div className="logo-tile w-9 h-9 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center">
               <DynamicLogo width={38} height={38} className="h-8 w-8 sm:h-[38px] sm:w-[38px]" />
             </div>
             <h1 className="text-base sm:text-xl font-bold portal-header-brand leading-none whitespace-nowrap">

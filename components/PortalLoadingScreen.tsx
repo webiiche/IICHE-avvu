@@ -65,11 +65,11 @@ export default function PortalLoadingScreen({
     <div className={`pl-root pl-variant-home ${className}`.trim()} role="status" aria-live="polite" aria-busy="true">
       <div className="pl-home-brand">
         <div className="flex gap-5">
-        <div className="pl-home-logo-wrap">
+        <div className="logo-tile pl-home-logo-wrap">
           <span className="pl-home-glow-ring" aria-hidden />
           <AicheLogo size={64} className="pl-aiche" />
         </div>
-        <div className="pl-home-logo-wrap">
+        <div className="logo-tile pl-home-logo-wrap">
           <span className="pl-home-glow-ring" aria-hidden />
           <DynamicLogo width={72} height={72} className="pl-logo-img pl-logo-lg" />
         </div>

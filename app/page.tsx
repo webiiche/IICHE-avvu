@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, MapPin } from 'lucide-react';
 import Celebrations from '@/components/dashboard/Celebrations';
 import FestivalBanner from '@/components/dashboard/FestivalBanner';
 import Atoms from '@/components/landing/Atoms';
 import { display } from '@/components/landing/fonts';
+import EventDate from '@/components/landing/EventDate';
 import Headline from '@/components/landing/Headline';
 import Intro from '@/components/landing/Intro';
 import LiquidHero from '@/components/landing/LiquidHero';
@@ -41,6 +42,9 @@ const LIQUID: Record<FestivalId | 'new-year' | 'usual', string[]> = {
   diwali: ['#2e1065', '#7e1b5a', '#b4530a', '#3b0764', '#ffc94d'],
 };
 
+/** Upcoming events on this page. The Events tab has all of them. */
+const SHOWN = 4;
+
 const LINES = ['Ignite.', 'Innovate.', 'Inspire.'];
 
 function newYearLine(today: string): string | null {
@@ -51,7 +55,9 @@ function newYearLine(today: string): string | null {
 }
 
 export default async function HomePage() {
-  const [next] = (await loadLanding()).upcoming;
+  // The nearest one first (splitEvents in lib/landing.ts).
+  const { upcoming } = await loadLanding();
+  const [next] = upcoming;
   const now = new Date();
   const today = istDayKey(now);
   const festival = festivalOn(today);
@@ -98,13 +104,31 @@ export default async function HomePage() {
           <p>{fact.text}</p>
         </section>
 
-        <div className="lp-section">
-          <Link href="/play" className="lp-teaser">
-            <span className="lp-tiles" aria-hidden>{[...'CHEMWORD'].map((letter, i) => <i key={i} style={{ animationDelay: `${i * 130}ms` }}>{letter}</i>)}</span>
-            <strong>Play today’s ChemWord</strong>
-            <span>One chemical engineering word a day, and three more games. No login needed.</span>
-          </Link>
-        </div>
+        <section className="lp-section" aria-labelledby="upcoming">
+          <h2 id="upcoming">Upcoming events</h2>
+          {upcoming.length > 0 ? (
+            <ul className="lp-events">
+              {upcoming.slice(0, SHOWN).map((event, i) => (
+                <li key={event.id}>
+                  <Link href={`/events#event-${event.id}`} className={`lp-event is-link ${i === 0 ? 'is-next' : ''}`}>
+                    <EventDate event={event} />
+                    <div className="min-w-0">
+                      <h3>{event.title}</h3>
+                      <p className="lp-place"><MapPin aria-hidden /> {event.location ?? 'Venue to be announced'}</p>
+                      {event.about && <p className="lp-about">{event.about}</p>}
+                    </div>
+                    <ArrowRight aria-hidden className="lp-go" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="lp-intro">New events will be here soon.</p>
+          )}
+          <div className="lp-actions">
+            <Link href="/events" className="lp-button is-light">{upcoming.length > SHOWN ? `See all ${upcoming.length} events` : 'All events'}</Link>
+          </div>
+        </section>
       </main>
       <SiteFooter />
     </div>
