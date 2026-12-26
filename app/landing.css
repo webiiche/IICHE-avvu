@@ -808,6 +808,11 @@ main.lp-section {
 }
 
 /* People */
+.lp-team {
+  width: 100%;
+  height: auto;
+  border-radius: 24px;
+}
 .lp-office {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
