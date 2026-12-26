@@ -1,5 +1,6 @@
 'use client';
 
+import { refreshWebsite } from '@/lib/refresh-website';
 import { PHOTO_TYPES, saveProfilePhoto } from '@/lib/save-profile-photo';
 import { memberAvatarSrc } from '@/lib/member-profile-edit';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
@@ -130,13 +131,17 @@ export default function ProfilePage() {
         updateData.username = username;
       }
 
-      const { error } = await (supabase as any)
+      // An update that the rules refuse changes nothing and reports no error, so ask which row changed.
+      const { data: saved, error } = await (supabase as any)
         .from('profiles')
         .update(updateData)
-        .eq('id', user.id);
+        .eq('id', user.id)
+        .select('id');
 
       if (error) throw error;
+      if (!saved?.length) throw new Error('Your profile was not saved. Please log in again and retry.');
       clearPortalShell();
+      await refreshWebsite();
 
       if (savedBirthDate !== null && birthDate !== savedBirthDate) {
         await saveBirthDate(supabase, user.id, birthDate);
@@ -180,12 +185,12 @@ export default function ProfilePage() {
         <div className="premium-panel rounded-2xl p-6 sm:p-8 shadow-lg">
           <div className="flex flex-col items-center mb-8">
             <div className="relative">
-              <div className="w-48 h-48 rounded-full bg-gradient-to-br from-teal-50 to-sky-50 flex items-center justify-center overflow-hidden border-4 border-teal-100/80 shadow-inner">
+              <div className="w-48 aspect-[4/5] rounded-2xl bg-gradient-to-br from-teal-50 to-sky-50 flex items-center justify-center overflow-hidden border-4 border-teal-100/80 shadow-inner">
                 {photoUrl ? (
                   <img
                     src={memberAvatarSrc(supabase, photoUrl) || ''}
                     alt="Profile"
-                    className={`w-full h-full object-cover transition-opacity ${savingPhoto ? 'opacity-40' : ''}`}
+                    className={`w-full h-full object-cover object-[50%_25%] transition-opacity ${savingPhoto ? 'opacity-40' : ''}`}
                   />
                 ) : (
                   <Camera className="w-16 h-16 text-teal-300" />

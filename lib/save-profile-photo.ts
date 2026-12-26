@@ -1,4 +1,5 @@
 import type { createClient } from '@/lib/supabase/client';
+import { refreshWebsite } from '@/lib/refresh-website';
 import { shrinkPhoto } from '@/lib/shrink-photo';
 
 /** For the file picker. iPhones turn their own format into JPG when these are asked for. */
@@ -17,5 +18,6 @@ export async function saveProfilePhoto(supabase: ReturnType<typeof createClient>
   const { data, error } = await (supabase as any).from('profiles').update({ avatar_url: path, profile_photo: publicUrl }).eq('id', userId).select('id');
   if (error) throw error;
   if (!data?.length) throw new Error('The photo was not saved. Please log in again and retry.');
+  await refreshWebsite();
   return path;
 }
