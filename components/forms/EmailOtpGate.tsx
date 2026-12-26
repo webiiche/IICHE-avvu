@@ -18,9 +18,15 @@ function friendlyError(message: string): string {
 type Props = {
   /** Called once the code is accepted; the browser now holds a session for this email. */
   onVerified: (user: User) => void | Promise<void>;
+  title?: string;
+  description?: string;
 };
 
-export default function EmailOtpGate({ onVerified }: Props) {
+export default function EmailOtpGate({
+  onVerified,
+  title = 'Verify your email to start',
+  description = 'We send a 6-digit code to your email. It also unlocks your team dashboard after you register.',
+}: Props) {
   const supabase = createClient();
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
@@ -79,9 +85,9 @@ export default function EmailOtpGate({ onVerified }: Props) {
           <Mail className="h-5 w-5" />
         </span>
         <div>
-          <h2 className="text-lg font-bold text-gray-900">Verify your email to start</h2>
+          <h2 className="text-lg font-bold text-gray-900">{title}</h2>
           <p className="mt-0.5 text-sm text-gray-500">
-            We send a 6-digit code to your email. It also unlocks your team dashboard after you register.
+            {description}
           </p>
         </div>
       </div>
