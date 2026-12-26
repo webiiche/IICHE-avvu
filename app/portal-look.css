@@ -131,8 +131,8 @@ html[data-portal-theme='light'] .portal-gradient-text {
   overflow: hidden;
   cursor: pointer;
   --lock: min(80vw, 58svh, 500px);
-  --open: 2.35s;
-  animation: poGone 0s 3.5s forwards;
+  --open: 2.6s;
+  animation: poGone 0s 3.75s forwards;
 }
 .po-door {
   position: absolute;
@@ -183,16 +183,17 @@ html[data-portal-theme='light'] .portal-gradient-text {
   top: calc(50% - var(--lock) / 2);
   width: var(--lock);
   height: var(--lock);
+  overflow: visible;
   filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.5));
 }
 .is-left .po-lock { right: calc(var(--lock) / -2); }
 .is-right .po-lock { left: calc(var(--lock) / -2); }
 .po-wheel {
   transform-origin: 200px 200px;
-  animation: poTurn 0.75s 1.65s cubic-bezier(0.6, -0.3, 0.3, 1.2) both;
+  animation: poTurn 0.75s 1.9s cubic-bezier(0.6, -0.3, 0.3, 1.2) both;
 }
 .po-gauge {
-  animation: poFill 1.3s 0.35s cubic-bezier(0.5, 0, 0.3, 1) both;
+  animation: poFill 0.75s 1.2s cubic-bezier(0.5, 0, 0.3, 1) both;
 }
 .po-logo {
   position: absolute;
@@ -235,6 +236,24 @@ html[data-portal-theme='light'] .portal-gradient-text {
 }
 .is-left .po-pipe { --flow: #ff8a1f; --step: 120px; }
 .is-right .po-pipe { --flow: #4fd8e8; --step: -120px; }
+/* The key comes up from below. This box starts at the mouth of the lock and hides the part that is inside. */
+.po-key {
+  position: absolute;
+  z-index: 4;
+  top: calc(50% + var(--lock) * 0.52);
+  bottom: 0;
+  left: calc(50% - var(--lock) * 0.13);
+  width: calc(var(--lock) * 0.26);
+  overflow: hidden;
+  animation: poKeyGone 0.25s calc(var(--open) - 0.15s) ease-in forwards;
+}
+.po-key svg {
+  display: block;
+  width: 100%;
+  /* The first number leaves the teeth inside. */
+  transform: translateY(-49%);
+  animation: poKeyIn 0.8s 0.3s cubic-bezier(0.3, 0.9, 0.35, 1) backwards, poKeyTurn 0.5s 1.15s cubic-bezier(0.6, 0, 0.3, 1.3) forwards;
+}
 /* Bars that hold the doors shut */
 .po-bar {
   position: absolute;
@@ -242,10 +261,10 @@ html[data-portal-theme='light'] .portal-gradient-text {
   width: min(15vw, 130px);
   height: 34px;
   background: linear-gradient(#dfe7f3, #7c8aa3 45%, #2a3346);
-  animation: poUnbar 0.4s 1.6s cubic-bezier(0.6, 0, 0.2, 1) forwards;
+  animation: poUnbar 0.4s 1.9s cubic-bezier(0.6, 0, 0.2, 1) forwards;
 }
 .po-bar:nth-child(2) { top: 11%; }
-.po-bar:nth-child(3) { bottom: 5%; }
+.po-bar:nth-child(3) { display: none; }
 .is-left .po-bar { right: 0; --shift: -130%; border-radius: 8px 0 0 8px; }
 .is-right .po-bar { left: 0; --shift: 130%; border-radius: 0 8px 8px 0; }
 .po-steam {
@@ -262,6 +281,7 @@ html[data-portal-theme='light'] .portal-gradient-text {
 /* A tap or a key: go now. New names, so that they start from the beginning. */
 .portal-opening.is-skipped { animation: poGoneNow 0s 0.5s forwards; }
 .is-skipped .po-door { animation: poOpenNow 0.5s cubic-bezier(0.7, 0, 0.2, 1) forwards; }
+.is-skipped .po-key { display: none; }
 html[data-no-doors] .portal-opening { display: none; }
 @keyframes poGone { to { visibility: hidden; } }
 @keyframes poGoneNow { to { visibility: hidden; } }
@@ -270,6 +290,9 @@ html[data-no-doors] .portal-opening { display: none; }
 @keyframes poTurn { from { transform: none; } to { transform: rotate(135deg); } }
 @keyframes poFill { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 @keyframes poLogo { from { opacity: 0; transform: scale(0.4); } }
+@keyframes poKeyIn { from { transform: translateY(110%); } 60% { transform: translateY(6%); } }
+@keyframes poKeyTurn { from { transform: translateY(-49%); } to { transform: translateY(-49%) rotateY(180deg); } }
+@keyframes poKeyGone { to { opacity: 0; transform: translateY(40%); } }
 @keyframes poFlow { to { transform: translateX(var(--step)); } }
 @keyframes poUnbar { to { transform: translateX(var(--shift)); } }
 @keyframes poSteam {
@@ -282,4 +305,9 @@ html[data-no-doors] .portal-opening { display: none; }
   .portal-opening,
   .portal-sweep { display: none; }
   .portal-sky i { animation: none; }
+}
+/* On a tall screen the key would cover the names. */
+@media (max-aspect-ratio: 1) {
+  .po-door b { top: 18svh; bottom: auto; }
+  .po-bar:nth-child(2) { top: 9%; }
 }

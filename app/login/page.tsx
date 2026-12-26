@@ -9,6 +9,7 @@ import DynamicLogo from '@/components/DynamicLogo';
 import PortalName from '@/components/PortalName';
 import { FlaskConical } from 'lucide-react';
 import { setDemoFlagClient } from '@/lib/demo';
+import { replayPortalOpening } from '@/lib/portal-opening';
 
 export default function LoginPage() {
   const [emailOrUsername, setEmailOrUsername] = useState('');
@@ -109,6 +110,7 @@ export default function LoginPage() {
     if (p?.hiring_portal_only && (nextPath?.startsWith('/dashboard') || nextPath?.startsWith('/chat'))) {
       dest = '/hiring/portal';
     }
+    replayPortalOpening();
     window.location.href = dest;
   };
 

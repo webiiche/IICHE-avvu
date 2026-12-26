@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import FlaskMark from '@/components/landing/FlaskMark';
+import { PORTAL_OPENING_KEY as KEY } from '@/lib/portal-opening';
 
-const KEY = 'portal-opening-seen';
 let played = false;
 
 /** Runs before the first paint, so someone who opens another page does not see a flash of the doors. */
@@ -25,6 +25,9 @@ function Lock() {
         <linearGradient id="po-gauge" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor="#ff4f7b" /><stop offset="0.45" stopColor="#ff9f1f" /><stop offset="0.6" stopColor="#8a4bff" /><stop offset="1" stopColor="#38a3f5" />
         </linearGradient>
+        <linearGradient id="po-brass" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#fff0b8" /><stop offset="0.4" stopColor="#f2b632" /><stop offset="0.7" stopColor="#a86a10" /><stop offset="1" stopColor="#ffd97a" />
+        </linearGradient>
         <radialGradient id="po-well"><stop offset="0" stopColor="#2c2462" /><stop offset="1" stopColor="#0d0a24" /></radialGradient>
       </defs>
       <circle cx="200" cy="200" r="198" fill="url(#po-steel)" />
@@ -39,14 +42,18 @@ function Lock() {
       <circle cx="200" cy="200" r="134" fill="none" stroke="#0b0f1a" strokeWidth="14" />
       <circle cx="200" cy="200" r="134" fill="none" stroke="url(#po-gauge)" strokeWidth="8" pathLength="100" strokeDasharray="100" transform="rotate(-90 200 200)" className="po-gauge" />
       <circle cx="200" cy="200" r="122" fill="url(#po-well)" stroke="#6b788f" strokeWidth="3" />
+      {/* Where the key goes in, and the channel it comes up through */}
+      <path d="M140 385h120v600H140Z" fill="#0d0a24" stroke="#8c9ab2" strokeWidth="5" />
+      <path d="M158 362h84l10 46H148Z" fill="url(#po-brass)" stroke="#5b3a08" strokeWidth="2" />
+      <path d="M184 398h32v10h-32Z" fill="#1c1206" />
     </svg>
   );
 }
 
 /**
- * The opening of the portal: two steel doors with the two logos on their lock. The lock fills with pressure, turns, and
- * the doors part. The portal loads behind it. It is made with CSS only, so it always ends. It is shown once in a
- * visit, and a tap or a key ends it early.
+ * The opening of the portal: two steel doors with the two logos on their lock. A key goes in and
+ * turns, the lock fills with pressure and spins, and the doors part. The portal loads behind it. It is made with CSS
+ * only, so it always ends. It is shown after each login and once in a visit, and a tap or a key ends it early.
  */
 export default function PortalOpening() {
   const [show] = useState(() => !played);
@@ -79,6 +86,13 @@ export default function PortalOpening() {
           <Lock />
           <FlaskMark className="po-logo" />
           <b>IIChE</b>
+        </div>
+        <div className="po-key">
+          <svg viewBox="0 0 100 250">
+            <path fillRule="evenodd" fill="url(#po-brass)" stroke="#5b3a08" strokeWidth="2.5" strokeLinejoin="round"
+              d="M43 6q7-6 14 0V22H76V38H66V48H80V66H57V136H64V150H57V160a44 44 0 1 1-14 0V150H36V136H43ZM50 178a24 24 0 1 0 .1 0Z" />
+            <path d="M47 14V150" stroke="#fff6d6" strokeWidth="3" strokeLinecap="round" opacity="0.8" />
+          </svg>
         </div>
         {[12, 34, 58, 82].map((top) => <span key={top} className="po-steam" style={{ top: `${top}%` }} />)}
       </div>
