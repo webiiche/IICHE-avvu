@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { FLASK } from '@/components/landing/FlaskMark';
 
 const BUBBLES = 18;
@@ -18,16 +18,15 @@ function surface(time: number, tilt: number, lift: number): string {
 
 /** Top and bottom colour of the liquid. */
 export type Liquid = [string, string];
-// Neighbours are close on the colour wheel, so a change never passes through grey.
-const REACTIONS: Liquid[] = [['#ff8a3d', '#ff2e7e'], ['#ff6fb5', '#8b2cf5'], ['#4fe3ff', '#9a6bff'], ['#ff8fd0', '#ff2e7e']];
+const REACTIONS: Liquid[] = [['#ff7d9c', '#c01a4b'], ['#6ddbe3', '#0f7c88'], ['#ff9fb4', '#a31941'], ['#8ce0d2', '#14808c']];
 
 /**
  * The logo as a working flask: the liquid leans with the pointer, and changes colour by itself and on a tap.
  * festive: keeps to the colours of a festival instead.
  */
 export default function LiveFlask({ festive }: { festive: Liquid | null }) {
-  const [reaction, setReaction] = useState(0);
-  const liquid = festive ?? REACTIONS[reaction % REACTIONS.length];
+  const mix = useRef<SVGLinearGradientElement>(null);
+  const first = festive ?? REACTIONS[0];
   const svg = useRef<SVGSVGElement>(null);
   const front = useRef<SVGPathElement>(null);
   const back = useRef<SVGPathElement>(null);
@@ -39,6 +38,19 @@ export default function LiveFlask({ festive }: { festive: Liquid | null }) {
     if (!area || !svg.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     let aim = 0, tilt = 0, speed = 0, time = 0, last = 0, raf = 0, fizz = 0, wait = 0;
     let visible = true;
+    // A new colour climbs from the bottom. Fading red into teal would turn grey on the way.
+    let reaction = 0, line = 0, climbing = false;
+    const stops = Array.from(mix.current?.children ?? []) as SVGStopElement[];
+    const paint = (from: Liquid, to: Liquid, at: number) => {
+      const set = (i: number, offset: number, colour: string) => { stops[i].setAttribute('offset', String(offset)); stops[i].style.stopColor = colour; };
+      set(0, 0, from[0]); set(1, Math.max(0, at - 0.03), from[1]); set(2, at, to[0]); set(3, 1, to[1]);
+    };
+    const react = () => {
+      if (festive || climbing) return;
+      reaction += 1;
+      line = 1;
+      climbing = true;
+    };
     const live = dots.map(() => ({ x: 0, y: -1, r: 0, sway: 0 }));
 
     const frame = (now: number) => {
@@ -52,6 +64,12 @@ export default function LiveFlask({ festive }: { festive: Liquid | null }) {
       aim *= 1 - dt * 0.8;
       front.current?.setAttribute('d', surface(time, tilt, 0));
       back.current?.setAttribute('d', surface(time * 0.8 + 2, tilt * 0.7, -26));
+
+      if (climbing) {
+        line = Math.max(0, line - dt / 1.3);
+        paint(REACTIONS[(reaction - 1) % REACTIONS.length], REACTIONS[reaction % REACTIONS.length], line);
+        climbing = line > 0;
+      }
 
       wait -= dt;
       if (wait <= 0) {
@@ -81,7 +99,7 @@ export default function LiveFlask({ festive }: { festive: Liquid | null }) {
     };
     const onDown = (e: PointerEvent) => {
       if ((e.target as Element).closest('a, button')) return;
-      setReaction((n) => n + 1);
+      react();
       fizz = 16;
       wait = 0;
       speed += 2.4;
@@ -91,7 +109,7 @@ export default function LiveFlask({ festive }: { festive: Liquid | null }) {
       run();
     });
     seen.observe(svg.current);
-    const change = window.setInterval(() => { if (visible && !document.hidden) setReaction((n) => n + 1); }, 5000);
+    const change = window.setInterval(() => { if (visible && !document.hidden) react(); }, 5000);
     area.addEventListener('pointermove', onMove, { passive: true });
     area.addEventListener('pointerdown', onDown, { passive: true });
     document.addEventListener('visibilitychange', run);
@@ -103,24 +121,25 @@ export default function LiveFlask({ festive }: { festive: Liquid | null }) {
       area.removeEventListener('pointerdown', onDown);
       document.removeEventListener('visibilitychange', run);
     };
-  }, []);
+  }, [festive]);
 
   return (
     <svg ref={svg} viewBox="60 -40 1240 1500" className="lp-flask" aria-hidden>
       <clipPath id="flask-inside"><circle cx="680" cy="830" r="500" /></clipPath>
-      <linearGradient id="flask-liquid" x1="0" y1="0" x2="0" y2="1">
-        <stop style={{ stopColor: liquid[0] }} />
-        <stop offset="0.75" style={{ stopColor: liquid[1] }} />
+      <linearGradient ref={mix} id="flask-liquid" gradientUnits="userSpaceOnUse" x1="0" y1="690" x2="0" y2="1330">
+        <stop offset="0" style={{ stopColor: first[0] }} />
+        <stop offset="1" style={{ stopColor: first[1] }} />
+        <stop offset="1" style={{ stopColor: first[1] }} />
+        <stop offset="1" style={{ stopColor: first[1] }} />
       </linearGradient>
-      <ellipse cx="680" cy="1412" rx="430" ry="26" fill="#160b45" opacity="0.45" />
-      <path d="M567 90H793V340H567Z" fill="#4a3cf0" />
-      <circle cx="680" cy="830" r="500" fill="#4a3cf0" />
+      <ellipse cx="680" cy="1412" rx="430" ry="26" fill="#2a0412" opacity="0.5" />
+      <path d="M567 90H793V348A500 500 0 1 1 567 348Z" fill="#3b0719" />
       <g clipPath="url(#flask-inside)">
         <path ref={back} d={surface(2, 0, -26)} fill="url(#flask-liquid)" opacity="0.5" />
         <path ref={front} d={surface(0, 0, 0)} fill="url(#flask-liquid)" />
       </g>
-      <path d={FLASK.tealLeaf} fill="#ffd23f" />
-      <path d={FLASK.limeLeaf} fill="#fff" />
+      <path d={FLASK.tealLeaf} fill="#8fdde4" />
+      <path d={FLASK.limeLeaf} fill="#c9e25a" />
       <g ref={bubbles} fill="#fff" opacity="0.85">
         {Array.from({ length: BUBBLES }, (_, i) => <circle key={i} r="0" />)}
       </g>

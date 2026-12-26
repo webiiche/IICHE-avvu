@@ -1,5 +1,6 @@
 'use client';
 
+import { shrinkPhoto } from '@/lib/shrink-photo';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Camera, Save, Search, User } from 'lucide-react';
@@ -134,9 +135,8 @@ export default function MemberProfilesPage() {
       let profilePhoto = selected.profile_photo || '';
 
       if (photoFile) {
-        const ext = photoFile.name.split('.').pop() || 'jpg';
-        const filePath = `${selected.id}/${crypto.randomUUID()}.${ext}`;
-        const { error: upErr } = await supabase.storage.from('avatars').upload(filePath, photoFile, { upsert: true });
+        const filePath = `${selected.id}/${crypto.randomUUID()}.jpg`;
+        const { error: upErr } = await supabase.storage.from('avatars').upload(filePath, await shrinkPhoto(photoFile, 1200), { upsert: true, contentType: 'image/jpeg' });
         if (upErr) throw upErr;
         avatarPath = filePath;
         profilePhoto = supabase.storage.from('avatars').getPublicUrl(filePath).data.publicUrl;

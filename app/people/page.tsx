@@ -19,7 +19,7 @@ export default async function PeoplePage() {
           <ul className="lp-office">
             {data.office.map((person) => (
               <li key={person.id}>
-                <span className="lp-office-photo"><Portrait name={person.name} photo={person.photo} sizes="(max-width: 700px) 50vw, 290px" /></span>
+                <span className="lp-office-photo"><Portrait name={person.name} photos={person.photos} sizes="(max-width: 700px) 50vw, 290px" /></span>
                 <strong>{person.name}</strong>
                 <span>{person.role}</span>
               </li>

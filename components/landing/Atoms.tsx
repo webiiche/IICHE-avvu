@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
-const COLOURS = [['#fff3b0', '#ffd23f', '#f59e0b'], ['#ffc2dc', '#ff4f8b', '#c4145c'], ['#ffd0b0', '#ff7a3d', '#d9410b'], ['#c4f4ff', '#35d0f2', '#0a7fc0'], ['#e2ccff', '#a463ff', '#5b1fd0']];
+const COLOURS = [['#ffd3de', '#e8476f', '#8d1236'], ['#d6f7fa', '#3fb0bb', '#0b5963'], ['#f6ffd0', '#b9d948', '#6d8f17'], ['#ffeef2', '#f7a3b8', '#c14a6b'], ['#e4fbfd', '#8fdde4', '#2b8c97']];
 type Ball = { x: number; y: number; vx: number; vy: number; r: number; colour: number; life: number };
 
 /** Draws one glossy ball for each colour once. Copying a picture is much less work than drawing it each time. */

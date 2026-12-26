@@ -18,6 +18,7 @@ export default function TabPage({ tab, title, children }: { tab: Exclude<TabId, 
       <SiteHeader />
       <main id="content">
         <div className="lp-top">
+          <i className="lp-glow" /><i className="lp-glow" />
           <Atoms count={16} />
           <h1 data-clear>{title}</h1>
           <FlaskMark plain className="lp-top-mark" />

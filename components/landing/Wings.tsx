@@ -5,7 +5,7 @@ import Portrait from '@/components/landing/Portrait';
 import type { LandingWing } from '@/lib/landing';
 import { wingSymbol } from '@/lib/wing-elements';
 
-const COLOURS = ['#e5243b', '#f97316', '#facc15', '#ff8fc7', '#14b8a6', '#38a3f5', '#7c6cf6', '#d65bd0'];
+const COLOURS = ['#f0668a', '#4fb9c2', '#c3de57', '#f7a3b8', '#8fd8de', '#e2ee9a', '#e8839f', '#7cc7b0'];
 
 /** The wings as a periodic table. A tile shows who is in that wing. */
 export default function Wings({ wings }: { wings: LandingWing[] }) {
@@ -31,7 +31,7 @@ export default function Wings({ wings }: { wings: LandingWing[] }) {
           <ul>
             {wing.members.map((member) => (
               <li key={member.id}>
-                <span className="lp-face"><Portrait key={member.id} name={member.name} photo={member.photo} sizes="64px" /></span>
+                <span className="lp-face"><Portrait key={member.id} name={member.name} photos={member.photos} sizes="64px" /></span>
                 <span className="min-w-0"><strong>{member.name}</strong>{member.role}</span>
               </li>
             ))}

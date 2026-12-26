@@ -5,6 +5,7 @@ import Celebrations from '@/components/dashboard/Celebrations';
 import FestivalBanner from '@/components/dashboard/FestivalBanner';
 import Atoms from '@/components/landing/Atoms';
 import { display } from '@/components/landing/fonts';
+import LiquidHero from '@/components/landing/LiquidHero';
 import LiveFlask, { type Liquid } from '@/components/landing/LiveFlask';
 import OldLinks from '@/components/landing/OldLinks';
 import SiteFooter from '@/components/landing/SiteFooter';
@@ -37,6 +38,9 @@ const LIQUID: Record<FestivalId, Liquid> = {
   diwali: ['#ffc94d', '#b4233a'],
 };
 
+/** From the logos: the dark red of AIChE, the teal and lime of IIChE. The last one is the dye of a tap. */
+const LOGO_COLOURS = ['#6b0b2c', '#a31941', '#d8365f', '#0f7480', '#b9d948'];
+
 const LINES = ['Ignite.', 'Innovate.', 'Inspire.'];
 
 function newYearLine(today: string): string | null {
@@ -63,6 +67,7 @@ export default async function HomePage() {
 
       <main id="content">
         <div className="lp-hero">
+          <LiquidHero colours={LOGO_COLOURS} />
           <Atoms count={26} />
           <div className="lp-hero-text" data-clear>
             {newYear && <p className="lp-season">{newYear}</p>}
@@ -75,11 +80,14 @@ export default async function HomePage() {
             </h1>
             <p className="lp-lead">We are the chemical engineering student chapter of Amrita Vishwa Vidyapeetham, Coimbatore. One team, two societies: AIChE and IIChE.</p>
             <div className="lp-actions">
-              <Link href="/events" className="lp-button is-sun">See events</Link>
-              <Link href="/join" className="lp-button is-light">Join us</Link>
+              <Link href="/events" className="lp-button is-light">See events</Link>
+              <Link href="/join" className="lp-button is-glass">Join us</Link>
             </div>
           </div>
-          <LiveFlask festive={festival ? LIQUID[festival.id] : null} />
+          <div className="lp-art">
+            <div className="lp-fan" />
+            <LiveFlask festive={festival ? LIQUID[festival.id] : null} />
+          </div>
         </div>
 
         {next && (

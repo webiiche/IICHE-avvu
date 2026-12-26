@@ -1,5 +1,6 @@
 'use client';
 
+import { shrinkPhoto } from '@/lib/shrink-photo';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { X, Upload, User } from 'lucide-react';
@@ -36,14 +37,14 @@ export default function UserProfilePhotoModal({ user, onClose, onSuccess }: User
         setUploading(true);
         try {
             // Create unique filename
-            const fileExt = file.name.split('.').pop();
-            const fileName = `${user.id}-${Date.now()}.${fileExt}`;
+            const fileName = `${user.id}-${Date.now()}.jpg`;
             const filePath = `profile-photos/${fileName}`;
 
             // Upload to Supabase Storage
             const { error: uploadError } = await supabase.storage
                 .from('profile-photos')
-                .upload(filePath, file, {
+                .upload(filePath, await shrinkPhoto(file, 1200), {
+                    contentType: 'image/jpeg',
                     cacheControl: '3600',
                     upsert: true
                 });

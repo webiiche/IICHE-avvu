@@ -3,6 +3,7 @@ import { wingRoleLabel } from '@/lib/chapter';
 import { formAllowsPublicAccess } from '@/lib/form-public-access';
 import { isFormBeforeStart, isFormPastDeadline } from '@/lib/form-access';
 import { eventDayKeys, istDayKey } from '@/lib/portal-date';
+import { photoSources } from '@/lib/profile-photo';
 import { isCurrentOfficePost, officePostLabel, EXECUTIVE_OFFICE_OPTIONS } from '@/lib/user-approval';
 
 export type LandingEvent = {
@@ -19,7 +20,7 @@ export type LandingEvent = {
   poster: string | null;
   formId: string | null;
 };
-export type LandingPerson = { id: string; name: string; role: string; photo: string | null };
+export type LandingPerson = { id: string; name: string; role: string; photos: string[] };
 export type LandingWing = { id: string; name: string; about: string; members: LandingPerson[] };
 export type LandingSlide = { id: string; src: string; title: string; text: string; href: string | null };
 export type LandingData = {
@@ -80,8 +81,8 @@ export async function loadLanding(): Promise<LandingData> {
     db.from('forms').select('id, title, event_id, form_type, show_on_homepage, settings').eq('is_active', true),
     db.from('homepage_slideshow').select('id, photo_url, title, description, link_url').eq('is_active', true).eq('approval_status', 'approved').order('display_order').limit(40),
     db.from('committees').select('id, name, description').eq('type', 'regular').eq('active', true).order('name'),
-    db.from('committee_members').select('committee_id, position, member:profiles!committee_members_user_id_fkey(id, name, avatar_url, approved, is_active)'),
-    db.from('profiles').select('id, name, avatar_url, executive_role').eq('approved', true).not('executive_role', 'is', null),
+    db.from('committee_members').select('committee_id, position, member:profiles!committee_members_user_id_fkey(id, name, avatar_url, profile_photo, approved, is_active)'),
+    db.from('profiles').select('id, name, avatar_url, profile_photo, executive_role').eq('approved', true).not('executive_role', 'is', null),
   ]);
   const failed = answers.find((answer) => answer.error);
   if (failed) {
@@ -97,8 +98,7 @@ export async function loadLanding(): Promise<LandingData> {
     id: row.id,
     name: String(row.name ?? '').trim(),
     role,
-    // Browsers cannot show raw camera files (.dng, .heic).
-    photo: row.avatar_url && !/\.(dng|heic|heif|cr2|nef|arw|tiff?)(\?|$)/i.test(row.avatar_url) ? file('avatars', row.avatar_url) : null,
+    photos: photoSources(row.avatar_url, row.profile_photo, file),
   });
 
   const list = events

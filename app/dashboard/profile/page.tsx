@@ -1,5 +1,6 @@
 'use client';
 
+import { shrinkPhoto } from '@/lib/shrink-photo';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import ProfileAppSettings from '@/components/ProfileAppSettings';
 import PageHeader from '@/components/PageHeader';
@@ -103,12 +104,11 @@ export default function ProfilePage() {
       let avatarPath = photoUrl;
 
       if (photo) {
-        const fileExt = photo.name.split('.').pop();
-        const fileName = `${crypto.randomUUID()}.${fileExt}`;
+        const fileName = `${crypto.randomUUID()}.jpg`;
         const filePath = `${user.id}/${fileName}`;
         const { error: uploadError } = await supabase.storage
           .from('avatars')
-          .upload(filePath, photo, { upsert: true });
+          .upload(filePath, await shrinkPhoto(photo, 1200), { upsert: true, contentType: 'image/jpeg' });
 
         if (uploadError) throw uploadError;
 
