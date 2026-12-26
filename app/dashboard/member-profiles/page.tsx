@@ -209,9 +209,9 @@ export default function MemberProfilesPage() {
             <div className="space-y-6">
               <div className="flex flex-col items-center">
                 <div className="relative">
-                  <div className="w-40 h-40 rounded-2xl overflow-hidden border-4 border-teal-100 bg-gradient-to-br from-teal-50 to-sky-50 flex items-center justify-center">
+                  <div className="w-48 aspect-[4/5] rounded-2xl overflow-hidden border-4 border-teal-100 bg-gradient-to-br from-teal-50 to-sky-50 flex items-center justify-center">
                     {currentPhoto ? (
-                      <img src={currentPhoto} alt={selected.name || 'Member'} className="w-full h-full object-cover" />
+                      <img src={currentPhoto} alt={selected.name || 'Member'} className="w-full h-full object-cover object-[50%_25%]" />
                     ) : (
                       <Camera className="w-12 h-12 text-teal-300" />
                     )}

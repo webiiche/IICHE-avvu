@@ -89,16 +89,16 @@ export default function UserProfilePhotoModal({ user, onClose, onSuccess }: User
                 {/* Current Photo Preview */}
                 <div className="mb-6 flex justify-center">
                     {previewUrl ? (
-                        <div className="relative w-32 h-32 rounded-full overflow-hidden border-4 border-gray-200">
+                        <div className="relative w-36 aspect-[4/5] rounded-2xl overflow-hidden border-4 border-gray-200">
                             <Image
                                 src={previewUrl}
                                 alt={user.name}
                                 fill
-                                className="object-cover"
+                                className="object-cover object-[50%_25%]"
                             />
                         </div>
                     ) : (
-                        <div className="w-32 h-32 rounded-full bg-gray-200 flex items-center justify-center">
+                        <div className="w-36 aspect-[4/5] rounded-2xl bg-gray-200 flex items-center justify-center">
                             <User className="w-16 h-16 text-gray-400" />
                         </div>
                     )}

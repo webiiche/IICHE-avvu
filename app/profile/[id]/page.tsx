@@ -101,10 +101,10 @@ export default async function PublicProfilePage({ params }: { params: { id: stri
                 <img
                   src={avatarUrl}
                   alt={profile.name}
-                  className="w-48 h-48 rounded-2xl object-cover border-8 border-white shadow-2xl"
+                  className="w-48 aspect-[4/5] rounded-2xl object-cover object-[50%_25%] border-8 border-white shadow-2xl"
                 />
               ) : (
-                <div className="w-48 h-48 rounded-2xl bg-gradient-to-br from-teal-500 to-blue-600 flex items-center justify-center text-white text-7xl font-bold border-8 border-white shadow-2xl">
+                <div className="w-48 aspect-[4/5] rounded-2xl bg-gradient-to-br from-teal-500 to-blue-600 flex items-center justify-center text-white text-7xl font-bold border-8 border-white shadow-2xl">
                   {profile.name?.charAt(0)}
                 </div>
               )}

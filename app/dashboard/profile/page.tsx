@@ -185,12 +185,12 @@ export default function ProfilePage() {
         <div className="premium-panel rounded-2xl p-6 sm:p-8 shadow-lg">
           <div className="flex flex-col items-center mb-8">
             <div className="relative">
-              <div className="w-48 h-48 rounded-full bg-gradient-to-br from-teal-50 to-sky-50 flex items-center justify-center overflow-hidden border-4 border-teal-100/80 shadow-inner">
+              <div className="w-48 aspect-[4/5] rounded-2xl bg-gradient-to-br from-teal-50 to-sky-50 flex items-center justify-center overflow-hidden border-4 border-teal-100/80 shadow-inner">
                 {photoUrl ? (
                   <img
                     src={memberAvatarSrc(supabase, photoUrl) || ''}
                     alt="Profile"
-                    className={`w-full h-full object-cover transition-opacity ${savingPhoto ? 'opacity-40' : ''}`}
+                    className={`w-full h-full object-cover object-[50%_25%] transition-opacity ${savingPhoto ? 'opacity-40' : ''}`}
                   />
                 ) : (
                   <Camera className="w-16 h-16 text-teal-300" />
