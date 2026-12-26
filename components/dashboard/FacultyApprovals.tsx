@@ -14,7 +14,8 @@ import { notifyMultimedia } from '@/lib/wing-duties';
 export default function FacultyApprovals() {
     const [pendingApprovals, setPendingApprovals] = useState<any[]>([]);
     const [pendingPosters, setPendingPosters] = useState<any[]>([]);
-    const [stats, setStats] = useState({ pendingEvents: 0, pendingEmails: 0, pendingPosters: 0, pendingFinance: 0 });
+    /** All of them. Only the newest five are listed. */
+    const [pendingEventCount, setPendingEventCount] = useState(0);
     const [taskProgress, setTaskProgress] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [posterModalEvent, setPosterModalEvent] = useState<any>(null);
@@ -26,7 +27,7 @@ export default function FacultyApprovals() {
     useEffect(() => { loadData(); }, []);
 
     async function loadData() {
-        await Promise.all([loadApprovals(), loadPendingPosters(), loadStats(), loadTaskProgress()]);
+        await Promise.all([loadApprovals(), loadPendingPosters(), loadTaskProgress()]);
         setLoading(false);
     }
 
@@ -116,38 +117,28 @@ export default function FacultyApprovals() {
     }
 
     async function loadApprovals() {
-        const { data: events } = await supabase
+        const { data: events, count } = await supabase
             .from('events')
-            .select('*, committee:committees(name), proposed_by_profile:profiles!events_proposed_by_fkey(name), head_approver:profiles!events_head_approved_by_fkey(name)')
+            .select('*, committee:committees(name), proposed_by_profile:profiles!events_proposed_by_fkey(name), head_approver:profiles!events_head_approved_by_fkey(name), ec_approvals(user_id, approved_at, profiles(name, executive_role))', { count: 'exact' })
             .eq('status', 'pending_faculty_approval')
+            .eq('ec_approvals.approved', true)
             .order('created_at', { ascending: false })
+            .order('approved_at', { referencedTable: 'ec_approvals', ascending: true })
             .limit(5);
-        if (!events) { setPendingApprovals([]); return; }
-        const withEc = await Promise.all(events.map(async (event: { id: string }) => {
-            const { data: ecApprovals } = await supabase
-                .from('ec_approvals')
-                .select('user_id, approved_at, profiles(name, executive_role)')
-                .eq('event_id', event.id).eq('approved', true).order('approved_at', { ascending: true });
-            return { ...event, ec_approvals: ecApprovals || [] };
-        }));
-        setPendingApprovals(withEc);
-    }
-
-    async function loadStats() {
-        const [e, p] = await Promise.all([
-            supabase.from('events').select('*', { count: 'exact', head: true }).eq('status', 'pending_faculty_approval'),
-            supabase.from('events').select('*', { count: 'exact', head: true }).eq('poster_status', 'pending_faculty_approval'),
-        ]);
-        setStats({ pendingEvents: e.count || 0, pendingEmails: 0, pendingPosters: p.count || 0, pendingFinance: 0 });
+        setPendingApprovals(events || []);
+        setPendingEventCount(count || 0);
     }
 
     async function loadTaskProgress() {
-        const { data: committees } = await supabase.from('committees').select('id, name').eq('type', 'regular').eq('active', true);
+        const { data: committees } = await supabase
+            .from('committees')
+            .select('id, name, task_assignments!assigned_to_committee(status)')
+            .eq('type', 'regular')
+            .eq('active', true);
         if (!committees) return;
-        const { data: tasks } = await supabase.from('task_assignments').select('assigned_to_committee, status').limit(5000);
-        setTaskProgress(committees.map((c: { id: string; name: string }) => {
-            const mine = (tasks || []).filter((t: any) => t.assigned_to_committee === c.id);
-            const completed = mine.filter((t: any) => t.status === 'completed').length;
+        setTaskProgress(committees.map((c: { name: string; task_assignments: { status: string }[] | null }) => {
+            const mine = c.task_assignments || [];
+            const completed = mine.filter((t) => t.status === 'completed').length;
             return { committee: c.name, total: mine.length, completed, pct: mine.length ? Math.round((completed / mine.length) * 100) : 0 };
         }));
     }
@@ -178,7 +169,7 @@ export default function FacultyApprovals() {
 
     if (loading) return null;
 
-    const totalPending = stats.pendingEvents + stats.pendingEmails + stats.pendingPosters + stats.pendingFinance;
+    const totalPending = pendingEventCount + pendingPosters.length;
 
     return (
         <div className="space-y-8">
@@ -186,10 +177,10 @@ export default function FacultyApprovals() {
             {totalPending > 0 && (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     {[
-                        { label: 'Events', value: stats.pendingEvents, color: 'from-blue-500 to-indigo-500' },
-                        { label: 'Emails', value: stats.pendingEmails, color: 'from-purple-500 to-fuchsia-500' },
-                        { label: 'Posters', value: stats.pendingPosters, color: 'from-emerald-500 to-teal-500' },
-                        { label: 'Finance', value: stats.pendingFinance, color: 'from-amber-500 to-orange-500' },
+                        { label: 'Events', value: pendingEventCount, color: 'from-blue-500 to-indigo-500' },
+                        { label: 'Emails', value: 0, color: 'from-purple-500 to-fuchsia-500' },
+                        { label: 'Posters', value: pendingPosters.length, color: 'from-emerald-500 to-teal-500' },
+                        { label: 'Finance', value: 0, color: 'from-amber-500 to-orange-500' },
                     ].map((s, i) => (
                         <motion.div key={i} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} whileHover={{ y: -3 }}
                             className="glass-strong rounded-2xl p-4 text-center shadow-md">

@@ -108,23 +108,27 @@ export async function loadLeaderApprovals(
   supabase: any,
   profile: { id?: string; executive_role?: string | null; is_admin?: boolean | null; role?: string | null },
 ): Promise<LeaderApproval[]> {
-  const [config, proposals, signed, posters, tasks, members] = await Promise.all([
+  const [config, events, tasks, members] = await Promise.all([
     supabase.from('workflow_config').select('config').eq('workflow_type', 'approval_thresholds').maybeSingle(),
-    supabase.from('events').select('id, title, status, event_date, committees(name)').in('status', ['pending_ec_approval', 'rejected_by_head']),
-    supabase.from('ec_approvals').select('event_id').eq('user_id', profile.id).eq('approved', true),
-    supabase.from('events').select('id, title, event_date, committees(name)').eq('poster_status', 'pending_president_approval').not('poster_url', 'is', null),
+    supabase
+      .from('events')
+      .select('id, title, status, event_date, poster_status, poster_url, committees(name), ec_approvals(user_id)')
+      .or('status.in.(pending_ec_approval,rejected_by_head),and(poster_status.eq.pending_president_approval,poster_url.not.is.null)')
+      .eq('ec_approvals.user_id', profile.id)
+      .eq('ec_approvals.approved', true),
     supabase.from('task_assignments').select('id, title, event_id, send_to_all, event:event_id(title, event_date), assigned_to:assigned_to_committee(name)').eq('status', 'pending_ec_approval'),
     isPortalAdmin(profile)
       ? supabase.from('profiles').select('id').eq('approved', false)
       : { data: [], error: null },
   ]);
-  const failed = [config, proposals, signed, posters, tasks, members].find((result) => result.error);
+  const failed = [config, events, tasks, members].find((result) => result.error);
   if (failed) throw failed.error;
   const rules = normalizeProposalThresholds(config.data?.config);
+  const rows = (events.data || []) as (EventRow & { poster_status?: string | null; poster_url?: string | null; ec_approvals?: unknown[] })[];
   return listLeaderApprovals({
-    proposals: proposals.data || [],
-    approvedEventIds: (signed.data || []).map((row: { event_id: string }) => row.event_id),
-    posters: posters.data || [],
+    proposals: rows.filter((row) => row.status === 'pending_ec_approval' || row.status === 'rejected_by_head'),
+    approvedEventIds: rows.filter((row) => row.ec_approvals?.length).map((row) => row.id),
+    posters: rows.filter((row) => row.poster_status === 'pending_president_approval' && row.poster_url),
     tasks: tasks.data || [],
     newMembers: (members.data || []).length,
     signsProposals: executiveRoleCountsForProposalEc(profile.executive_role, rules.proposal_ec_approval),

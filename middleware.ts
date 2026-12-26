@@ -260,6 +260,8 @@ export async function middleware(request: NextRequest) {
     // Hiring-only + approval gate. A recent pass skips the profile round-trip.
     if (isProtected) {
       if (gateCached) return response;
+      // The home page loads the member anyway and makes the same check, so it is not asked for twice.
+      if (path === '/dashboard') return response;
       const p = await loadProfile();
       if (p) {
         if (p.hiring_portal_only) {
@@ -280,8 +282,17 @@ export async function middleware(request: NextRequest) {
   }
 }
 
+// Pages that are only fetched ahead for the links on the screen hold no data (just the loading screen), so they are not
+// checked. Both headers must be there: with only one of them the server could send the real page.
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|forms(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    {
+      source: '/((?!_next/static|_next/image|favicon.ico|forms(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+      missing: [{ type: 'header', key: 'next-router-prefetch' }],
+    },
+    {
+      source: '/((?!_next/static|_next/image|favicon.ico|forms(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+      missing: [{ type: 'header', key: 'rsc' }],
+    },
   ],
 };

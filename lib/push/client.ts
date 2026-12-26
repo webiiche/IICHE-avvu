@@ -2,6 +2,9 @@
 
 import toast from 'react-hot-toast';
 import { isIOSDevice, isStandaloneDisplay, supportsWebPush } from '@/lib/pwa';
+import { createClient } from '@/lib/supabase/client';
+
+const CHECKED_KEY = 'push-checked';
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -127,6 +130,22 @@ export async function syncPushSubscription(): Promise<boolean> {
     await navigator.serviceWorker.ready;
 
     let local = await reg.pushManager.getSubscription();
+    // Once a day for this member and this subscription is enough: it hardly ever changes.
+    const { data: { user } } = await createClient().auth.getUser();
+    const checkedAs = (endpoint?: string) => `${user?.id}|${new Date().toDateString()}|${endpoint}`;
+    const markChecked = (endpoint?: string) => {
+      try {
+        localStorage.setItem('push-enabled', '1');
+        localStorage.setItem(CHECKED_KEY, checkedAs(endpoint));
+      } catch {
+        // ignore
+      }
+    };
+    try {
+      if (user && local && localStorage.getItem(CHECKED_KEY) === checkedAs(local.endpoint)) return true;
+    } catch {
+      // ignore
+    }
     const saved = await fetch('/api/push/subscribe', { credentials: 'include' })
       .then((r) => (r.ok ? r.json() : { endpoints: [] }))
       .catch(() => ({ endpoints: [] as string[] }));
@@ -135,11 +154,7 @@ export async function syncPushSubscription(): Promise<boolean> {
     const localEndpoint = local?.endpoint;
     const stillValid = Boolean(localEndpoint && endpoints.includes(localEndpoint));
     if (stillValid) {
-      try {
-        localStorage.setItem('push-enabled', '1');
-      } catch {
-        // ignore
-      }
+      markChecked(localEndpoint);
       return true;
     }
 
@@ -163,11 +178,7 @@ export async function syncPushSubscription(): Promise<boolean> {
       body: JSON.stringify({ subscription: local.toJSON() }),
     });
     if (!res.ok) return false;
-    try {
-      localStorage.setItem('push-enabled', '1');
-    } catch {
-      // ignore
-    }
+    markChecked(local.endpoint);
     return true;
   } catch {
     return false;

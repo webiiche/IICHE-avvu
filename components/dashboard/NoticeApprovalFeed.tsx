@@ -31,6 +31,8 @@ type ProposalRow = {
   committees?: { name?: string | null } | { name?: string | null }[] | null;
 };
 
+type EventRow = ProposalRow & { poster_status: string | null; updated_at: string | null };
+
 type PosterRow = {
   id: string;
   title: string | null;
@@ -91,18 +93,22 @@ export default function NoticeApprovalFeed({ onCount }: { onCount?: (count: numb
       profile?.is_faculty || profile?.is_admin || profile?.executive_role ||
       (memberships || []).some((row) => ['head', 'co_head'].includes(String(row.position || '').toLowerCase()));
     if (!approvesSomething) return;
-    const [{ data: config }, { data: rows }] = await Promise.all([
+    const isFaculty = profile?.is_faculty === true;
+    const isLeader = isPresidentOrVicePresident(profile?.executive_role);
+    const posterStages = [isLeader && 'pending_president_approval', isFaculty && 'pending_faculty_approval'].filter(Boolean);
+    const waiting = [`status.in.(${PENDING.join(',')})`];
+    if (posterStages.length) waiting.push(`poster_status.in.(${posterStages.join(',')})`);
+    const [{ data: config }, { data }] = await Promise.all([
       supabase.from('workflow_config').select('config').eq('workflow_type', 'approval_thresholds').maybeSingle(),
       supabase
         .from('events')
-        .select('id, title, status, committee_id, head_approved_by, review_sent_by, committees(name)')
-        .in('status', PENDING)
-        .order('created_at', { ascending: false })
-        .limit(8),
+        .select('id, title, status, committee_id, head_approved_by, review_sent_by, poster_status, updated_at, committees(name)')
+        .or(waiting.join(','))
+        .order('created_at', { ascending: false }),
     ]);
+    const rows = (data || []) as EventRow[];
     const rules = normalizeProposalThresholds((config?.config || null) as Record<string, unknown> | null);
     setThresholds(rules);
-    const isFaculty = profile?.is_faculty === true;
     const isAdmin = profile?.is_admin === true;
     const isOffice = !!profile?.executive_role;
     setViewer({ isFaculty, isAdmin, isOfficeBearer: isOffice });
@@ -117,7 +123,7 @@ export default function NoticeApprovalFeed({ onCount }: { onCount?: (count: numb
         .map((row) => row.committee_id),
     );
 
-    const visible = ((rows || []) as ProposalRow[]).filter((row) => {
+    const visible = rows.filter((row) => PENDING.includes(row.status)).slice(0, 8).filter((row) => {
       if (row.status === 'pending_ec_approval') {
         return isOffice && executiveRoleCountsForProposalEc(profile?.executive_role, rules.proposal_ec_approval);
       }
@@ -137,26 +143,16 @@ export default function NoticeApprovalFeed({ onCount }: { onCount?: (count: numb
     });
     setProposals(visible);
 
-    const posterLists: PosterRow[] = [];
-    if (isPresidentOrVicePresident(profile?.executive_role)) {
-      const { data: leadershipPosters } = await supabase
-        .from('events')
-        .select('id, title, committees(name)')
-        .eq('poster_status', 'pending_president_approval')
-        .order('updated_at', { ascending: false })
-        .limit(6);
-      posterLists.push(...((leadershipPosters || []) as Omit<PosterRow, 'stage'>[]).map((row) => ({ ...row, stage: 'leadership' as const })));
-    }
-    if (isFaculty) {
-      const { data: posterRows } = await supabase
-        .from('events')
-        .select('id, title, committees(name)')
-        .eq('poster_status', 'pending_faculty_approval')
-        .order('updated_at', { ascending: false })
-        .limit(6);
-      posterLists.push(...((posterRows || []) as Omit<PosterRow, 'stage'>[]).map((row) => ({ ...row, stage: 'faculty' as const })));
-    }
-    setPosters(posterLists);
+    const byUpdate = [...rows].sort((x, y) => String(y.updated_at || '').localeCompare(String(x.updated_at || '')));
+    const postersAt = (status: string, stage: PosterRow['stage']): PosterRow[] =>
+      byUpdate
+        .filter((row) => row.poster_status === status)
+        .slice(0, 6)
+        .map(({ id, title, committees }) => ({ id, title, committees, stage }));
+    setPosters([
+      ...(isLeader ? postersAt('pending_president_approval', 'leadership') : []),
+      ...(isFaculty ? postersAt('pending_faculty_approval', 'faculty') : []),
+    ]);
   }, [supabase]);
 
   useEffect(() => {
