@@ -5,6 +5,7 @@ import Celebrations from '@/components/dashboard/Celebrations';
 import FestivalBanner from '@/components/dashboard/FestivalBanner';
 import Atoms from '@/components/landing/Atoms';
 import { display } from '@/components/landing/fonts';
+import Intro from '@/components/landing/Intro';
 import LiquidHero from '@/components/landing/LiquidHero';
 import OldLinks from '@/components/landing/OldLinks';
 import SiteFooter from '@/components/landing/SiteFooter';
@@ -51,6 +52,7 @@ export default async function HomePage() {
     <div className={`lp ${display.variable}`}>
       <a href="#content" className="lp-skip">Skip to content</a>
       <OldLinks />
+      <Intro />
       <Celebrations />
       <SiteHeader />
 
@@ -63,7 +65,7 @@ export default async function HomePage() {
             <h1 aria-label={LINES.join(' ')}>
               {LINES.map((line, i) => (
                 <span key={line} aria-hidden>
-                  {[...line].map((letter, j) => <i key={j} style={{ animationDelay: `${i * 180 + j * 45}ms` }}>{letter}</i>)}
+                  {[...line].map((letter, j) => <i key={j} style={{ animationDelay: `calc(var(--wait, 0ms) + ${i * 180 + j * 45}ms)` }}>{letter}</i>)}
                 </span>
               ))}
             </h1>

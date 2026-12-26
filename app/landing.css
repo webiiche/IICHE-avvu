@@ -207,6 +207,126 @@ html:has(.lp) {
   white-space: normal;
 }
 
+/* Opening of the home page */
+.lp-opening {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  color: #fff;
+  cursor: pointer;
+  animation: lpGone 0s 3s forwards;
+}
+.lp-opening ~ main {
+  --wait: 2350ms;
+}
+.lp-half {
+  position: absolute;
+  inset: 0;
+}
+.lp-half.is-aiche {
+  clip-path: polygon(0 0, 100% 0, 100% 42.1%, 0 58.1%);
+  background: linear-gradient(150deg, #4a0620, #a31941 55%, #e8476f);
+  animation: lpAwayUp 0.85s 2.1s cubic-bezier(0.75, 0, 0.2, 1) forwards;
+}
+.lp-half.is-iiche {
+  clip-path: polygon(0 58%, 100% 42%, 100% 100%, 0 100%);
+  background: linear-gradient(150deg, #3fb0bb, #0f7480 50%, #07343b);
+  animation: lpAwayDown 0.85s 2.1s cubic-bezier(0.75, 0, 0.2, 1) forwards;
+}
+.lp-half b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--display);
+  font-size: min(27vw, 30svh);
+  font-weight: 800;
+  line-height: 0.8;
+  letter-spacing: -0.03em;
+}
+.lp-half.is-aiche b {
+  bottom: 57%;
+  animation: lpFromLeft 0.8s 0.25s cubic-bezier(0.15, 0.9, 0.25, 1) backwards;
+}
+.lp-half.is-iiche b {
+  top: 57%;
+  animation: lpFromRight 0.8s 0.4s cubic-bezier(0.15, 0.9, 0.25, 1) backwards;
+}
+.lp-half p {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: calc(60% + min(27vw, 30svh) * 0.8);
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  font-size: clamp(15px, 1.5vw, 20px);
+  animation: lpAppear 0.6s 0.95s ease-out backwards;
+}
+.lp-opening svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: lpFade 0.25s 2s forwards;
+}
+.lp-opening path {
+  fill: none;
+  stroke: var(--lime);
+  stroke-width: 6px;
+  vector-effect: non-scaling-stroke;
+  animation: lpGrow 0.7s cubic-bezier(0.6, 0, 0.2, 1) backwards;
+}
+.lp-opening.is-skipped .lp-half {
+  animation-delay: 0s;
+  animation-duration: 0.5s;
+}
+.lp-opening.is-skipped {
+  animation-delay: 0.5s;
+}
+.lp-opening.is-skipped svg {
+  animation-delay: 0s;
+}
+.lp-opening.is-skipped ~ main {
+  --wait: 100ms;
+}
+html[data-no-intro] .lp-opening {
+  display: none;
+}
+html[data-no-intro] .lp-opening ~ main {
+  --wait: 0ms;
+}
+@keyframes lpGone {
+  to { visibility: hidden; }
+}
+@keyframes lpAwayUp {
+  to { transform: translateY(-62%); }
+}
+@keyframes lpAwayDown {
+  to { transform: translateY(62%); }
+}
+@keyframes lpFromLeft {
+  from { transform: translateX(-100%); }
+}
+@keyframes lpFromRight {
+  from { transform: translateX(100%); }
+}
+@keyframes lpAppear {
+  from { opacity: 0; transform: translateY(14px); }
+}
+@keyframes lpFade {
+  to { opacity: 0; }
+}
+@keyframes lpGrow {
+  from { clip-path: inset(0 100% 0 0); }
+}
+@media (prefers-reduced-motion: reduce), print {
+  .lp-opening {
+    display: none;
+  }
+}
+
 /* Hero */
 .lp-hero {
   display: grid;
