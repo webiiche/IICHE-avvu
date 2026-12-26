@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import PageHeader from '@/components/PageHeader';
+import AddToCalendar from '@/components/events/AddToCalendar';
 import { isAttendanceManager } from '@/lib/attendance-helpers';
 import AttendanceSection from '@/components/attendance/AttendanceSection';
 import MeetingFeedback from '@/components/meetings/MeetingFeedback';
@@ -547,6 +548,22 @@ export default function MeetingDetailPage() {
                             </div>
                         )}
                     </div>}
+
+                    {!editing && meeting.status !== 'cancelled' && (
+                        <div className="mb-5">
+                            <AddToCalendar
+                                path={`/dashboard/meetings/${meeting.id}`}
+                                entry={{
+                                    id: meeting.id,
+                                    title: meeting.title,
+                                    start: meeting.meeting_date,
+                                    duration: meeting.duration,
+                                    location: isOnline ? meeting.meeting_link || 'Online' : meeting.location,
+                                    details: [meeting.description, meeting.agenda].filter(Boolean).join('\n\n'),
+                                }}
+                            />
+                        </div>
+                    )}
 
                     {!editing && meeting.agenda && (
                         <div className="p-4 bg-indigo-50/60 rounded-xl border border-indigo-100">

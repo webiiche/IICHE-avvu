@@ -4,7 +4,7 @@ import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createClient } from '@/lib/supabase/client';
-import { Plus, FileText, BarChart3, Edit, Eye, Clock, CheckCircle, XCircle, Copy, Trash2, PauseCircle, PlayCircle, Pencil, Share2, FlaskConical, QrCode } from 'lucide-react';
+import { Plus, FileText, BarChart3, Edit, Eye, Clock, CheckCircle, XCircle, Copy, Trash2, PauseCircle, PlayCircle, Pencil, Share2, FlaskConical, QrCode, Globe } from 'lucide-react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { publicFormUrl } from '@/lib/form-public-access';
@@ -134,7 +134,7 @@ export default function FormsPage() {
         Promise.resolve(
           supabase
             .from('forms')
-            .select('id, title, description, fields, settings, is_active, form_type, event_id, created_by, created_at, creator:profiles!forms_created_by_fkey(name)')
+            .select('id, title, description, fields, settings, is_active, form_type, event_id, show_on_homepage, created_by, created_at, creator:profiles!forms_created_by_fkey(name)')
             .order('created_at', { ascending: false }),
         ),
         12000,
@@ -147,7 +147,7 @@ export default function FormsPage() {
           Promise.resolve(
             supabase
               .from('forms')
-              .select('id, title, description, fields, settings, is_active, form_type, event_id, created_by, created_at')
+              .select('id, title, description, fields, settings, is_active, form_type, event_id, show_on_homepage, created_by, created_at')
               .order('created_at', { ascending: false }),
           ),
           12000,
@@ -362,6 +362,19 @@ export default function FormsPage() {
     setToggling(null);
   }
 
+  /** Lists the form under "Join us" on the public website while it is live. */
+  async function toggleOnWebsite(form: any) {
+    if (!canManageForm(form, currentUserId, profile)) return;
+    const show = !form.show_on_homepage;
+    const { data, error } = await supabase.from('forms').update({ show_on_homepage: show }).eq('id', form.id).select('id').maybeSingle();
+    if (error || !data) {
+      toast.error('Could not update this form. Please try again.');
+      return;
+    }
+    setForms((prev) => prev.map((f) => (f.id === form.id ? { ...f, show_on_homepage: show } : f)));
+    toast.success(show ? 'The website will show this form in about five minutes' : 'Taken off the website');
+  }
+
   async function toggleTestMode(form: any) {
     if (!canManageForm(form, currentUserId, profile)) {
       toast.error('You must be logged in to change this form.');
@@ -573,6 +586,14 @@ export default function FormsPage() {
                               <><PlayCircle className="w-3.5 h-3.5" /> Start Collecting</>
                             )}
                           </button>
+                          {(isActive || form.show_on_homepage) && (
+                            <button
+                              onClick={() => void toggleOnWebsite(form)}
+                              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-white text-gray-700 hover:bg-gray-50 border border-gray-200"
+                            >
+                              <Globe className="w-3.5 h-3.5" /> {form.show_on_homepage ? 'Take off the website' : 'Show on the website'}
+                            </button>
+                          )}
                           {!isActive && (
                             <button
                               onClick={() => toggleTestMode(form)}

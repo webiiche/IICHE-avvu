@@ -70,6 +70,13 @@
   }
 }
 
+/* The search box (components/dashboard/QuickSearch.tsx) is part of its panel, without a field of its own. */
+html[data-portal-theme] #quick-search-input {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
 /* ========== ANIMATED MESH GRADIENT BACKGROUND ========== */
 .bg-mesh {
   background:

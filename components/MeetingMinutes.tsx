@@ -12,6 +12,8 @@ import {
   FORMAL_CHAPTER_LINE,
 } from '@/lib/formal-doc-export';
 import { formatPortalDate } from '@/lib/portal-date';
+import DraftNotice from '@/components/DraftNotice';
+import { useDraft } from '@/hooks/useDraft';
 
 interface Props {
   meeting: any;
@@ -46,6 +48,15 @@ export default function MeetingMinutes({ meeting, participants, canEdit, onSaved
   useEffect(() => {
     loadMinutes();
   }, [loadMinutes]);
+
+  const savedContent: string = minutes?.content || '';
+  const draft = useDraft({
+    name: `minutes:${meeting.id}`,
+    value: content,
+    keep: content.trim() !== '' && content !== savedContent,
+    active: editing,
+    onRestore: setContent,
+  });
 
   const dt = new Date(meeting.meeting_date);
 
@@ -106,6 +117,7 @@ export default function MeetingMinutes({ meeting, participants, canEdit, onSaved
           });
         }
       }
+      draft.finish();
       toast.success(minutes ? 'Updated!' : 'Created!');
       setEditing(false);
       loadMinutes();
@@ -397,6 +409,13 @@ Confidential — for internal chapter use unless released by the office bearers.
       {editing && (
         <div className="bg-blue-50 rounded-xl p-5 mb-4 border border-blue-200">
           <p className="text-sm text-blue-700 mb-3">Meeting details are included automatically. Enter the minutes below.</p>
+          <DraftNotice
+            at={draft.restoredAt}
+            onDiscard={() => {
+              setContent(savedContent);
+              draft.hideNotice();
+            }}
+          />
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
@@ -424,8 +443,9 @@ Confidential — for internal chapter use unless released by the office bearers.
             <button
               type="button"
               onClick={() => {
+                draft.finish();
                 setEditing(false);
-                if (minutes) setContent(minutes.content || '');
+                setContent(savedContent);
               }}
               className="flex items-center gap-1 bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm font-semibold"
             >

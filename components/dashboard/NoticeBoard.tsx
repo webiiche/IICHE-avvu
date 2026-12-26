@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader';
 import PortalLoadingScreen from '@/components/PortalLoadingScreen';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import { formatPortalDate } from '@/lib/portal-date';
+import BirthdayWish from '@/components/dashboard/BirthdayWish';
 import NoticeApprovalFeed from '@/components/dashboard/NoticeApprovalFeed';
 import { loadBirthdaysToday, type BirthdayMember } from '@/lib/birth-date';
 
@@ -108,8 +109,11 @@ export default function NoticeBoard({ embedded = false, initialNotices }: { embe
     setNotices((current) => current.filter((notice) => notice.id !== id));
   }
 
+  const ownBirthday = birthdays.find((member) => member.id === userId);
+
   const noticesBlock = (
     <div className="space-y-3">
+      {ownBirthday && <BirthdayWish id={ownBirthday.id} name={ownBirthday.name} />}
       {embedded ? <NoticeApprovalFeed onCount={setQueueCount} /> : null}
       {birthdays.length > 0 && (
         <ul className="space-y-3">

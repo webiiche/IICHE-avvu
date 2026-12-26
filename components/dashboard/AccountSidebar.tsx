@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { Briefcase, Calendar, CalendarDays, ChevronLeft, ClipboardList, FolderOpen, LogOut, Moon, ShieldCheck, Sun, User, Vote } from 'lucide-react';
+import { Briefcase, Calendar, CalendarDays, ChevronLeft, ClipboardList, FolderOpen, Image as ImageIcon, LogOut, Moon, Search, ShieldCheck, Sun, User, Vote } from 'lucide-react';
 import { isPortalAdmin, isPortalLeader } from '@/lib/permissions';
 import { loadPortalShell } from '@/lib/portal-shell';
+import { inMediaWing } from '@/lib/quick-search';
+import { setUnreadBadge } from '@/lib/app-badge';
 
 const NotificationBell = dynamic(() => import('@/components/dashboard/NotificationBell'), {
   ssr: false,
@@ -15,14 +17,17 @@ const NotificationBell = dynamic(() => import('@/components/dashboard/Notificati
 export default function AccountSidebar({
   open,
   onClose,
+  onSearch,
 }: {
   open: boolean;
   onClose: () => void;
+  onSearch: () => void;
 }) {
   const [portalTheme, setPortalTheme] = useState<'dark-gradient' | 'light-gradient'>('dark-gradient');
   const [showHiring, setShowHiring] = useState(false);
   const [showElection, setShowElection] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
+  const [showPhotos, setShowPhotos] = useState(false);
 
   useEffect(() => {
     void loadPortalShell().then((shell) => {
@@ -30,6 +35,8 @@ export default function AccountSidebar({
       setShowHiring(leader && shell?.can_access_hiring === true);
       setShowElection(leader);
       setShowAdmin(isPortalAdmin(shell?.profile));
+      // Admins reach this page from the admin panel.
+      setShowPhotos(inMediaWing(shell?.memberships) && !isPortalAdmin(shell?.profile));
     });
   }, []);
 
@@ -76,6 +83,10 @@ export default function AccountSidebar({
       </div>
       {/* Scrolls on short screens. Alerts stay outside so their list is not cut off. */}
       <div className="mobile-clean-scroll flex w-full min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto [&>*]:shrink-0">
+      <button type="button" onClick={onSearch} className={itemClass} title="Search (Ctrl+K)">
+        <Search className="w-5 h-5" aria-hidden />
+        <span className="text-[10px] font-medium leading-none">Search</span>
+      </button>
       <Link href="/dashboard/profile" className={itemClass} title="Profile">
         <User className="w-5 h-5" aria-hidden />
         <span className="text-[10px] font-medium leading-none">Profile</span>
@@ -108,6 +119,12 @@ export default function AccountSidebar({
           <span className="text-[10px] font-medium leading-none">Election</span>
         </Link>
       )}
+      {showPhotos && (
+        <Link href="/dashboard/admin/slideshow" className={itemClass} title="Photos on the public website">
+          <ImageIcon className="w-5 h-5" aria-hidden />
+          <span className="text-[10px] font-medium leading-tight text-center">Website photos</span>
+        </Link>
+      )}
       {showAdmin && (
         <Link href="/dashboard/admin-control" className={itemClass} title="Admin control">
           <ShieldCheck className="w-5 h-5" aria-hidden />
@@ -129,6 +146,7 @@ export default function AccountSidebar({
         action="/api/auth/signout"
         method="POST"
         onSubmit={() => {
+          setUnreadBadge(0);
           try {
             localStorage.removeItem('portal-demo');
             document.cookie = 'portal-demo=; path=/; max-age=0; SameSite=Lax';

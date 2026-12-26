@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { Plus, CheckCircle, Clock, AlertCircle, Calendar, Upload, FileText, Trash2, SlidersHorizontal, Edit2 } from 'lucide-react';
+import { celebrate } from '@/lib/celebrate';
 import toast from 'react-hot-toast';
 import PageHeader from '@/components/PageHeader';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
@@ -319,6 +320,7 @@ export default function TasksPage() {
       if (error) throw error;
 
       toast.success('Status updated!');
+      if (newStatus === 'completed') celebrate();
       loadData();
     } catch (error: any) {
       toast.error(error.message);

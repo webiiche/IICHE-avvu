@@ -14,6 +14,15 @@ import DashboardHero from '@/components/react-bits/DashboardHero';
 import GradientMesh from '@/components/react-bits/GradientMesh';
 import DashboardEventProgressLoader from '@/components/dashboard/DashboardEventProgressLoader';
 import DashboardBusyRetry from '@/components/dashboard/DashboardBusyRetry';
+import ChemWordCard from '@/components/dashboard/ChemWordCard';
+import DailyFact from '@/components/dashboard/DailyFact';
+import WingLeaderboard from '@/components/dashboard/WingLeaderboard';
+import { quizDay } from '@/lib/cheme-quiz';
+import { greeting } from '@/lib/greeting';
+import { festivalOn } from '@/lib/festivals';
+import { istDayKey } from '@/lib/portal-date';
+import FestivalBanner from '@/components/dashboard/FestivalBanner';
+import DailyQuestion from '@/components/dashboard/DailyQuestion';
 
 const ChapterCalendar = nextDynamic(() => import('@/components/dashboard/ChapterCalendar'), {
   loading: () => <div className="h-64 animate-pulse rounded-2xl bg-white/40" />,
@@ -83,6 +92,8 @@ export default async function DashboardPage() {
   const hasOpenProposals = openProposalCount > 0;
   const hasPendingTasks = pendingTaskCount > 0;
   const profileName = String((profile as any).name ?? '').trim();
+  const { hello, line } = greeting();
+  const festival = festivalOn(istDayKey(new Date()));
   const greetingFirst = profileName.split(/\s+/).filter(Boolean)[0] || 'there';
 
   return (
@@ -95,9 +106,12 @@ export default async function DashboardPage() {
       />
 
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 relative z-10 w-full min-w-0">
+        {festival && <FestivalBanner festival={festival} />}
         <AnimatedSection delay={0.05}>
           <DashboardHero
             firstName={greetingFirst}
+            hello={hello}
+            roleLine={festival ? null : line}
             welcome={committeeNames.length > 0 ? `Welcome to ${committeeNames.join(' · ')}` : 'Welcome to your dashboard'}
             actions={
               <>
@@ -176,6 +190,17 @@ export default async function DashboardPage() {
             </section>
           </div>
         </AnimatedSection>
+
+        <div className="mb-6 grid items-start gap-4 sm:mb-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6">
+          <div className="min-w-0 space-y-4 lg:space-y-6">
+            <DailyQuestion />
+            <DailyFact day={quizDay()} />
+          </div>
+          <div className="min-w-0 space-y-4 lg:space-y-6">
+            <ChemWordCard />
+            <WingLeaderboard />
+          </div>
+        </div>
 
         <DashboardEventProgressLoader />
 

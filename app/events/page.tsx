@@ -2,6 +2,8 @@ import PortalName from '@/components/PortalName';
 import { createClient } from '@/lib/supabase/server';
 import Link from 'next/link';
 import { Calendar, MapPin } from 'lucide-react';
+import AddToCalendar from '@/components/events/AddToCalendar';
+import ShareEvent from '@/components/events/ShareEvent';
 import { eventDayKeys, formatEventDays, formatPortalDate } from '@/lib/portal-date';
 
 export default async function EventsPage() {
@@ -43,7 +45,7 @@ export default async function EventsPage() {
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {(events as any)?.map((event: any) => (
-            <div key={event.id} className="bg-white rounded-xl shadow-md hover:shadow-xl transition p-6">
+            <div key={event.id} id={`event-${event.id}`} className="scroll-mt-6 target:ring-2 target:ring-blue-500 bg-white rounded-xl shadow-md hover:shadow-xl transition p-6">
               <div className="mb-4">
                 <span className="inline-block bg-blue-100 text-blue-800 text-xs font-semibold px-3 py-1 rounded-full">
                   {event.committee?.name || 'General'}
@@ -64,6 +66,13 @@ export default async function EventsPage() {
                     <span>{event.location}</span>
                   </div>
                 )}
+              </div>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <ShareEvent id={event.id} title={event.title} when={formatEventDays(event.event_date || event.date, event.end_date)} location={event.location} />
+                <AddToCalendar
+                  path={`/events#event-${event.id}`}
+                  entry={{ id: event.id, title: event.title, start: event.event_date || event.date || '', end: event.end_date, duration: event.event_duration, location: event.location, details: event.description }}
+                />
               </div>
             </div>
           ))}

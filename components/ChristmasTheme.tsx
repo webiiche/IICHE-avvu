@@ -63,8 +63,7 @@ export default function ChristmasTheme() {
 
   // Signing in or out always ends on another page, so checking on every page change is enough.
   useEffect(() => {
-    const apply = (window as { applyPortalTheme?: () => boolean }).applyPortalTheme;
-    setActive(apply?.() ?? false);
+    setActive(window.applyPortalTheme?.() === 'christmas');
   }, [pathname]);
 
   useEffect(() => {

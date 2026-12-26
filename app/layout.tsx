@@ -2,7 +2,10 @@ import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import './christmas-theme.css';
+import './new-year-theme.css';
+import './festival-theme.css';
 import ChristmasTheme from '@/components/ChristmasTheme';
+import NewYearTheme from '@/components/NewYearTheme';
 import { Toaster } from 'react-hot-toast';
 import { buildMetadataIcons } from '@/lib/pwa-icons';
 import { portalThemeScript } from '@/lib/portal-theme-script';
@@ -55,6 +58,7 @@ export default function RootLayout({
         {children}
         <Toaster position="top-right" />
         <ChristmasTheme />
+        <NewYearTheme />
       </body>
     </html>
   );

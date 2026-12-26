@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { FileText, Upload, Download, Calendar } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { formatPortalDate } from '@/lib/portal-date';
+import DraftNotice from '@/components/DraftNotice';
+import { useDraft } from '@/hooks/useDraft';
 import DateTextInput from '@/components/DateTextInput';
 
 export default function MinutesPage() {
@@ -20,6 +22,20 @@ export default function MinutesPage() {
   const [loading, setLoading] = useState(false);
   const supabase = createClient();
   const router = useRouter();
+
+  const fill = (from: { title?: string; purpose?: string; meetingDate?: string; documentUrl?: string }) => {
+    setTitle(from.title ?? '');
+    setPurpose(from.purpose ?? '');
+    setMeetingDate(from.meetingDate ?? '');
+    setDocumentUrl(from.documentUrl ?? '');
+  };
+  const draft = useDraft({
+    name: 'upload-minutes',
+    value: { title, purpose, meetingDate, documentUrl },
+    keep: [title, purpose, meetingDate, documentUrl].some((field) => field.trim() !== ''),
+    active: showUpload,
+    onRestore: fill,
+  });
 
   useEffect(() => {
     loadData();
@@ -65,11 +81,9 @@ export default function MinutesPage() {
       if (error) throw error;
 
       toast.success('Minutes uploaded!');
+      draft.finish();
       setShowUpload(false);
-      setTitle('');
-      setPurpose('');
-      setMeetingDate('');
-      setDocumentUrl('');
+      fill({});
       loadData();
     } catch (error: any) {
       toast.error(error.message);
@@ -104,6 +118,13 @@ export default function MinutesPage() {
         {showUpload && (
           <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
             <h2 className="text-xl font-bold mb-4">Upload Minutes</h2>
+            <DraftNotice
+              at={draft.restoredAt}
+              onDiscard={() => {
+                fill({});
+                draft.hideNotice();
+              }}
+            />
             <form onSubmit={handleUpload} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-2">Title *</label>

@@ -100,7 +100,7 @@ export function buildMeetingNotificationText(meeting: {
   return lines.filter((line) => line !== '').join('\n');
 }
 
-function escapeIcs(value: string): string {
+export function escapeIcs(value: string): string {
   return value
     .replace(/\\/g, '\\\\')
     .replace(/\n/g, '\\n')
