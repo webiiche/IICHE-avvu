@@ -74,7 +74,7 @@ export default async function HomePage() {
       <main id="content">
         <div className="lp-hero">
           <LiquidHero colours={LIQUID[festival?.id ?? (newYear ? 'new-year' : 'usual')]} />
-          <Atoms count={30} />
+          <Atoms count={7} />
           <SiteHeader />
           <div className="lp-hero-text" data-clear>
             {newYear && <p className="lp-season">{newYear}</p>}

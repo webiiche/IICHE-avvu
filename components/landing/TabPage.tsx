@@ -29,7 +29,7 @@ export default function TabPage({ tab, title, children }: { tab: Tab; title: str
       <Celebrations />
       <div className="lp-top">
         <LiquidHero colours={LIQUID[tab]} />
-        <Atoms count={16} />
+        <Atoms count={5} />
         <SiteHeader />
         <h1 data-clear>{title}</h1>
       </div>
