@@ -24,10 +24,10 @@ export default function SiteHeader() {
   }, [pathname]);
 
   return (
-    <header className="lp-header">
+    <header className="lp-header" data-clear>
       <Link href="/" className="lp-brand">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/aiche-mark.svg" alt="" className="lp-logo" width={62} height={58} />
+        <img src="/aiche-mark.svg" alt="" className="lp-logo is-white" width={62} height={58} />
         <FlaskMark className="lp-logo" />
         <span>AIChE and IIChE<br />AVVU SC</span>
       </Link>
@@ -36,7 +36,7 @@ export default function SiteHeader() {
           <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}>{text}</Link>
         ))}
       </nav>
-      <Link href={member ? '/dashboard' : '/login'} className="lp-button is-red">{member ? 'Open portal' : 'Member login'}</Link>
+      <Link href={member ? '/dashboard' : '/login'} className="lp-button is-light">{member ? 'Open portal' : 'Member login'}</Link>
     </header>
   );
 }

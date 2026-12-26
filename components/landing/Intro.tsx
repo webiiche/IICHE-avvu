@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 
 const KEY = 'site-intro-seen';
 let played = false;
@@ -8,9 +8,53 @@ let played = false;
 /** Runs before the first paint, so someone who opens the page again does not see a flash of the opening. */
 const SKIP = `try{if(sessionStorage.getItem('${KEY}'))document.documentElement.setAttribute('data-no-intro','')}catch(e){}`;
 
+/** Letters on the comb: the row, and the column of the first letter. Every second row lies half a cell to the right. */
+const WORDS = [
+  { text: 'AIChE', row: -1, column: -2, look: 'is-aiche' },
+  { text: 'IIChE', row: 0, column: -2, look: 'is-iiche' },
+  { text: 'AVVU', row: 1, column: -1, look: 'is-avvu' },
+];
+/** Enough cells for a tall phone and for a wide screen. The style sheet hides those that lie outside. */
+const COLUMNS = 7;
+const ROWS = 9;
+
+type Cell = { key: string; look: string; letter?: string; style: CSSProperties };
+
+function makeComb(): Cell[] {
+  const cells: Cell[] = [];
+  for (let row = -ROWS; row <= ROWS; row++) {
+    for (let column = -COLUMNS; column <= COLUMNS; column++) {
+      if (Math.abs(row) > 4 && Math.abs(column) > 4) continue; // outside on every screen
+      const word = WORDS.find((w) => w.row === row && column >= w.column && column < w.column + w.text.length);
+      const x = column + (row % 2 === 0 ? 0.25 : -0.25);
+      const y = row * 0.866;
+      const far = Math.hypot(x, y);
+      // Always the same "random" number for a cell, so that the server and the browser agree.
+      const mix = Math.abs(row * 7 + column * 13 + row * column * 3) % 10;
+      const push = (5 + mix * 0.5) / Math.max(far, 0.6);
+      cells.push({
+        key: `${row}/${column}`,
+        letter: word?.text[column - word.column],
+        look: [word?.look ?? `is-tint${mix % 5}`, Math.abs(row) > 4 && 'is-tall', Math.abs(column) > 4 && 'is-wide', mix % 2 === 0 && 'has-bond'].filter(Boolean).join(' '),
+        style: {
+          '--x': x,
+          '--y': +y.toFixed(3),
+          '--fx': +(x * push).toFixed(2),
+          '--fy': +(y * push).toFixed(2),
+          '--in': `${Math.round(word ? 420 + (column - word.column) * 90 + (row + 1) * 260 : far * 70)}ms`,
+          '--out': `${Math.round(far * 55 + mix * 12)}ms`,
+        } as CSSProperties,
+      });
+    }
+  }
+  return cells;
+}
+const COMB = makeComb();
+
 /**
- * The opening of the website: the two societies on two halves, which slide apart. It is made with CSS only, so it
- * always ends, even when the scripts are slow. It is shown once in a visit, and a tap or a key ends it early.
+ * The opening of the website: a honeycomb that spells the names. Every cell then shrinks into an atom, and the atoms
+ * fly apart and show the page. It is made with CSS only, so it always ends, even when the scripts are slow. It is
+ * shown once in a visit, and a tap or a key ends it early.
  */
 export default function Intro() {
   const [show] = useState(() => !played);
@@ -35,12 +79,10 @@ export default function Intro() {
     <>
       <script dangerouslySetInnerHTML={{ __html: SKIP }} />
       <div className={`lp-opening ${skipped ? 'is-skipped' : ''}`} onPointerDown={() => setSkipped(true)} aria-hidden>
-        <div className="lp-half is-aiche"><b>AIChE</b></div>
-        <div className="lp-half is-iiche">
-          <b>IIChE</b>
-          <p><strong>Amrita Vishwa Vidyapeetham, Coimbatore</strong><span>Student chapter since 2023</span></p>
-        </div>
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 58L100 42" /></svg>
+        <div className="lp-comb-light" />
+        {COMB.map((cell) => (
+          <div key={cell.key} className={`lp-cell ${cell.look}`} style={cell.style}><b>{cell.letter && <i>{cell.letter}</i>}</b></div>
+        ))}
       </div>
     </>
   );

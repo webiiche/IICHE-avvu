@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
-const COLOURS = [['#ffd3de', '#e8476f', '#8d1236'], ['#d6f7fa', '#3fb0bb', '#0b5963'], ['#f6ffd0', '#b9d948', '#6d8f17'], ['#ffeef2', '#f7a3b8', '#c14a6b'], ['#e4fbfd', '#8fdde4', '#2b8c97']];
+const COLOURS = [['#fff3b0', '#ffd43b', '#f08c00'], ['#ffc2d2', '#ff4f7b', '#b3123f'], ['#ffd6b3', '#ff8a1f', '#d9410b'], ['#c4ecff', '#38a3f5', '#0b56b8'], ['#e2ccff', '#a463ff', '#5b1fd0']];
 type Ball = { x: number; y: number; vx: number; vy: number; r: number; colour: number; life: number };
 
 /** Draws one glossy ball for each colour once. Copying a picture is much less work than drawing it each time. */
@@ -50,6 +50,11 @@ export default function Atoms({ count }: { count: number }) {
       canvas.width = Math.round(width * scale);
       canvas.height = Math.round(height * scale);
       pen.setTransform(scale, 0, 0, scale, 0, 0);
+      findWords();
+    };
+    // The words grow and shrink, so this is done again every second.
+    const findWords = () => {
+      const box = area.getBoundingClientRect();
       words = Array.from(area.querySelectorAll('[data-clear]')).map((item) => {
         const r = item.getBoundingClientRect();
         return { left: r.left - box.left - 12, right: r.right - box.left + 12, top: r.top - box.top - 8, bottom: r.bottom - box.top + 8 };
@@ -156,6 +161,7 @@ export default function Atoms({ count }: { count: number }) {
     draw();
     const sizes = new ResizeObserver(() => { measure(); draw(); });
     sizes.observe(area);
+    const again = window.setInterval(() => { if (visible) findWords(); }, 1000);
     const seen = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); });
     seen.observe(area);
     if (!still) {
@@ -166,6 +172,7 @@ export default function Atoms({ count }: { count: number }) {
     document.addEventListener('visibilitychange', run);
     return () => {
       cancelAnimationFrame(raf);
+      window.clearInterval(again);
       sizes.disconnect();
       seen.disconnect();
       area.removeEventListener('pointermove', onMove);

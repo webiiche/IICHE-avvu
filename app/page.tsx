@@ -5,6 +5,7 @@ import Celebrations from '@/components/dashboard/Celebrations';
 import FestivalBanner from '@/components/dashboard/FestivalBanner';
 import Atoms from '@/components/landing/Atoms';
 import { display } from '@/components/landing/fonts';
+import Headline from '@/components/landing/Headline';
 import Intro from '@/components/landing/Intro';
 import LiquidHero from '@/components/landing/LiquidHero';
 import OldLinks from '@/components/landing/OldLinks';
@@ -12,7 +13,7 @@ import SiteFooter from '@/components/landing/SiteFooter';
 import SiteHeader from '@/components/landing/SiteHeader';
 import { factFor } from '@/lib/cheme-facts';
 import { quizDay } from '@/lib/cheme-quiz';
-import { festivalOn } from '@/lib/festivals';
+import { festivalOn, type FestivalId } from '@/lib/festivals';
 import { loadLanding } from '@/lib/landing';
 import { NEW_YEAR_END, NEW_YEAR_START } from '@/lib/new-year-theme';
 import { formatEventDays, istDayKey } from '@/lib/portal-date';
@@ -28,8 +29,17 @@ export const metadata: Metadata = {
   openGraph: { title: 'AIChE and IIChE AVVU SC', description: DESCRIPTION, type: 'website', url: 'https://www.iicheavvu.in' },
 };
 
-/** From the logos: the dark red of AIChE, the teal and lime of IIChE. The last one is the dye of a tap. */
-const LOGO_COLOURS = ['#6b0b2c', '#a31941', '#d8365f', '#0f7480', '#b9d948'];
+/** The liquid at the top: four mixing colours and the dye that a tap drops in. */
+const LIQUID: Record<FestivalId | 'new-year' | 'usual', string[]> = {
+  usual: ['#3b0a6b', '#e01e5a', '#e8590c', '#0b7fd6', '#ffb01f'],
+  'new-year': ['#14093f', '#6d1fd6', '#e0218a', '#0a6fe0', '#ff8a1f'],
+  pongal: ['#7c1d0a', '#d9480f', '#166534', '#b45309', '#ffd43b'],
+  republic: ['#14245c', '#d9661f', '#0f6b2a', '#1e3a8a', '#ffffff'],
+  independence: ['#14245c', '#d9661f', '#0f6b2a', '#1e3a8a', '#ffffff'],
+  holi: ['#a3125f', '#e2570f', '#0f7a4d', '#2f3fc9', '#ffd43b'],
+  onam: ['#14532d', '#c2410c', '#a21556', '#3f6212', '#ffe066'],
+  diwali: ['#2e1065', '#7e1b5a', '#b4530a', '#3b0764', '#ffc94d'],
+};
 
 const LINES = ['Ignite.', 'Innovate.', 'Inspire.'];
 
@@ -49,26 +59,20 @@ export default async function HomePage() {
   const fact = factFor(quizDay(now));
 
   return (
-    <div className={`lp ${display.variable}`}>
+    <div className={`lp is-home ${display.variable}`}>
       <a href="#content" className="lp-skip">Skip to content</a>
       <OldLinks />
       <Intro />
       <Celebrations />
-      <SiteHeader />
 
       <main id="content">
         <div className="lp-hero">
-          <LiquidHero colours={LOGO_COLOURS} />
-          <Atoms count={34} />
+          <LiquidHero colours={LIQUID[festival?.id ?? (newYear ? 'new-year' : 'usual')]} />
+          <Atoms count={30} />
+          <SiteHeader />
           <div className="lp-hero-text" data-clear>
             {newYear && <p className="lp-season">{newYear}</p>}
-            <h1 aria-label={LINES.join(' ')}>
-              {LINES.map((line, i) => (
-                <span key={line} aria-hidden>
-                  {[...line].map((letter, j) => <i key={j} style={{ animationDelay: `calc(var(--wait, 0ms) + ${i * 180 + j * 45}ms)` }}>{letter}</i>)}
-                </span>
-              ))}
-            </h1>
+            <Headline lines={LINES} />
             <p className="lp-lead">We are the chemical engineering student chapter of Amrita Vishwa Vidyapeetham, Coimbatore. One team, two societies: AIChE and IIChE.</p>
             <div className="lp-actions">
               <Link href="/events" className="lp-button is-light">See events</Link>
@@ -89,12 +93,12 @@ export default async function HomePage() {
 
         {festival && <div className="lp-section lp-festival"><FestivalBanner festival={festival} /></div>}
 
-        <div className="lp-section lp-duo">
-          <section className="lp-fact" aria-labelledby="fact">
-            <h2 id="fact">{fact.dated ? 'On this day' : 'Did you know?'}</h2>
-            <p>{fact.text}</p>
-            <svg viewBox="-60 -60 120 120" className="lp-ring" aria-hidden><path d="M0-50 43-25V25L0 50-43 25V-25Z" /><circle r="27" /></svg>
-          </section>
+        <section className="lp-section lp-fact" aria-labelledby="fact">
+          <h2 id="fact">{fact.dated ? 'On this day' : 'Did you know?'}</h2>
+          <p>{fact.text}</p>
+        </section>
+
+        <div className="lp-section">
           <Link href="/play" className="lp-teaser">
             <span className="lp-tiles" aria-hidden>{[...'CHEMWORD'].map((letter, i) => <i key={i} style={{ animationDelay: `${i * 130}ms` }}>{letter}</i>)}</span>
             <strong>Play today’s ChemWord</strong>

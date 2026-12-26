@@ -6,19 +6,13 @@ const FLASK = {
   limeLeaf: 'M1076 655C1105 715 1112 770 1112 830C1112 1070 920 1262 680 1262Q620 1262 560 1242C640 1090 760 970 965 872C740 930 560 1030 490 1184C455 1110 455 1010 520 920C580 850 690 790 810 765C930 745 1030 730 1076 655Z',
 };
 
-/** plain: one colour, taken from the text around it. */
-export default function FlaskMark({ plain, className }: { plain?: boolean; className?: string }) {
+/** In the colour of the text around it. */
+export default function FlaskMark({ className }: { className?: string }) {
   return (
     <svg viewBox={FLASK.box} className={className} fill="currentColor" aria-hidden>
-      {!plain && (
-        <linearGradient id="flask-glass" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0.1" stopColor="#a6d13c" />
-          <stop offset="0.85" stopColor="#3fa5b0" />
-        </linearGradient>
-      )}
-      <path d={FLASK.glass} fill={plain ? undefined : 'url(#flask-glass)'} />
-      <path d={FLASK.tealLeaf} fill={plain ? undefined : '#3fa5b0'} />
-      <path d={FLASK.limeLeaf} fill={plain ? undefined : '#a6d13c'} />
+      <path d={FLASK.glass} />
+      <path d={FLASK.tealLeaf} />
+      <path d={FLASK.limeLeaf} />
     </svg>
   );
 }
