@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import GameList from '@/components/games/GameList';
 import TabPage from '@/components/landing/TabPage';
 
-export const metadata: Metadata = { title: 'Games | AIChE and IIChE AVVU SC', description: 'Free games: ChemWord, Word Ladder, Element Rush, Runaway and a question of the day. No login needed.' };
+export const metadata: Metadata = { title: 'Games | AIChE and IIChE AVVU SC', description: 'Free games: ChemWord, Word Ladder and a question of the day. No login needed.' };
 
 export default function Page() {
   return (

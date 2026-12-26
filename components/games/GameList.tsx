@@ -12,8 +12,6 @@ const PICTURES: Record<GameId, JSX.Element> = {
   chemword: tiles('CHEM', 'rnxr'),
   ladder: <>{tiles('LEAD', 'xxxr')}{tiles('LOAD', 'xrxr')}{tiles('GOLD', 'rrrr')}</>,
   question: <span className="lp-game-sign">?</span>,
-  elements: <span className="lp-game-sign">Fe</span>,
-  runaway: <span className="lp-game-sign">110°</span>,
 };
 
 /** All the games. Choosing one opens its page. */
@@ -27,7 +25,7 @@ export default function GameList({ base }: { base: '/play' | '/dashboard/games' 
             <span className="lp-game-picture" aria-hidden>{PICTURES[game.id]}</span>
             <h2>{game.name}</h2>
             <p>{game.text}</p>
-            <p className="lp-game-when">{done.includes(game.id) ? '✓ Done for today' : game.daily ? 'New every day' : 'Play any time'}</p>
+            <p className="lp-game-when">{done.includes(game.id) ? '✓ Done for today' : 'New every day'}</p>
           </Link>
         </li>
       ))}

@@ -11,7 +11,7 @@ export default function GamesCard() {
     <section aria-labelledby="games-card" className="premium-card rounded-2xl p-5 sm:p-6">
       <h3 id="games-card" className="text-lg font-bold text-gray-900">Games</h3>
       <ul className="mt-3 space-y-2">
-        {GAMES.filter((game) => game.daily && game.id !== 'question').map((game) => (
+        {GAMES.filter((game) => game.id !== 'question').map((game) => (
           <li key={game.id}>
             <Link href={`/dashboard/games/${game.id}`} className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-gray-400/40 px-4 py-2 text-sm font-semibold text-gray-900 hover:border-indigo-400">
               {game.name}

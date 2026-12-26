@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ELEMENTS, elementRound } from '@/lib/elements';
 import { feeText, publicAbout, safeLink, splitEvents } from '@/lib/landing';
 import { tabForOldLink } from '@/lib/landing-tabs';
-import { START, step, type Reactor } from '@/lib/reactor';
 import { wingSymbol } from '@/lib/wing-elements';
 
 describe('home page data', () => {
@@ -40,37 +38,5 @@ describe('home page data', () => {
     const wings = ['Multimedia and Content Creation Wing', 'Public Relations and Human Resources Wing', 'Research and Development Wing', 'Event and Logistics Wing', 'K-12 and Industrial Relations Wing', 'Documentation and Communications Wing', 'Web Development Wing', 'Liaison'];
     expect(wings.map(wingSymbol)).toEqual(['Mm', 'Pr', 'Rd', 'Ev', 'K', 'Dc', 'Wd', 'Li']);
     expect(wingSymbol('Sports')).toBe('Sp');
-  });
-});
-
-describe('public games', () => {
-  it('asks element rounds with one right answer', () => {
-    expect(new Set(ELEMENTS.map(([s]) => s)).size).toBe(ELEMENTS.length);
-    let before: string | null = null;
-    for (let i = 0; i < 400; i++) {
-      const round = elementRound(before);
-      expect(new Set(round.options).size).toBe(4);
-      expect(round.options.filter((o) => o === round.right)).toHaveLength(1);
-      expect(ELEMENTS.some(([s, n]) => (round.toName ? s === round.ask && n === round.right : n === round.ask && s === round.right))).toBe(true);
-      expect(round.ask).not.toBe(before);
-      before = round.ask;
-    }
-  });
-
-  const play = (valve: (now: Reactor) => boolean, seconds: number) => {
-    let now = START;
-    for (let t = 0; t < seconds * 30 && !now.ended; t++) now = step(now, valve(now), 1 / 30);
-    return now;
-  };
-  it('runs away without cooling, freezes with too much, and can be kept safe', () => {
-    const none = play(() => false, 60);
-    expect(none.ended).toBe('hot');
-    expect(none.time).toBeGreaterThan(3);
-    expect(play(() => true, 60).ended).toBe('cold');
-    const careful = play((now) => now.temperature > 78, 45);
-    expect(careful.ended).toBeNull();
-    expect(careful.points).toBeGreaterThan(400);
-    // It gets harder, so nobody plays for ever.
-    expect(play((now) => now.temperature > 78, 600).ended).toBe('hot');
   });
 });

@@ -18,7 +18,7 @@ const COMB_COLOURS = ['#6d28d9', '#8a4bff', '#e0218a', '#38a3f5', '#3b1a86', '#f
 
 type Grain = { x: number; y: number; at: number; life: number; size: number; wind: number; lift: number; turn: number; colour: string };
 
-/** The powder that the comb turns into. Where a grain is follows from the time alone, so slow devices skip and do not lag. */
+/** The powder that the benzene rings turn into. Where a grain is follows from the time alone, so slow devices skip and do not lag. */
 export default function Powder({ words }: { words: Word[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -57,6 +57,13 @@ export default function Powder({ words }: { words: Word[] }) {
         const cy = height / 2 + cell * word.row * 0.866;
         const spot = () => [cx + (Math.random() - 0.5) * cell, cy + (Math.random() - 0.5) * cell * 0.9] as const;
         for (let n = 0; n < 300; n++) grains.push(grain(...spot(), any(WORD_COLOURS[word.look]), 1.5));
+        // The bonds of the ring: white, along its six sides.
+        for (let n = 0; n < 140; n++) {
+          const side = Math.floor(Math.random() * 6);
+          const part = Math.random();
+          const at = (turn: (angle: number) => number) => cell * 0.49 * (turn((side * Math.PI) / 3) * (1 - part) + turn(((side + 1) * Math.PI) / 3) * part);
+          grains.push(grain(cx + at(Math.sin), cy - at(Math.cos), '#ffffff', 1.6));
+        }
         for (let n = 0; n < 3; n++) puffs.push(grain(...spot(), WORD_COLOURS[word.look][n % 2], cell * 0.3));
       }
     }
