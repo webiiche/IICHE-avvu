@@ -2,7 +2,8 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { PanelLeft, Search } from 'lucide-react';
+import Link from 'next/link';
+import { Globe, PanelLeft, Search } from 'lucide-react';
 import AccountSidebar from '@/components/dashboard/AccountSidebar';
 import { usePortalName } from '@/components/PortalName';
 import { setUnreadBadge } from '@/lib/app-badge';
@@ -35,6 +36,9 @@ export function SidebarMenuButton() {
       <button type="button" onClick={ctx.onSearch} className={buttonClass} title="Search (Ctrl+K)" aria-label="Search">
         <Search className="w-5 h-5" />
       </button>
+      <Link href="/" className={buttonClass} title="Go to the website" aria-label="Go to the website">
+        <Globe className="w-5 h-5" />
+      </Link>
     </>
   );
 }

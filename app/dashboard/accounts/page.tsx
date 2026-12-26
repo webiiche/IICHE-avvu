@@ -296,7 +296,6 @@ export default function StatementOfAccountsPage() {
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
                 <GradientText
                   className="!mx-0 text-2xl sm:text-3xl font-extrabold"
-                  colors={['#0f766e', '#2563eb', '#0891b2', '#0f766e']}
                   animationSpeed={8}
                 >
                   Statement of Accounts

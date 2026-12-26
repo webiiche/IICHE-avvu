@@ -1,3 +1,6 @@
+import PortalOpening from '@/components/dashboard/PortalOpening';
+import { display } from '@/components/landing/fonts';
+import '@/app/portal-look.css';
 import PortalPresenceProvider from '@/components/dashboard/PortalPresenceProvider';
 import PortalLogoProvider from '@/components/dashboard/PortalLogoProvider';
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
@@ -19,6 +22,9 @@ import NewYearWish from '@/components/NewYearWish';
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <PortalLogoProvider>
+      <div className={`portal-look ${display.variable}`}>
+      <PortalOpening />
+      <div className="portal-sky" aria-hidden><i /><i /><i /><i /></div>
       <ServiceWorkerRegistrar />
       <PortalPresenceProvider>
         <DemoModeBanner />
@@ -32,6 +38,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <IicheAiLauncher />
         <InstallAppPrompt />
       </PortalPresenceProvider>
+      </div>
     </PortalLogoProvider>
   );
 }

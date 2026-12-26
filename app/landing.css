@@ -80,7 +80,7 @@ html:has(.lp) {
   display: flex;
   align-items: center;
   gap: 20px;
-  padding: 18px var(--side);
+  padding: 34px var(--side) 18px;
 }
 .lp-brand {
   display: flex;
@@ -137,7 +137,7 @@ html:has(.lp) {
   .lp-header {
     flex-wrap: wrap;
     gap: 12px 10px;
-    padding-block: 14px 8px;
+    padding-block: 26px 8px;
   }
   .lp-links {
     order: 1;

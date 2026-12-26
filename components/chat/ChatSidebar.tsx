@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, ArrowLeft, Users, MessageSquare, Plus, LayoutDashboard, Trash2, Sun, Moon, Pin, PinOff } from 'lucide-react';
 import type { ChatItem, UserProfile } from '@/components/chat/types';
+import AicheLogo from '@/components/AicheLogo';
 import DynamicLogo from '@/components/DynamicLogo';
 import PortalName from '@/components/PortalName';
 import { chatPinKey } from '@/lib/chat-pins';
@@ -80,6 +81,9 @@ export default function ChatSidebar({
               <ArrowLeft className="w-5 h-5" />
             </button>
           )}
+          <div className="w-9 h-9 rounded-lg bg-white/95 flex items-center justify-center shrink-0 overflow-hidden">
+            <AicheLogo size={28} />
+          </div>
           <div className="w-9 h-9 rounded-lg bg-white/95 flex items-center justify-center shrink-0 overflow-hidden">
             <DynamicLogo width={30} height={30} />
           </div>

@@ -263,7 +263,6 @@ export default function FacultyDashboard() {
                             <h1 className="text-3xl font-bold">
                                 <GradientText
                                     className="!mx-0 text-3xl font-bold"
-                                    colors={['#0f766e', '#2563eb', '#0891b2', '#0f766e']}
                                     animationSpeed={8}
                                 >
                                     Faculty Dashboard

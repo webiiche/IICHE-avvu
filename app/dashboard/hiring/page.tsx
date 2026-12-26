@@ -226,7 +226,6 @@ export default function DashboardHiringPage() {
             <Briefcase className="w-6 h-6 text-teal-600" />
             <GradientText
               className="!mx-0 text-xl font-bold"
-              colors={['#0f766e', '#2563eb', '#0891b2', '#0f766e']}
               animationSpeed={8}
             >
               Hiring

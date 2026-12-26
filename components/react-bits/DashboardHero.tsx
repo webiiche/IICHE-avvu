@@ -28,8 +28,7 @@ export default function DashboardHero({
         <h2 className="text-2xl sm:text-3xl font-bold leading-tight">
           <span className="dashboard-hero-hi">{hello} </span>
           <GradientText
-            className="!mx-0 !inline-flex text-2xl sm:text-3xl font-bold"
-            colors={['#5eead4', '#38bdf8', '#67e8f9', '#5eead4']}
+            className="dashboard-hero-name !mx-0 !inline-flex text-2xl sm:text-3xl font-bold"
             animationSpeed={7}
           >
             {firstName}

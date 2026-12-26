@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { Briefcase, Calendar, CalendarDays, ChevronLeft, ClipboardList, FolderOpen, Image as ImageIcon, LogOut, Moon, Search, ShieldCheck, Sun, User, Vote } from 'lucide-react';
+import { Briefcase, Calendar, CalendarDays, ChevronLeft, ClipboardList, FolderOpen, Globe, Image as ImageIcon, LogOut, Moon, Search, ShieldCheck, Sun, User, Vote } from 'lucide-react';
 import { isPortalAdmin, isPortalLeader } from '@/lib/permissions';
 import { loadPortalShell } from '@/lib/portal-shell';
 import { inMediaWing } from '@/lib/quick-search';
@@ -77,6 +77,10 @@ export default function AccountSidebar({
       >
         <ChevronLeft className="w-5 h-5" />
       </button>
+      <Link href="/" className={itemClass} title="Go to the website">
+        <Globe className="w-5 h-5" aria-hidden />
+        <span className="text-[10px] font-medium leading-none">Website</span>
+      </Link>
       <div className={itemClass}>
         <NotificationBell />
         <span className="text-[10px] font-medium leading-none text-center">Alerts</span>

@@ -1,5 +1,6 @@
 'use client';
 
+import AicheLogo from '@/components/AicheLogo';
 import DynamicLogo from '@/components/DynamicLogo';
 import { usePortalName } from '@/components/PortalName';
 
@@ -12,6 +13,7 @@ export default function BrandingBadge({ className = '' }: BrandingBadgeProps) {
   return (
     <div className={`premium-panel rounded-2xl p-3 sm:p-4 ${className}`}>
       <div className="flex items-center gap-3">
+        <AicheLogo size={34} />
         <DynamicLogo width={34} height={34} />
         <div className="min-w-0">
           <p className="text-sm font-extrabold text-gray-900 leading-tight">{portalName}</p>

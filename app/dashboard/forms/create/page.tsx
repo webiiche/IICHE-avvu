@@ -591,7 +591,6 @@ export default function CreateFormPage() {
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight truncate">
               <GradientText
                 className="!mx-0 text-xl sm:text-2xl font-extrabold"
-                colors={['#0f766e', '#2563eb', '#0891b2', '#0f766e']}
                 animationSpeed={8}
               >
                 Create Form

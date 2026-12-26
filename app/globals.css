@@ -300,6 +300,12 @@ html[data-portal-theme='dark'] .portal-header-divider {
   background: rgba(251, 191, 36, 0.35);
 }
 
+/* The AIChE logo is dark red, which cannot be seen on dark. */
+html[data-portal-theme='dark'] .aiche-logo,
+.pl-theme-dark .aiche-logo {
+  filter: brightness(0) invert(1);
+}
+
 /* ========== DARK THEME: BLACK / GOLD / SILVER SYSTEM ========== */
 html[data-portal-theme='dark'] .premium-panel {
   background: linear-gradient(180deg, rgba(17, 17, 17, 0.92), rgba(9, 9, 9, 0.9));

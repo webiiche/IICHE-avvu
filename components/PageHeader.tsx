@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, LayoutDashboard } from 'lucide-react';
+import AicheLogo from '@/components/AicheLogo';
 import DynamicLogo from '@/components/DynamicLogo';
 import { motion } from 'framer-motion';
 import { motionTokens } from '@/lib/ui/motion';
@@ -36,12 +37,14 @@ export default function PageHeader({ title, showBack = true, rightContent, gradi
                         <SidebarMenuButton />
                         <Link href="/dashboard" className="flex items-center gap-2.5 group shrink-0">
                             <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-white/85 border border-white/80 shadow-sm flex items-center justify-center">
+                              <AicheLogo size={36} />
+                            </div>
+                            <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-white/85 border border-white/80 shadow-sm flex items-center justify-center">
                                 <DynamicLogo width={42} height={42} />
                             </div>
                             <span className="text-base font-extrabold portal-header-brand hidden md:inline">
                                 <GradientText
                                     className="!mx-0 text-base font-extrabold"
-                                    colors={['#0f766e', '#2563eb', '#0891b2', '#0f766e']}
                                     animationSpeed={10}
                                 >
                                     {headerName}
@@ -53,7 +56,6 @@ export default function PageHeader({ title, showBack = true, rightContent, gradi
                             <h1 className="text-sm sm:text-xl font-bold truncate portal-header-title min-w-0">
                                 <GradientText
                                     className="!mx-0 !max-w-none text-sm sm:text-xl font-bold"
-                                    colors={['#0f766e', '#2563eb', '#0891b2', '#0f766e']}
                                     animationSpeed={8}
                                 >
                                     {title}

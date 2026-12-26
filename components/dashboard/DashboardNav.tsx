@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import AicheLogo from '@/components/AicheLogo';
 import DynamicLogo from '@/components/DynamicLogo';
 import AdminOnlinePresenceControls from '@/components/dashboard/AdminOnlinePresenceControls';
 import { chapterHeaderName } from '@/lib/chapter';
@@ -29,12 +30,14 @@ export default function DashboardNav({ userName, roleBadges, society }: Dashboar
             <SidebarMenuButton />
             <Link href="/dashboard" className="flex items-center gap-3 shrink-0">
             <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-white/85 border border-white/80 shadow-sm flex items-center justify-center">
+              <AicheLogo size={36} />
+            </div>
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-white/85 border border-white/80 shadow-sm flex items-center justify-center">
               <DynamicLogo width={38} height={38} />
             </div>
             <h1 className="text-base sm:text-xl font-bold portal-header-brand leading-none whitespace-nowrap">
               <GradientText
                 className="!mx-0 whitespace-nowrap text-base sm:text-xl font-bold"
-                colors={['#0f766e', '#2563eb', '#0891b2', '#0f766e']}
                 animationSpeed={9}
               >
                 {chapterHeaderName(society)}
