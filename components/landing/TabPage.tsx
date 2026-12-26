@@ -18,6 +18,7 @@ const LIQUID: Record<Tab, string[]> = {
   about: ['#083a7a', '#0a86b8', '#4338ca', '#0b7fd6', '#ff8a1f'],
   games: ['#1b1470', '#1d6fd8', '#6d28d9', '#e01e5a', '#ffd43b'],
   gate: ['#1c0f5c', '#4338ca', '#8a22d8', '#0b7fd6', '#ff8a1f'],
+  news: ['#083a7a', '#0b7fd6', '#6d28d9', '#e0218a', '#ff8a1f'],
   join: ['#3b0a6b', '#e01e5a', '#e8590c', '#6d1fd6', '#ffb01f'],
 };
 

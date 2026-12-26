@@ -40,6 +40,9 @@
 .lp.is-gate {
   --page: linear-gradient(165deg, #4338ca, #6d28d9 55%, #3b0a6b);
 }
+.lp.is-news {
+  --page: linear-gradient(165deg, #0a5fb0, #4338ca 45%, #8a1fa8 80%, #3b0a6b);
+}
 .lp.is-join {
   --page: linear-gradient(165deg, #6d28d9, #c01860 45%, #3b0a6b);
 }
@@ -156,7 +159,7 @@ html:has(.lp) {
   text-underline-offset: 5px;
 }
 /* The tabs get a row of their own, which scrolls sideways on a phone. */
-@media (max-width: 1160px) {
+@media (max-width: 1199px) {
   .lp-header {
     flex-wrap: wrap;
     gap: 12px 10px;
@@ -1564,4 +1567,53 @@ html .lp .lp-number input::placeholder {
   .lp-liquid {
     display: none;
   }
+}
+
+/* News */
+.lp-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lp-news {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 16px;
+  margin-top: 32px;
+}
+.lp-news a {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: clamp(18px, 2.4vw, 28px);
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  transition: transform 0.2s ease;
+}
+.lp-news a:hover {
+  transform: translateY(-3px);
+}
+.lp-news h2 {
+  font-size: clamp(18px, 1.7vw, 22px);
+  font-weight: 800;
+  line-height: 1.25;
+}
+.lp-news p {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.lp-news .lp-from {
+  margin-top: auto;
+  font-size: 14px;
+  font-weight: 700;
+}
+.lp-news.is-sites {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+}
+.lp-news.is-sites a {
+  background: var(--ink);
+  color: #fff;
 }

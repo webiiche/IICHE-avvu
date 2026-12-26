@@ -26,6 +26,7 @@ export default function SiteFooter() {
       <nav aria-label="More pages">
         <Link href="/play">Games</Link>
         <Link href="/gate">GATE practice</Link>
+        <Link href="/news">News</Link>
         <a href={getKickoffSiteUrl()}>Kick Off</a>
         <a href={SMASHOFF_SITE_URL}>Smash Off</a>
         <Link href="/login">Member login</Link>

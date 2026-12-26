@@ -7,17 +7,10 @@ import NewsPosts from '@/components/news/NewsPosts';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import { createClient } from '@/lib/supabase/server';
 import { formatPortalDate, istDayKey } from '@/lib/portal-date';
-import { NEWS_TOPICS, newsTopic, type NewsPost, type NewsTopic } from '@/lib/news';
+import { APPLY_SITES, NEWS_TOPICS, newsTopic, type NewsPost, type NewsTopic } from '@/lib/news';
 import { loadNews } from '@/lib/news-feeds';
 
 export const metadata: Metadata = { title: 'Chemical engineering news' };
-
-const APPLY_SITES = [
-  { href: 'https://internship.aicte-india.org/', name: 'AICTE Internship Portal', about: 'Government and company internships for engineering students' },
-  { href: 'https://nats.education.gov.in/', name: 'NATS', about: 'Paid apprenticeships for graduates and diploma holders' },
-  { href: 'https://www.apprenticeshipindia.gov.in/', name: 'Apprenticeship India', about: 'Apprentice posts at PSUs and private companies' },
-  { href: 'https://internshala.com/internships/chemical-engineering-internship/', name: 'Internshala', about: 'Chemical engineering internships' },
-];
 
 async function loadPosts(topic: NewsTopic): Promise<NewsPost[]> {
   const supabase = await createClient();

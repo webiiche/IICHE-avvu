@@ -10,6 +10,14 @@ export const NEWS_TOPICS: { id: NewsTopic; title: string; intro: string }[] = [
   { id: 'department', title: 'Our department', intro: 'Papers and projects from the Department of Chemical Engineering and Materials Science, Coimbatore.' },
 ];
 
+/** Where internships are listed and applied for. */
+export const APPLY_SITES = [
+  { href: 'https://internship.aicte-india.org/', name: 'AICTE Internship Portal', about: 'Government and company internships for engineering students' },
+  { href: 'https://nats.education.gov.in/', name: 'NATS', about: 'Paid apprenticeships for graduates and diploma holders' },
+  { href: 'https://www.apprenticeshipindia.gov.in/', name: 'Apprenticeship India', about: 'Apprentice posts at PSUs and private companies' },
+  { href: 'https://internshala.com/internships/chemical-engineering-internship/', name: 'Internshala', about: 'Chemical engineering internships' },
+];
+
 export function newsTopic(value: unknown): NewsTopic {
   return NEWS_TOPICS.find((topic) => topic.id === value)?.id ?? 'industry';
 }

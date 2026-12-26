@@ -3,6 +3,7 @@ export const TABS = [
   { id: 'home', href: '/', text: 'Home' },
   { id: 'games', href: '/play', text: 'Games' },
   { id: 'gate', href: '/gate', text: 'GATE practice' },
+  { id: 'news', href: '/news', text: 'News' },
   { id: 'events', href: '/events', text: 'Events' },
   { id: 'photos', href: '/photos', text: 'Photos' },
   { id: 'people', href: '/people', text: 'People' },
