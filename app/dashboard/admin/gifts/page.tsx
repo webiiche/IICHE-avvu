@@ -16,7 +16,7 @@ export default async function GiftMessagesPage() {
 
   const { data, error } = await (supabase as any)
     .from('christmas_gifts')
-    .select('id, message, to_everyone, created_at, sender:profiles!christmas_gifts_sender_id_fkey(name), recipient:profiles!christmas_gifts_recipient_id_fkey(name)')
+    .select('id, message, to_everyone, created_at, deleted_at, deleter:profiles!christmas_gifts_deleted_by_fkey(name), sender:profiles!christmas_gifts_sender_id_fkey(name), recipient:profiles!christmas_gifts_recipient_id_fkey(name)')
     .order('created_at', { ascending: false })
     .limit(1000);
 
