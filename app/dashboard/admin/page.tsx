@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { isPortalAdmin } from '@/lib/permissions';
 import { Users, Calendar, Trophy, Gift, DollarSign, UserCheck, MessageSquare, FileText, Power, Settings, Image as ImageIcon, ArrowUpCircle } from 'lucide-react';
 import TestEmailCard from '@/components/TestEmailCard';
+import BackupCard from '@/components/dashboard/BackupCard';
 import TestPushNotificationCard from '@/components/TestPushNotificationCard';
 import AdminOnlinePresenceControls from '@/components/dashboard/AdminOnlinePresenceControls';
 import { adminEventWorkflowLabel, adminEventStatusBadgeClass } from '@/lib/admin-event-status';
@@ -83,6 +84,7 @@ export default async function AdminDashboard() {
         </div>
 
         <div className="grid md:grid-cols-2 gap-6">
+          <BackupCard />
           <TestEmailCard />
           <TestPushNotificationCard />
           <div className="premium-panel rounded-2xl p-6 md:col-span-2">
