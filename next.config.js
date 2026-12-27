@@ -32,6 +32,11 @@ const nextConfig = {
       { source: '/', has: SMASHOFF_SITE, destination: SMASHOFF_NEW, permanent: false },
       { source: '/forms/cda4fbcc-6b64-42d6-b99b-fcb03b1c04a9', destination: `${SMASHOFF_NEW}/register`, permanent: false },
       { source: '/forms/1799d46b-804a-4e0b-b602-551755f0e8b7', destination: 'https://kickoff.iicheavvu.in/register', permanent: false },
+      // The wings and office bearers had pages of their own; now they are on the Team tab of the website.
+      { source: '/people', destination: '/team', permanent: false },
+      { source: '/executive', destination: '/team', permanent: false },
+      { source: '/committees', destination: '/team#wings', permanent: false },
+      { source: '/committees/:id', destination: '/team#wing-:id', permanent: false },
       { source: '/smashoff/:path*', destination: `${SMASHOFF_NEW}/:path*`, permanent: false },
       { source: `/:page(${SMASHOFF_PAGES})`, has: SMASHOFF_SITE, destination: `${SMASHOFF_NEW}/:page`, permanent: false },
       {

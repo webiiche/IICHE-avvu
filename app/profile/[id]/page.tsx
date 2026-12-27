@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import Link from 'next/link';
+import { wingLink } from '@/lib/landing-tabs';
 import { notFound } from 'next/navigation';
 import { Mail, Phone, User, Award, Cake, Calendar, ArrowLeft } from 'lucide-react';
 import PortalName from '@/components/PortalName';
@@ -71,7 +72,7 @@ export default async function PublicProfilePage({ params }: { params: { id: stri
               </GradientText>
             </Link>
             <div className="flex gap-3 sm:gap-4 items-center">
-              <Link href="/committees" className="text-gray-700 hover:text-teal-700 text-sm font-medium hidden sm:inline">Wings</Link>
+              <Link href="/team" className="text-gray-700 hover:text-teal-700 text-sm font-medium hidden sm:inline">Wings</Link>
               <Link href="/events" className="text-gray-700 hover:text-teal-700 text-sm font-medium hidden sm:inline">Events</Link>
               {isLoggedIn ? (
                 <Link href="/dashboard" className="btn-gradient-blue text-white px-4 py-2 rounded-xl text-sm font-semibold">Dashboard</Link>
@@ -187,7 +188,7 @@ export default async function PublicProfilePage({ params }: { params: { id: stri
                   {committeeMemberships.map((membership: any) => (
                     <Link
                       key={membership.id}
-                      href={`/committees/${membership.committee?.id}`}
+                      href={wingLink(membership.committee?.id)}
                       className="bg-gradient-to-r from-teal-50 to-sky-50 rounded-xl p-4 hover:shadow-lg transition border border-teal-100"
                     >
                       <h3 className="font-bold text-gray-900 mb-1">

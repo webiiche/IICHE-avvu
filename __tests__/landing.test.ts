@@ -29,7 +29,7 @@ describe('home page data', () => {
   });
 
   it('opens the right tab for old links to a part of the home page', () => {
-    expect(['#events', '#photos', '#people', '#about', '#games', '#gate', '#news', '#join'].map(tabForOldLink)).toEqual(['/events', '/photos', '/people', '/about', '/play', '/gate', '/news', '/join']);
+    expect(['#events', '#photos', '#team', '#people', '#about', '#games', '#gate', '#news', '#join'].map(tabForOldLink)).toEqual(['/events', '/photos', '/team', '/team', '/about', '/play', '/gate', '/news', '/join']);
     expect(tabForOldLink('#event-1f0c-22')).toBe('/events#event-1f0c-22');
     expect(['', '#home', '#content', '#event-', '#//evil.com'].map(tabForOldLink)).toEqual([null, null, null, null, null]);
   });

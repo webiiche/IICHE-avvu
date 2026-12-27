@@ -12,6 +12,6 @@ export async function POST() {
   const { data: profile } = await supabase.from('profiles').select('approved').eq('id', user.id).maybeSingle();
   if (!profile?.approved) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
-  for (const page of ['/', '/people', '/about']) revalidatePath(page);
+  for (const page of ['/', '/team', '/about']) revalidatePath(page);
   return NextResponse.json({ ok: true });
 }

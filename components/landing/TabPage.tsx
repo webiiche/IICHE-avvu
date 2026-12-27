@@ -14,7 +14,7 @@ type Tab = Exclude<TabId, 'home'>;
 const LIQUID: Record<Tab, string[]> = {
   events: ['#7a0c36', '#e5243b', '#e8590c', '#b0157a', '#ffb01f'],
   photos: ['#0b2f86', '#0b7fd6', '#6d1fd6', '#e0218a', '#ffb01f'],
-  people: ['#4a0a7a', '#8a22d8', '#e0218a', '#e5243b', '#ffd43b'],
+  team: ['#4a0a7a', '#8a22d8', '#e0218a', '#e5243b', '#ffd43b'],
   about: ['#083a7a', '#0a86b8', '#4338ca', '#0b7fd6', '#ff8a1f'],
   games: ['#1b1470', '#1d6fd8', '#6d28d9', '#e01e5a', '#ffd43b'],
   gate: ['#1c0f5c', '#4338ca', '#8a22d8', '#0b7fd6', '#ff8a1f'],

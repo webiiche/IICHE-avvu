@@ -9,12 +9,12 @@ import team from '@/public/team.jpg';
 // Made once every five minutes and shared by all visitors, so the database is not asked for each of them.
 export const revalidate = 300;
 
-export const metadata: Metadata = { title: 'People | AIChE and IIChE AVVU SC', description: 'The office bearers and wings that run our student chapter.' };
+export const metadata: Metadata = { title: 'Team | AIChE and IIChE AVVU SC', description: 'The office bearers and wings that run our student chapter.' };
 
-export default async function PeoplePage() {
+export default async function TeamPage() {
   const data = await loadLanding();
   return (
-    <TabPage tab="people" title="The people">
+    <TabPage tab="team" title="Our team">
       <Image src={team} alt="Members of the student chapter with faculty in a seminar hall" className="lp-team" sizes="(max-width: 1272px) 100vw, 1240px" placeholder="blur" priority />
       {data.office.length > 0 && (
         <>

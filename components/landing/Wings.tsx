@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Portrait from '@/components/landing/Portrait';
 import type { LandingWing } from '@/lib/landing';
 import { wingSymbol } from '@/lib/wing-elements';
@@ -11,10 +11,25 @@ const COLOURS = ['#ff5a6e', '#f97316', '#facc15', '#ff8fc7', '#4fd8e8', '#38a3f5
 export default function Wings({ wings }: { wings: LandingWing[] }) {
   const [open, setOpen] = useState(wings[0]?.id);
   const wing = wings.find((item) => item.id === open);
+  const box = useRef<HTMLDivElement>(null);
+
+  // The portal links to one wing, as "/team#wing-…": show that wing.
+  useEffect(() => {
+    const show = () => {
+      const id = window.location.hash.replace('#wing-', '');
+      if (!wings.some((item) => item.id === id)) return;
+      setOpen(id);
+      box.current?.scrollIntoView({ block: 'start' });
+    };
+    show();
+    window.addEventListener('hashchange', show);
+    return () => window.removeEventListener('hashchange', show);
+  }, [wings]);
+
   const colour = (i: number) => COLOURS[i % COLOURS.length];
 
   return (
-    <>
+    <div id="wings" ref={box} className="lp-wings">
       <div className="lp-table">
         {wings.map((item, i) => (
           <button key={item.id} type="button" aria-pressed={item.id === open} aria-controls="wing-members" onClick={() => setOpen(item.id)} className="lp-element" style={{ background: colour(i) }}>
@@ -39,6 +54,6 @@ export default function Wings({ wings }: { wings: LandingWing[] }) {
           {!wing.members.length && <p>Members will be added soon.</p>}
         </div>
       )}
-    </>
+    </div>
   );
 }

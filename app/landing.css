@@ -28,7 +28,7 @@
 .lp.is-photos {
   --page: linear-gradient(165deg, #0b5fc0, #4338ca 45%, #8a1fa8 80%, #4a0a5a);
 }
-.lp.is-people {
+.lp.is-team {
   --page: linear-gradient(165deg, #6d1fd6, #b0157a 45%, #c91f3a 75%, #5a0a3a);
 }
 .lp.is-about {
@@ -856,7 +856,7 @@ main.lp-section {
   margin-top: 8px;
 }
 
-/* People */
+/* Team */
 .lp-team {
   width: 100%;
   height: auto;
@@ -940,6 +940,9 @@ main.lp-section {
   font-weight: 700;
   line-height: 1.25;
   overflow-wrap: anywhere;
+}
+.lp-wings {
+  scroll-margin-top: 20px;
 }
 .lp-wing {
   margin-top: 16px;

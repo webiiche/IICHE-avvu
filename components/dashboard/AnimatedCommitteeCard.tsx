@@ -2,6 +2,7 @@
 
 import { motion } from 'framer-motion';
 import Link from 'next/link';
+import { wingLink } from '@/lib/landing-tabs';
 
 const ACCENT_COLORS = [
     'from-blue-400 to-indigo-500',
@@ -30,7 +31,7 @@ export default function AnimatedCommitteeCard({ committee, index }: AnimatedComm
             whileHover={{ y: -5, scale: 1.03, transition: { duration: 0.2 } }}
         >
             <Link
-                href={`/committees/${committee.id}`}
+                href={wingLink(committee.id)}
                 className="group block glass rounded-2xl p-5 hover:shadow-xl transition-all duration-300 relative overflow-hidden h-full min-h-[120px]"
             >
                 {/* Top gradient accent bar */}
