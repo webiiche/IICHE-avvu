@@ -909,6 +909,11 @@ export default function KickoffControlPage() {
     phase?: KickoffTimerPhase,
   ) => {
     if (!activeMatch) return;
+    const current = matches.find((m) => m.id === activeMatch.id) || activeMatch;
+    if (current.completed && (action === 'start' || action === 'resume')) {
+      toast.error('This match is already finished. To reopen it, use "Jump to" and pick a phase.');
+      return;
+    }
     setOfficialBusy(true);
     try {
       const { error } = await (supabase as any).rpc('kickoff_timer_control', {
