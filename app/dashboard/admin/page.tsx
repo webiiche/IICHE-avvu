@@ -80,6 +80,7 @@ export default async function AdminDashboard() {
           <AdminCard href="/dashboard/workflow-config" icon={<Settings />} title="Workflow Config" desc="Configure approval workflows" color="indigo" />
           <AdminCard href="/dashboard/kickoff" icon={<Trophy />} title="Kickoff Control" desc="Tournament management" color="green" />
           <AdminCard href="/dashboard/smashoff" icon={<Trophy />} title="Smash Off Control" desc="Badminton tournament management" color="blue" />
+          <AdminCard page href="/dashboard/admin/reports" icon={<FileText />} title="Event Reports" desc="Kick Off and Smash Off reports, ready to print" color="orange" />
           <AdminCard href="/dashboard/admin/gifts" icon={<Gift />} title="Gift messages" desc="Christmas gift messages, with sender and receiver" color="pink" />
         </div>
 
@@ -136,7 +137,9 @@ function StatCard({ icon, title, value, color }: any) {
   );
 }
 
-function AdminCard({ href, icon, title, desc, color }: any) {
+function AdminCard({ href, icon, title, desc, color, page }: any) {
+  // The reports are a page outside the portal's layout, so they need a normal link.
+  const Tag: any = page ? 'a' : Link;
   const colors: any = {
     blue: 'from-blue-600 to-blue-700',
     green: 'from-green-600 to-green-700',
@@ -152,10 +155,10 @@ function AdminCard({ href, icon, title, desc, color }: any) {
   };
 
   return (
-    <Link href={href} className={`bg-gradient-to-r ${colors[color]} text-white rounded-2xl shadow-lg p-6 hover:shadow-xl hover:scale-[1.02] transition-all group`}>
+    <Tag href={href} className={`bg-gradient-to-r ${colors[color]} text-white rounded-2xl shadow-lg p-6 hover:shadow-xl hover:scale-[1.02] transition-all group`}>
       <div className="mb-4 group-hover:scale-110 transition">{icon}</div>
       <h3 className="text-xl font-bold mb-2">{title}</h3>
       <p className="text-white/80 text-sm">{desc}</p>
-    </Link>
+    </Tag>
   );
 }
