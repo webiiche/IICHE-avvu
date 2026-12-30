@@ -1,30 +1,23 @@
 import { edit, esc } from './format';
+import { REPORTS, reportLabel, type Report } from './list';
 
-export const REPORTS = [
-  { id: 'kickoff', sport: 'Kick Off', full: false },
-  { id: 'kickoff-full', sport: 'Kick Off', full: true },
-  { id: 'smashoff', sport: 'Smash Off', full: false },
-  { id: 'smashoff-full', sport: 'Smash Off', full: true },
-] as const;
-export type Report = (typeof REPORTS)[number];
 export type ReportParts = { name: string; parts: [title: string, html: string][]; conclusion?: string };
 
 export const ORGANISERS = '<ul><li>IIChE and AIChE AVVU Student Chapters</li><li>Aagneya Club</li></ul>';
 const PHOTOS = `<div class="photos">${[1, 2, 3, 4]
   .map((n) => `<figure><label><input type="file" accept="image/*" data-photo><span>Add photo ${n}</span><img alt="" hidden></label>${edit(`cap${n}`, '', 'figcaption')}</figure>`)
   .join('')}</div>`;
-const label = (r: Report) => `${r.sport}: ${r.full ? 'with matches and results' : 'without matches'}`;
 
 /** A page of its own, outside the portal's layout, so it prints as a clean A4 document. */
 export function reportPage(report: Report, content: ReportParts | null) {
-  const nav = REPORTS.map((r) => `<a href="?report=${r.id}"${r.id === report.id ? ' aria-current="page"' : ''}>${label(r)}</a>`).join('');
+  const nav = REPORTS.map((r) => `<a href="?report=${r.id}"${r.id === report.id ? ' aria-current="page"' : ''}>${reportLabel(r)}</a>`).join('');
   const all = content ? [...content.parts, ['Photographs', PHOTOS], ...(content.conclusion ? [['Conclusion', content.conclusion]] : [])] : [];
   const body = content
     ? `<header class="top"><div class="logos"><img src="/report-logos/iiche.png" alt="IIChE AVVU Student Chapter"><img src="/aiche-mark.svg" alt="AIChE"><img src="/report-logos/aagneya.png" alt="Aagneya Club"></div>
 <h1>${esc(content.name)}</h1><p class="sub">Event report${report.full ? ' with matches and results' : ''}</p></header>${all.map(([title, html], i) => `<section><h2>${i + 1}. ${title}</h2>${html}</section>`).join('')}`
     : '<p role="alert">The match results could not be loaded from the Kick Off website. Refresh to try again.</p>';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(content?.name ?? report.sport)} report${report.full ? ' with matches and results' : ''}</title><style>${CSS}</style></head>
-<body data-kind="${report.id}"><nav class="bar"><a href="/dashboard/admin">← Admin Panel</a>${nav}${content ? '<button type="button" id="print">Print or save as PDF</button><p>Click the description, conclusion or a caption to change it. Click a photo box to add a photo. Add photos last: a refresh removes them.</p>' : ''}</nav><main class="sheet">${body}</main>${content ? `<script>${SCRIPT}</script>` : ''}</body></html>`;
+<body data-kind="${report.id}"><nav class="bar"><a href="/dashboard/documents">← Documents</a>${nav}${content ? '<button type="button" id="print">Print or save as PDF</button><p>Click the description, conclusion or a caption to change it. Click a photo box to add a photo. Add photos last: a refresh removes them.</p><p>The results here update by themselves from the website. <span id="checked" role="status"></span></p>' : ''}</nav><main class="sheet">${body}</main>${content ? `<script>${SCRIPT}</script>` : ''}</body></html>`;
 }
 
 const CSS = `
@@ -73,16 +66,47 @@ figcaption{font-size:9.5pt;color:var(--soft);min-height:1.5em}
 
 const SCRIPT = `
 // Typed text is kept in this browser, so a refresh with new results does not lose it. Photos are not kept.
-const kind = document.body.dataset.kind;
-for (const el of document.querySelectorAll('.edit')) {
-  const key = "event-report:" + kind + ":" + el.dataset.id;
-  const saved = localStorage.getItem(key);
-  if (saved !== null) el.textContent = saved;
-  el.addEventListener('input', () => {
-    if (el.textContent.trim()) localStorage.setItem(key, el.innerText);
-    else { localStorage.removeItem(key); el.textContent = ''; }
-  });
+const keyOf = (el) => "event-report:" + document.body.dataset.kind + ":" + el.dataset.id;
+const showTyped = (box) => {
+  for (const el of box.querySelectorAll('.edit')) {
+    const saved = localStorage.getItem(keyOf(el));
+    if (saved !== null) el.textContent = saved;
+  }
+};
+document.addEventListener('input', (e) => {
+  const el = e.target.closest('.edit');
+  if (!el) return;
+  if (el.textContent.trim()) localStorage.setItem(keyOf(el), el.innerText);
+  else { localStorage.removeItem(keyOf(el)); el.textContent = ''; }
+});
+
+// New results replace only the parts that changed: never the photos, nor a part someone is typing in.
+const PARTS = '.sheet > header, .sheet > section:not(:has(.photos))';
+const parts = [...document.querySelectorAll(PARTS)];
+const shown = parts.map((p) => p.innerHTML);
+showTyped(document);
+const note = () => { document.querySelector('#checked').textContent = 'Last checked ' + new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }).toUpperCase() + '.'; };
+note();
+let checking = false;
+async function check() {
+  if (checking || document.hidden) return;
+  checking = true;
+  try {
+    const res = await fetch(location.href, { cache: 'no-store' });
+    if (!res.ok || res.redirected) return;
+    const fresh = [...new DOMParser().parseFromString(await res.text(), 'text/html').querySelectorAll(PARTS)];
+    if (fresh.length !== parts.length) return;
+    fresh.forEach((p, i) => {
+      if (p.innerHTML === shown[i] || parts[i].contains(document.activeElement)) return;
+      shown[i] = parts[i].innerHTML = p.innerHTML;
+      showTyped(parts[i]);
+    });
+    note();
+  } catch {} finally { checking = false; }
 }
+document.addEventListener('visibilitychange', check);
+setInterval(check, 60000);
+
 for (const input of document.querySelectorAll('[data-photo]')) {
   input.addEventListener('change', () => {
     const file = input.files[0];

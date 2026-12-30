@@ -80,7 +80,7 @@ export default async function AdminDashboard() {
           <AdminCard href="/dashboard/workflow-config" icon={<Settings />} title="Workflow Config" desc="Configure approval workflows" color="indigo" />
           <AdminCard href="/dashboard/kickoff" icon={<Trophy />} title="Kickoff Control" desc="Tournament management" color="green" />
           <AdminCard href="/dashboard/smashoff" icon={<Trophy />} title="Smash Off Control" desc="Badminton tournament management" color="blue" />
-          <AdminCard page href="/dashboard/admin/reports" icon={<FileText />} title="Event Reports" desc="Kick Off and Smash Off reports, ready to print" color="orange" />
+          <AdminCard page href="/dashboard/documents/sports-report" icon={<FileText />} title="Event Reports" desc="Kick Off and Smash Off reports, ready to print" color="orange" />
           <AdminCard href="/dashboard/admin/gifts" icon={<Gift />} title="Gift messages" desc="Christmas gift messages, with sender and receiver" color="pink" />
         </div>
 

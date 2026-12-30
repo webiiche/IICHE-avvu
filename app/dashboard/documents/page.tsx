@@ -24,6 +24,8 @@ import {
 import { isCurrentOfficePost } from '@/lib/user-approval';
 import { onedriveOpenTargets, type OnedriveAccess } from '@/lib/onedrive-libraries';
 import { recallPage, rememberPage } from '@/lib/page-memory';
+import { isDemoEmail } from '@/lib/demo';
+import { isSportsEvent, REPORTS, reportLabel, reportUrl } from '@/lib/event-reports/list';
 
 type CommitteeRow = { id: string; name: string; active?: boolean | null };
 type EventRow = { id: string; title: string; committee_id?: string | null };
@@ -77,6 +79,7 @@ export default function DocumentsPage() {
   const [pageLoading, setPageLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [driveAccess, setDriveAccess] = useState<OnedriveAccess | null>(null);
+  const [seesReports, setSeesReports] = useState(false);
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
 
@@ -90,6 +93,11 @@ export default function DocumentsPage() {
   );
   const openFolder = useMemo(() => folders.find((f) => f.id === openFolderId) || null, [folders, openFolderId]);
   const openEvent = useMemo(() => events.find((e) => e.id === openEventId) || null, [events, openEventId]);
+  // Kick Off and Smash Off reports are made fresh from their website, so they are links here, not stored files.
+  const reportsEventId = useMemo(
+    () => (seesReports && events.find((e) => isSportsEvent(e.title))?.id) || null,
+    [seesReports, events],
+  );
   const viewingEventLibrary = Boolean(openEventId && !openCommitteeId);
   const canUpload = viewingEventLibrary
     ? userCommitteeIds.length > 0
@@ -110,7 +118,7 @@ export default function DocumentsPage() {
   const eventLibraryFolders = useMemo(() => {
     const map = new Map<string, { id: string; title: string; count: number }>();
     for (const ev of events) {
-      map.set(ev.id, { id: ev.id, title: ev.title || 'Event', count: 0 });
+      map.set(ev.id, { id: ev.id, title: ev.title || 'Event', count: ev.id === reportsEventId ? REPORTS.length : 0 });
     }
     for (const d of documents) {
       const eid = linkedEventId(d);
@@ -120,7 +128,7 @@ export default function DocumentsPage() {
       map.set(eid, { id: eid, title, count: (existing?.count || 0) + 1 });
     }
     return [...map.values()].filter((e) => e.count > 0).sort((a, b) => a.title.localeCompare(b.title));
-  }, [documents, events]);
+  }, [documents, events, reportsEventId]);
 
   const childFolders = useMemo(
     () =>
@@ -223,6 +231,7 @@ export default function DocumentsPage() {
       const memberships = (userComs || []) as { committee_id: string; committees?: { name?: string | null } | { name?: string | null }[] | null }[];
       setUserCommitteeIds(memberships.map((c) => c.committee_id));
       setCommittees(allComs || []);
+      setSeesReports(!isDemoEmail(user.email));
       const committeeNames = memberships
         .map((row) => {
           const joined = row.committees;
@@ -372,6 +381,7 @@ export default function DocumentsPage() {
     }
   }
 
+  const showsReports = viewingEventLibrary && openEventId === reportsEventId;
   const openEventTitle =
     openEvent?.title ||
     eventLibraryFolders.find((e) => e.id === openEventId)?.title ||
@@ -648,6 +658,30 @@ export default function DocumentsPage() {
               )}
 
               <div className="space-y-3">
+                {showsReports &&
+                  REPORTS.map((r) => (
+                    <div key={r.id} className="premium-card rounded-xl p-4 hover:shadow-lg transition">
+                      <div className="flex justify-between items-start gap-3 flex-wrap">
+                        <div className="flex-1 min-w-0">
+                          <h3 className="font-bold flex items-center gap-2 flex-wrap">
+                            <FileText className="w-5 h-5 text-teal-600 shrink-0" />
+                            <span>{reportLabel(r)}</span>
+                            <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-100">
+                              Event report
+                            </span>
+                          </h3>
+                          <p className="text-xs text-gray-500 mt-2">Always shows the latest results from the website.</p>
+                        </div>
+                        <a
+                          href={reportUrl(r)}
+                          target="_blank"
+                          className="btn-gradient-blue px-4 py-2 rounded-xl flex items-center gap-2 text-sm shrink-0"
+                        >
+                          <ExternalLink className="w-4 h-4" /> Open report
+                        </a>
+                      </div>
+                    </div>
+                  ))}
                 {visibleDocs.map((doc) => {
                   const isReport = isEventReportDocument(doc);
                   const isAttendance = isAttendanceReportDocument(doc);
@@ -724,7 +758,7 @@ export default function DocumentsPage() {
                     </div>
                   );
                 })}
-                {visibleDocs.length === 0 && childFolders.length === 0 && (
+                {!showsReports && visibleDocs.length === 0 && childFolders.length === 0 && (
                   <p className="text-gray-400 text-center py-8">
                     {canUpload ? 'This folder is empty. Upload a file or create a subfolder.' : 'No documents in this folder yet.'}
                   </p>

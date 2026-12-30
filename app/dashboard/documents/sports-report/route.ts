@@ -1,16 +1,30 @@
 import { NextResponse } from 'next/server';
-import { requirePortalAdmin } from '@/lib/require-admin';
+import { createClient } from '@/lib/supabase/server';
+import { isPortalAdmin } from '@/lib/permissions';
+import { isDemoEmail } from '@/lib/demo';
 import { readSportsBundle } from '@/lib/event-reports/data';
 import { kickoffReport, type KickoffBundle } from '@/lib/event-reports/kickoff';
 import { smashoffReport, type SmashoffBundle } from '@/lib/event-reports/smashoff';
-import { REPORTS, reportPage, type ReportParts } from '@/lib/event-reports/page';
+import { REPORTS } from '@/lib/event-reports/list';
+import { reportPage, type ReportParts } from '@/lib/event-reports/page';
 
 export const dynamic = 'force-dynamic';
 
-/** Kick Off and Smash Off event reports, made from the results on their website. Portal admins only. */
+/** Kick Off and Smash Off event reports, made from the results on their website. Approved portal members only. */
 export async function GET(request: Request) {
-  const denied = await requirePortalAdmin();
-  if (denied) return NextResponse.redirect(new URL(denied.status === 401 ? '/login' : '/dashboard', request.url));
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.redirect(new URL('/login', request.url));
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('approved, hiring_portal_only, is_admin, role')
+    .eq('id', user.id)
+    .maybeSingle();
+  // The demo login is open to anyone, so it does not count as a member.
+  const member = !isDemoEmail(user.email) && !profile?.hiring_portal_only && (profile?.approved === true || isPortalAdmin(profile));
+  if (!member) return NextResponse.redirect(new URL('/dashboard', request.url));
 
   const id = new URL(request.url).searchParams.get('report');
   const report = REPORTS.find((r) => r.id === id) ?? REPORTS[0];

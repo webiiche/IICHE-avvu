@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { kickoffReport, kickoffScore, summariseKickoff } from '@/lib/event-reports/kickoff';
 import { setScore, smashoffReport, summariseSmashoff } from '@/lib/event-reports/smashoff';
-import { reportPage, REPORTS } from '@/lib/event-reports/page';
+import { isSportsEvent, REPORTS } from '@/lib/event-reports/list';
+import { reportPage } from '@/lib/event-reports/page';
 
 const auth = vi.hoisted(() => ({ user: null as null | { id: string; email: string }, profile: null as null | Record<string, unknown> }));
 vi.mock('@/lib/supabase/server', () => ({
@@ -75,8 +76,13 @@ describe('Smash Off report', () => {
   });
 });
 
+it('finds the event folder the reports belong in', () => {
+  expect(["KICK OFF '26", 'Kick-Off ’26 & Smash-Off ’26', 'kickoff 2026'].every(isSportsEvent)).toBe(true);
+  expect(["KICK OFF '25", 'Kick Off meeting', 'Smash Off', null].some(isSportsEvent)).toBe(false);
+});
+
 describe('who can open the reports', () => {
-  const open = async (report = 'kickoff') => (await import('@/app/dashboard/admin/reports/route')).GET(new Request(`http://localhost/dashboard/admin/reports?report=${report}`));
+  const open = async (report = 'kickoff') => (await import('@/app/dashboard/documents/sports-report/route')).GET(new Request(`http://localhost/dashboard/documents/sports-report?report=${report}`));
   const read = vi.fn();
   beforeEach(() => {
     read.mockReset().mockImplementation(async (url: string) => Response.json(String(url).includes('smashoff') ? smashoff() : kickoff()));
@@ -84,8 +90,9 @@ describe('who can open the reports', () => {
   });
   it.each([
     ['a visitor', null, null, '/login'],
-    ['a member', { id: 'm', email: 'm@x.in' }, { is_admin: false, role: 'student' }, '/dashboard'],
-    ['faculty', { id: 'f', email: 'f@x.in' }, { is_admin: false, is_faculty: true, role: 'faculty' }, '/dashboard'],
+    ['someone not approved yet', { id: 'n', email: 'n@x.in' }, { approved: false, role: 'student' }, '/dashboard'],
+    ['a hiring applicant', { id: 'h', email: 'h@x.in' }, { approved: true, hiring_portal_only: true }, '/dashboard'],
+    ['the public demo login', { id: 'd', email: 'demo@iiche-avvu.local' }, { approved: true }, '/dashboard'],
   ])('sends %s away without reading anything', async (_who, user, profile, to) => {
     Object.assign(auth, { user, profile });
     const res = await open();
@@ -93,8 +100,8 @@ describe('who can open the reports', () => {
     expect(new URL(res.headers.get('location') as string).pathname).toBe(to);
     expect(read).not.toHaveBeenCalled();
   });
-  it('shows an admin each report, and says so when the results cannot be loaded', async () => {
-    Object.assign(auth, { user: { id: 'a', email: 'a@x.in' }, profile: { is_admin: true } });
+  it('shows any member each report, and says so when the results cannot be loaded', async () => {
+    Object.assign(auth, { user: { id: 'm', email: 'm@x.in' }, profile: { approved: true, role: 'student' } });
     for (const r of REPORTS) {
       const res = await open(r.id);
       expect(res.status).toBe(200);
