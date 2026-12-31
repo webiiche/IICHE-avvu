@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import FlaskMark from '@/components/landing/FlaskMark';
+import { danceNow } from '@/lib/portal-dance';
 import { PORTAL_OPENING_KEY as KEY, portalOpening, replayPortalDoors } from '@/lib/portal-opening';
 
 /**
@@ -61,7 +62,7 @@ function Lock() {
  * The opening of the portal: two steel doors with the two logos on their lock. A key goes in and
  * turns, the lock fills with pressure and spins, and the doors part. The portal loads behind it. It is made with CSS
  * only, so it always ends. It is shown each time someone opens the portal, also when
- * they are still logged in. A tap or a key ends it early.
+ * they are still logged in. A tap or a key ends it early. Then the page dances (lib/portal-dance.ts).
  */
 export default function PortalOpening() {
   /** Which showing this is. 0: none. */
@@ -111,7 +112,7 @@ export default function PortalOpening() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: SKIP }} />
-      <div key={run} ref={box} className={`portal-opening ${skipped ? 'is-skipped' : ''}`} onPointerDown={() => setSkipped(true)} aria-hidden>
+      <div key={run} ref={box} className={`portal-opening ${skipped ? 'is-skipped' : ''}`} onPointerDown={() => setSkipped(true)} onAnimationEnd={(e) => e.target === e.currentTarget && danceNow()} aria-hidden>
         <div className="po-door is-left">
           <span className="po-pipe" /><span className="po-bar" /><span className="po-bar" />
           <Lock />

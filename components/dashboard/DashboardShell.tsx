@@ -117,7 +117,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
     <SidebarContext.Provider value={controls}>
       {phoneOpen && <button type="button" className="fixed inset-0 z-[204] bg-black/60 md:hidden" onClick={controls.onClose} aria-label="Close menu" />}
       <AccountSidebar open={open} phoneOpen={phoneOpen} onClose={controls.onClose} onSearch={controls.onSearch} />
-      <div className={open ? 'md:pl-[4.75rem] transition-[padding] duration-200' : ''}>{children}</div>
+      <div data-dances className={open ? 'md:pl-[4.75rem] transition-[padding] duration-200' : ''}>{children}</div>
       {searching && <QuickSearch onClose={() => setSearching(false)} />}
     </SidebarContext.Provider>
   );

@@ -285,6 +285,8 @@ html[data-portal-theme='light'] .portal-gradient-text {
 .is-skipped .po-door { animation: poOpenNow 0.5s cubic-bezier(0.7, 0, 0.2, 1) forwards; }
 .is-skipped .po-key { display: none; }
 html[data-no-doors] .portal-opening { display: none; }
+/* The page sways after the doors (lib/portal-dance.ts). No scroll bar for the corners that go over the edge. */
+html[data-dancing] { overflow-x: clip; }
 @keyframes poGone { to { visibility: hidden; } }
 @keyframes poGoneNow { to { visibility: hidden; } }
 @keyframes poOpen { to { transform: translateX(var(--away)); } }
