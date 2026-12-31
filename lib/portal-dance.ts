@@ -16,24 +16,25 @@ export function danceAngles(width: number): number[] {
 
 /**
  * Sways everything marked with data-dances around the middle of the screen. A tap, a key or a scroll stops it, so
- * nobody has to wait for it. Each part turns by itself: turning the whole page would move what is fixed to the screen.
+ * nobody has to wait for it. Gives null when there is no dance, or else, at the end, whether it was stopped. Each part turns by itself: turning the whole page would move what is fixed to the screen.
  */
-export function danceNow() {
+export function danceNow(): Promise<boolean> | null {
   const root = document.documentElement;
-  if (document.hidden || root.hasAttribute('data-dancing') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (document.hidden || root.hasAttribute('data-dancing') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   const angles = danceAngles(window.innerWidth);
   const moves = [...document.querySelectorAll<HTMLElement>('[data-dances]')].map((part) => {
     const box = part.getBoundingClientRect();
     const transformOrigin = `${window.innerWidth / 2 - box.left}px ${window.innerHeight / 2 - box.top}px`;
     return part.animate(angles.map((a) => ({ transform: `rotate(${a}deg)`, transformOrigin, easing: 'ease-in-out' })), (angles.length - 1) * SWING_MS);
   });
-  if (!moves.length) return;
+  if (!moves.length) return null;
   root.setAttribute('data-dancing', '');
   const events = ['pointerdown', 'keydown', 'wheel'] as const;
   const stop = () => moves.forEach((move) => move.cancel());
   events.forEach((name) => window.addEventListener(name, stop, { passive: true }));
-  void Promise.allSettled(moves.map((move) => move.finished)).then(() => {
+  return Promise.allSettled(moves.map((move) => move.finished)).then((ends) => {
     root.removeAttribute('data-dancing');
     events.forEach((name) => window.removeEventListener(name, stop));
+    return ends.some((end) => end.status === 'rejected');
   });
 }

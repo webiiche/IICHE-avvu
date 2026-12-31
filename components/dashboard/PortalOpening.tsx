@@ -68,7 +68,16 @@ export default function PortalOpening() {
   /** Which showing this is. 0: none. */
   const [run, setRun] = useState(() => (portalOpening.played ? 0 : 1));
   const [skipped, setSkipped] = useState(false);
+  const [joke, setJoke] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+
+  const dance = () => {
+    const end = danceNow();
+    if (!end) return;
+    setJoke(true);
+    // A little longer than the dance, to finish reading.
+    void end.then((stopped) => window.setTimeout(() => setJoke(false), stopped ? 0 : 1800));
+  };
 
   useEffect(() => {
     portalOpening.played = true;
@@ -112,7 +121,7 @@ export default function PortalOpening() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: SKIP }} />
-      <div key={run} ref={box} className={`portal-opening ${skipped ? 'is-skipped' : ''}`} onPointerDown={() => setSkipped(true)} onAnimationEnd={(e) => e.target === e.currentTarget && danceNow()} aria-hidden>
+      <div key={run} ref={box} className={`portal-opening ${skipped ? 'is-skipped' : ''}`} onPointerDown={() => setSkipped(true)} onAnimationEnd={(e) => e.target === e.currentTarget && dance()} aria-hidden>
         <div className="po-door is-left">
           <span className="po-pipe" /><span className="po-bar" /><span className="po-bar" />
           <Lock />
@@ -135,6 +144,11 @@ export default function PortalOpening() {
         </div>
         {[12, 34, 58, 82].map((top) => <span key={top} className="po-steam" style={{ top: `${top}%` }} />)}
       </div>
+      {joke && (
+        <p className="po-joke" role="status">
+          Realizing it’s actually <strong>202<b>6</b>-202<b>7</b></strong> this year
+        </p>
+      )}
     </>
   );
 }
