@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { isDemoEmail } from '@/lib/demo';
 import { isPortalAdmin } from '@/lib/permissions';
-import { SURE_MATCH, findMatches, unitFace } from '@/lib/face-match';
-import { photoDriveReady, photoIndex, photoLink } from '@/lib/photo-drive';
+import { unitFace } from '@/lib/face-match';
+import { photoDriveReady, photoIndex } from '@/lib/photo-drive';
+import { photoResults } from '@/lib/photo-results';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -29,19 +30,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const photos = await photoIndex();
-    const results = findMatches(photos, face).map(({ photo, score }) => {
-      const copyName = `${photo.name.replace(/\.[^.]+$/, '')}.jpg`;
-      return {
-        id: photo.id,
-        name: photo.name,
-        folder: photo.folder,
-        sure: score >= SURE_MATCH,
-        thumb: photoLink(photo.thumb),
-        view: photoLink(photo.web),
-        copy: photoLink(photo.web, copyName),
-        original: photoLink(photo.id, photo.name),
-      };
-    });
+    const results = photoResults(photos, face);
     return NextResponse.json({ searched: photos.length, results }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[find-photos]', error instanceof Error ? error.message : error);

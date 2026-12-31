@@ -21,6 +21,18 @@ It adds a subfolder called `Photo finder files`. Do not delete or rename it. It 
    - `GOOGLE_DRIVE_KEY`: everything inside the JSON file
    - `PHOTO_DRIVE_FOLDER`: the folder link
 
+## 3. Links for guests (optional)
+
+Guests without a login can search the photos of one event with a code or QR code.
+
+1. In Supabase → SQL Editor, run `supabase/migrations/360_photo_search_links.sql`. It must say `on`. It only keeps the links and a count of searches, no photos or faces.
+2. Admins and the Multimedia wing open **Events → Find my photos → Links for guests**, choose the event folder and the last day, and download the QR code.
+3. Guests scan it, or type the code at `/photos/find` (the button on the website's Photos tab).
+
+Folders with K-12, school, children or kids in the name are never open to guests. **This goes by the name only**: check that every folder with children has such a name before you make a link. Members can still search those folders.
+A link can be turned off at any time. Photos a guest has already found stay open for up to two hours.
+Each browser can search 10 times an hour, and one Wi-Fi network 300 times.
+
 ## Later
 
 - New photos: add them to the folder and run the notebook again. Only the new ones are read. The portal shows them within 5 minutes.

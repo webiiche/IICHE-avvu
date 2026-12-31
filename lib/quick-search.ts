@@ -43,6 +43,7 @@ export const SEARCH_PAGES: SearchPage[] = [
   { href: '/dashboard/admin/committees', title: 'Edit Committees', hint: 'Wing details', words: 'wings', who: 'admin' },
   { href: '/dashboard/admin/events', title: 'Manage all events', hint: 'Edit or delete events', words: 'admin', who: 'admin' },
   { href: '/dashboard/admin/slideshow', title: 'Homepage photos', hint: 'Slideshow on the website', words: 'images pictures media landing', who: 'media' },
+  { href: '/dashboard/find-photos/links', title: 'Guest photo links', hint: 'QR codes for guests to find their photos', words: 'selfie share event code', who: 'media' },
   { href: '/dashboard/admin/logo', title: 'Logo Management', hint: 'Portal logo', words: 'icon', who: 'admin' },
   { href: '/dashboard/admin/gifts', title: 'Gift messages', hint: 'Christmas gift messages', words: 'christmas', who: 'admin' },
   { href: '/dashboard/kickoff', title: 'Kickoff Control', hint: 'Manage the football tournament', words: 'referee', who: 'admin' },

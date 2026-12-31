@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, Download, Loader2, RotateCcw, X } from 'lucide-react';
 import { downloadEventPhotos } from '@/lib/event-photo-share';
+import type { FoundPhoto as Photo } from '@/lib/photo-results';
 import { SelfieError, faceFromPicture, loadFaceModels } from '@/lib/selfie-face';
 
-type Photo = { id: string; name: string; folder: string; sure: boolean; thumb: string; view: string; copy: string; original: string };
 type Step = 'start' | 'camera' | 'searching' | 'done';
 
 const MAIN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60';
@@ -33,7 +33,9 @@ function Grid({ photos, onOpen }: { photos: Photo[]; onOpen: (photo: Photo) => v
   );
 }
 
-export default function PhotoFinder() {
+/** Members search all photos. A guest gives an event code and searches only that event. */
+export default function PhotoFinder({ guest }: { guest?: { code: string; event: string } }) {
+  const [own, setOwn] = useState(!guest);
   const [step, setStep] = useState<Step>('start');
   const [problem, setProblem] = useState('');
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -105,7 +107,7 @@ export default function PhotoFinder() {
     setStep('searching');
     try {
       const face = await faceFromPicture(shot, shot.width, shot.height);
-      const res = await fetch('/api/find-photos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ face }) });
+      const res = await fetch(guest ? '/api/find-photos/guest' : '/api/find-photos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(guest ? { face, code: guest.code, own } : { face }) });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data) throw new SelfieError(data?.error || 'The search did not work. Please try again.');
       setPhotos(data.results);
@@ -194,10 +196,16 @@ export default function PhotoFinder() {
     <section className="premium-panel mx-auto max-w-lg rounded-2xl p-5 text-center">
       {step === 'start' && (
         <>
-          <h2 className="text-lg font-bold text-gray-900">Find the event photos you are in</h2>
+          <h2 className="text-lg font-bold text-gray-900">{guest ? `Find your photos from ${guest.event}` : 'Find the event photos you are in'}</h2>
           <p className="mt-2 text-sm text-gray-700">Take a selfie. It stays on your device: only numbers that describe your face are sent for the search, and they are not saved.</p>
           {problem && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800">{problem}</p>}
-          <button type="button" className={`${MAIN} mt-5`} onClick={startCamera}><Camera className="h-4 w-4" aria-hidden /> {problem ? 'Try again' : 'Open camera'}</button>
+          {guest && (
+            <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-left text-sm font-medium text-gray-900">
+              <input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} className="h-5 w-5 shrink-0 accent-indigo-600" />
+              I am searching for myself, and I agree that my face is compared with the photos of this event.
+            </label>
+          )}
+          <button type="button" className={`${MAIN} mt-5`} onClick={startCamera} disabled={!own}><Camera className="h-4 w-4" aria-hidden /> {problem ? 'Try again' : 'Open camera'}</button>
         </>
       )}
       {step === 'camera' && (
