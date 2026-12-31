@@ -44,6 +44,14 @@ export default function EventsHubPage() {
             iconColor="emerald-600"
             index={3}
           />
+          <AnimatedDashboardCard
+            href="/dashboard/find-photos"
+            iconName="Camera"
+            title="Find my photos"
+            description="Take a selfie to find the event photos you are in"
+            iconColor="indigo-600"
+            index={4}
+          />
           <EventControlCards />
         </div>
       </main>

@@ -19,6 +19,7 @@ export default async function PhotosPage() {
   ];
   return (
     <TabPage tab="photos" title="In pictures">
+      <p className="lp-intro">Were you at one of our events? <a href="/photos/find" className="lp-button">Find my photos</a></p>
       {pictures.length > 0 ? <Photos pictures={pictures} /> : <p className="lp-intro">Photos will be added soon.</p>}
     </TabPage>
   );
