@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/copy-face-runtime.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-face-runtime.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
@@ -25,6 +27,7 @@
     "nanoid": "^5.1.7",
     "next": "^14.2.18",
     "nodemailer": "^10.6.1",
+    "onnxruntime-web": "^1.31.1",
     "qrcode": "^1.5.4",
     "razorpay": "^2.9.8",
     "react": "^18.3.1",

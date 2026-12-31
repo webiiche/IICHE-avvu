@@ -21,6 +21,7 @@ export const SEARCH_PAGES: SearchPage[] = [
   { href: '/dashboard/events', title: 'Events', hint: 'Every event page in one place', words: 'programs' },
   { href: '/events', title: 'All Events', hint: 'Public list of events', words: 'upcoming register share' },
   { href: '/dashboard/past-events', title: 'Past Events', hint: 'Completed events', words: 'photos history' },
+  { href: '/dashboard/find-photos', title: 'Find my photos', hint: 'Search event photos with a selfie', words: 'face pictures images gallery' },
   { href: '/dashboard/propose-event', title: 'Propose an event', hint: 'Send a new event for approval', words: 'proposal new add create' },
   { href: '/dashboard/proposals', title: 'Event Proposals', hint: 'Review and approve', words: 'pending approval' },
   { href: '/dashboard/tasks', title: 'Tasks', hint: 'Work for your wing', words: 'todo assign deadline' },

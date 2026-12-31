@@ -3,12 +3,12 @@
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import {
-    Users, Calendar, Trophy, DollarSign, Crown, Send, MessageSquare, CheckCircle, FileText
+    Users, Calendar, Trophy, DollarSign, Crown, Send, MessageSquare, CheckCircle, FileText, Camera
 } from 'lucide-react';
 import { motionTokens } from '@/lib/ui/motion';
 
 const iconMap = {
-    Users, Calendar, Trophy, DollarSign, Crown, Send, MessageSquare, CheckCircle, FileText
+    Users, Calendar, Trophy, DollarSign, Crown, Send, MessageSquare, CheckCircle, FileText, Camera
 }; const GRADIENT_MAP: Record<string, string> = {
     'blue-600': 'from-blue-500 to-indigo-600',
     'green-600': 'from-emerald-500 to-teal-600',
