@@ -8,6 +8,7 @@ The photos, their small copies and the face index all stay in one Google Drive f
 1. Make one Google Drive folder for all events, such as `Event photos`, and put each event's folder inside it. Guest links open one of these inner folders, so photos lying directly in the outer folder cannot be shared with guests.
 2. Open `tools/photo-finder.ipynb` in [Google Colab](https://colab.research.google.com) (File → Open notebook → GitHub, or Upload).
 3. Paste the folder link, press play, and sign in with the Google account that owns the folder.
+   If the photos belong to someone else, make your own `Event photos` folder, put a shortcut to their folder in it, and use the link of your folder. The portal must be able to open their folder too: keep it open to anyone with the link, or have the owner share it with the service account below.
 4. Keep the tab open until it says **Finished**. If it stops, press play again and it continues.
 
 It adds a subfolder called `Photo finder files`. Do not delete or rename it. It needs a few GB of free Drive space.
