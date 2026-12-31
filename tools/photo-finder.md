@@ -5,7 +5,7 @@ The photos, their small copies and the face index all stay in one Google Drive f
 
 ## 1. Read the photos (Google Colab, free)
 
-1. Put all event photos in one Google Drive folder. Subfolders are fine; their names are shown with the photos.
+1. Make one Google Drive folder for all events, such as `Event photos`, and put each event's folder inside it. Guest links open one of these inner folders, so photos lying directly in the outer folder cannot be shared with guests.
 2. Open `tools/photo-finder.ipynb` in [Google Colab](https://colab.research.google.com) (File → Open notebook → GitHub, or Upload).
 3. Paste the folder link, press play, and sign in with the Google account that owns the folder.
 4. Keep the tab open until it says **Finished**. If it stops, press play again and it continues.

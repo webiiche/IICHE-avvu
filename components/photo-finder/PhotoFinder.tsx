@@ -8,6 +8,9 @@ import { SelfieError, faceFromPicture, loadFaceModels } from '@/lib/selfie-face'
 
 type Step = 'start' | 'camera' | 'searching' | 'done';
 
+/** Files straight from the camera, which phones cannot open. */
+const RAW = /\.(nef|cr2|cr3|arw|dng|raf|orf|rw2)$/i;
+
 const MAIN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60';
 const PLAIN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-60';
 
@@ -184,7 +187,7 @@ export default function PhotoFinder({ guest }: { guest?: { code: string; event: 
             <img src={open.view} alt={open.name} className="mx-auto max-h-[70vh] w-auto max-w-full rounded-lg object-contain" />
             <div className="mt-3 flex flex-wrap gap-2">
               <a href={open.copy} download className={MAIN}><Download className="h-4 w-4" aria-hidden /> Download</a>
-              <a href={open.original} download className="inline-flex min-h-11 items-center rounded-xl border border-white/40 px-4 text-sm font-semibold hover:bg-white/10">Full-size original</a>
+              <a href={open.original} download className="inline-flex min-h-11 items-center rounded-xl border border-white/40 px-4 text-sm font-semibold hover:bg-white/10">Full-size original{RAW.test(open.name) && ' (camera file, for a computer)'}</a>
             </div>
           </dialog>
         )}
