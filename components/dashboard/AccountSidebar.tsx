@@ -69,7 +69,7 @@ export default function AccountSidebar({
   if (!open && !phoneOpen) return null;
 
   return (
-    <aside className={`${phoneOpen ? 'flex' : 'hidden'} ${open ? 'md:flex' : 'md:hidden'} fixed top-0 left-0 z-[205] md:z-[60] h-dvh w-[4.75rem] flex-col items-center gap-1 border-r border-white/40 premium-panel px-1.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3`}>
+    <aside data-dances className={`${phoneOpen ? 'flex' : 'hidden'} ${open ? 'md:flex' : 'md:hidden'} fixed top-0 left-0 z-[205] md:z-[60] h-dvh w-[4.75rem] flex-col items-center gap-1 border-r border-white/40 premium-panel px-1.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3`}>
       <button
         type="button"
         onClick={onClose}
