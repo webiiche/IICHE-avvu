@@ -11,13 +11,13 @@ type Team = { id: string; name: string; approved: boolean; group_name: string | 
 export type KickoffBundle = {
   settings: {
     tournament_name: string; venue: string; start_date: string; end_date: string; playing_count: number; squad_limit: number;
-    half_duration_seconds: number; winner_team_id: string | null; runner_up_team_id: string | null;
+    half_duration_seconds: number; points_win?: number; points_draw?: number; points_loss?: number; winner_team_id: string | null; runner_up_team_id: string | null;
   };
   teams: Team[];
   matches: Match[];
 };
 
-const ROUNDS: Record<string, string> = { group: 'Group stage', quarterfinal: 'Quarter-final', semifinal: 'Semi-final', third_place: 'Third place', final: 'Final' };
+export const ROUNDS: Record<string, string> = { group: 'Group stage', quarterfinal: 'Quarter-final', semifinal: 'Semi-final', third_place: 'Third place', final: 'Final' };
 
 export function summariseKickoff({ settings, teams: all, matches: rows }: KickoffBundle) {
   const teams = all.filter((t) => t.approved);
@@ -73,6 +73,23 @@ export function summariseKickoff({ settings, teams: all, matches: rows }: Kickof
     bestDefence: defence.slice(0, 3),
     bestKeepers: keepers.filter((k) => k.cleanSheets === keepers[0].cleanSheets && k.conceded / k.matches === keepers[0].conceded / keepers[0].matches),
   };
+}
+
+/** The points table of each group. Level on points: goal difference, then goals scored. */
+export function kickoffTables({ settings, teams, matches }: KickoffBundle) {
+  const { points_win: win = 3, points_draw: draw = 1, points_loss: loss = 0 } = settings;
+  const rows = teams.filter((t) => t.approved && t.group_name).map((t) => {
+    const own = matches.filter((m) => m.completed && m.round === 'group' && (m.team1_id === t.id || m.team2_id === t.id));
+    const goals = own.map((m) => (m.team1_id === t.id ? [m.team1_score, m.team2_score] : [m.team2_score, m.team1_score]));
+    const won = goals.filter(([a, b]) => a > b).length;
+    const drawn = goals.filter(([a, b]) => a === b).length;
+    const scored = goals.reduce((n, [a]) => n + a, 0);
+    const conceded = goals.reduce((n, [, b]) => n + b, 0);
+    const lost = own.length - won - drawn;
+    return { id: t.id, name: t.name, group: t.group_name as string, played: own.length, won, drawn, lost, scored, conceded, points: won * win + drawn * draw + lost * loss };
+  });
+  rows.sort((a, b) => b.points - a.points || b.scored - b.conceded - (a.scored - a.conceded) || b.scored - a.scored || a.name.localeCompare(b.name));
+  return [...new Set(rows.map((r) => r.group))].sort().map((group) => ({ group, rows: rows.filter((r) => r.group === group) }));
 }
 
 export function kickoffScore(m: Match) {

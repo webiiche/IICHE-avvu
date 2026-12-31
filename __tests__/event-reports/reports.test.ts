@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { kickoffReport, kickoffScore, summariseKickoff } from '@/lib/event-reports/kickoff';
+import { kickoffReport, kickoffScore, kickoffTables, summariseKickoff } from '@/lib/event-reports/kickoff';
 import { setScore, smashoffReport, summariseSmashoff } from '@/lib/event-reports/smashoff';
 import { isSportsEvent, REPORTS } from '@/lib/event-reports/list';
 import { reportPage } from '@/lib/event-reports/page';
@@ -112,5 +112,19 @@ describe('who can open the reports', () => {
     const res = await open();
     expect(res.status).toBe(502);
     expect(await res.text()).toContain('could not be loaded');
+  });
+});
+
+describe('points tables', () => {
+  it('Kick Off: three points for a win and one for a draw, by goal difference, group matches only', () => {
+    const d = kickoff();
+    d.matches.push(K('g2', 'group', 'c', 'd', 3, 1, 'c'));
+    expect(kickoffTables(d).map((g) => [g.group, g.rows.map((r) => [r.name, r.played, r.won, r.drawn, r.lost, r.points])])).toEqual([
+      ['Group A', [['Team a', 1, 0, 1, 0, 1], ['Team b', 1, 0, 1, 0, 1]]],
+      ['Group B', [['Team c', 1, 1, 0, 0, 3], ['Team d', 1, 0, 0, 1, 0]]],
+    ]);
+  });
+  it('Smash Off: every match counts and the winner comes first', () => {
+    expect(summariseSmashoff(smashoff()).table.slice(0, 2).map((r) => [r.name, r.played, r.won, r.setsWon, r.setsLost, r.points])).toEqual([['Pa', 2, 2, 4, 0, 4], ['Pc', 3, 2, 4, 3, 4]]);
   });
 });

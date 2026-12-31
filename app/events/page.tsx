@@ -6,10 +6,9 @@ import ShareEvent from '@/components/events/ShareEvent';
 import EventDate from '@/components/landing/EventDate';
 import StartsIn from '@/components/landing/StartsIn';
 import TabPage from '@/components/landing/TabPage';
-import { getKickoffSiteUrl } from '@/lib/kickoff';
+import { isSportsEvent, KICKOFF_RESULTS, SMASHOFF_RESULTS } from '@/lib/event-reports/list';
 import { loadLanding, type LandingEvent } from '@/lib/landing';
 import { formatEventDays } from '@/lib/portal-date';
-import { SMASHOFF_SITE_URL } from '@/lib/smashoff';
 
 // Made once every five minutes and shared by all visitors, so the database is not asked for each of them.
 export const revalidate = 300;
@@ -17,7 +16,7 @@ export const revalidate = 300;
 export const metadata: Metadata = { title: 'Events | AIChE and IIChE AVVU SC', description: 'Talks, workshops, visits and sports by the chemical engineering student chapter of Amrita Vishwa Vidyapeetham, Coimbatore.' };
 
 function Upcoming({ event, next }: { event: LandingEvent; next: boolean }) {
-  const sports = /kick[\s-]*off/i.test(event.title);
+  const sports = isSportsEvent(event.title);
   return (
     <li id={`event-${event.id}`} className={`lp-event ${next ? 'is-next' : ''}`}>
       <EventDate event={event} />
@@ -28,8 +27,8 @@ function Upcoming({ event, next }: { event: LandingEvent; next: boolean }) {
         <p className="lp-facts">{[event.wing, event.location, event.fee, event.prize && `Prizes worth ${event.prize}`].filter(Boolean).join('  ·  ')}</p>
         <div className="lp-actions">
           {event.formId && <Link href={`/forms/${event.formId}`} className="lp-button is-strong">Register</Link>}
-          {sports && <a href={getKickoffSiteUrl()} className="lp-button">Kick Off scores</a>}
-          {sports && <a href={SMASHOFF_SITE_URL} className="lp-button">Smash Off scores</a>}
+          {sports && <Link href={KICKOFF_RESULTS} className="lp-button">Kick Off results</Link>}
+          {sports && <Link href={SMASHOFF_RESULTS} className="lp-button">Smash Off results</Link>}
           <ShareEvent id={event.id} title={event.title} when={formatEventDays(event.start, event.end)} location={event.location} className="lp-button" />
           <AddToCalendar path={`/events#event-${event.id}`} entry={{ id: event.id, title: event.title, start: event.start, end: event.end, duration: event.duration, location: event.location, details: event.about }} />
         </div>
@@ -53,7 +52,9 @@ export default async function EventsPage() {
           <h2 className="lp-small-heading">Past events</h2>
           <ul className="lp-past">
             {data.past.map((event) => (
-              <li key={event.id} id={`event-${event.id}`}><strong>{event.title}</strong><span>{formatEventDays(event.start, event.end)}</span></li>
+              <li key={event.id} id={`event-${event.id}`}><strong>{event.title}</strong><span>{formatEventDays(event.start, event.end)}</span>
+                {isSportsEvent(event.title) && <span className="lp-results-links"><Link href={KICKOFF_RESULTS}>Kick Off results</Link><Link href={SMASHOFF_RESULTS}>Smash Off results</Link></span>}
+              </li>
             ))}
           </ul>
         </>

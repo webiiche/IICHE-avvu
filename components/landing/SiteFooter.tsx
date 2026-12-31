@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import FlaskMark from '@/components/landing/FlaskMark';
-import { getKickoffSiteUrl } from '@/lib/kickoff';
-import { SMASHOFF_SITE_URL } from '@/lib/smashoff';
+import { KICKOFF_RESULTS, SMASHOFF_RESULTS } from '@/lib/event-reports/list';
 
 export const EMAIL = 'iiche@cb.amrita.edu';
 
@@ -27,8 +26,8 @@ export default function SiteFooter() {
         <Link href="/play">Games</Link>
         <Link href="/gate">GATE practice</Link>
         <Link href="/news">News</Link>
-        <a href={getKickoffSiteUrl()}>Kick Off</a>
-        <a href={SMASHOFF_SITE_URL}>Smash Off</a>
+        <Link href={KICKOFF_RESULTS}>Kick Off</Link>
+        <Link href={SMASHOFF_RESULTS}>Smash Off</Link>
         <Link href="/login">Member login</Link>
       </nav>
     </footer>
