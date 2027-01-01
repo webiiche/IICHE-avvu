@@ -1,5 +1,10 @@
 /** The page sways like the "6 7" hands: one side up, the other side down. Shown when the doors of the portal have opened. */
 
+/** The joke ends with 2 January 2027 (IST). */
+const LAST_MOMENT = Date.parse('2027-01-03T00:00:00+05:30');
+
+export const isDanceTime = (now: number = Date.now()) => now < LAST_MOMENT;
+
 const SWINGS = 8;
 const SWING_MS = 400;
 
@@ -20,7 +25,7 @@ export function danceAngles(width: number): number[] {
  */
 export function danceNow(): Promise<boolean> | null {
   const root = document.documentElement;
-  if (document.hidden || root.hasAttribute('data-dancing') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  if (!isDanceTime() || document.hidden || root.hasAttribute('data-dancing') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   const angles = danceAngles(window.innerWidth);
   const moves = [...document.querySelectorAll<HTMLElement>('[data-dances]')].map((part) => {
     const box = part.getBoundingClientRect();
