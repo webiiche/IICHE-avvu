@@ -70,7 +70,8 @@ self.addEventListener('push', (event) => {
       body: payload.body,
       icon: iconUrl,
       badge: iconUrl,
-      tag: payload.tag || 'iiche-chat',
+      // iPhone has no renotify, so there each alert gets a tag of its own.
+      tag: (payload.tag || 'iiche-chat') + (self.Notification && 'renotify' in Notification.prototype ? '' : '-' + Date.now()),
       // Without this, a newer alert with the same tag replaces the old one silently.
       renotify: true,
       data: { url: payload.url || '/chat' },

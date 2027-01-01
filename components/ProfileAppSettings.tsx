@@ -32,6 +32,7 @@ export default function ProfileAppSettings() {
   const [android, setAndroid] = useState(false);
   const [inApp, setInApp] = useState(false);
   const [installed, setInstalled] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [unread, setUnread] = useState(0);
 
   useEffect(() => {
@@ -40,6 +41,7 @@ export default function ProfileAppSettings() {
     setInApp(isInAppBrowser());
     setInstalled(isStandaloneDisplay());
     setPushOn(isPushEnabledLocally());
+    setBlocked(supportsWebPush() && Notification.permission === 'denied');
     void fetch('/api/push/status')
       .then((r) => r.json())
       .then((data: PushServerStatus) => setPushStatus(data))
@@ -82,7 +84,7 @@ export default function ProfileAppSettings() {
     }
 
     if (!supportsWebPush()) {
-      toast.error('This browser does not support push — use Chrome or Edge');
+      toast.error(ios ? 'Update your iPhone to iOS 16.4 or newer to get notifications' : 'This browser does not support push — use Chrome or Edge');
       return;
     }
 
@@ -200,6 +202,18 @@ export default function ProfileAppSettings() {
               <li>Log in, then tap <strong>Enable notifications</strong> → <strong>Allow</strong></li>
             </ol>
           </div>
+        )}
+
+        {ios && installed && !supportsWebPush() && (
+          <p className="text-xs text-amber-900 bg-amber-50 rounded-lg px-3 py-2">
+            Notifications need iOS 16.4 or newer. Update in iPhone Settings → General → Software Update.
+          </p>
+        )}
+
+        {ios && installed && blocked && (
+          <p className="text-xs text-amber-900 bg-amber-50 rounded-lg px-3 py-2">
+            Notifications are turned off for this app. Open iPhone Settings → Notifications → this app → <strong>Allow Notifications</strong>, then come back.
+          </p>
         )}
 
         {ios && !installed && (

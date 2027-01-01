@@ -4,6 +4,7 @@ import '@/app/portal-look.css';
 import PortalPresenceProvider from '@/components/dashboard/PortalPresenceProvider';
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 import InstallAppPrompt from '@/components/InstallAppPrompt';
+import PushNotificationManager from '@/components/PushNotificationManager';
 import DemoModeBanner from '@/components/DemoModeBanner';
 import WinnerCelebration from '@/components/election/WinnerCelebration';
 import EventDayCelebration from '@/components/dashboard/EventDayCelebration';
@@ -34,6 +35,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <WinnerCelebration />
         <IicheAiLauncher />
         <InstallAppPrompt />
+        <PushNotificationManager />
       </PortalPresenceProvider>
       </div>
   );

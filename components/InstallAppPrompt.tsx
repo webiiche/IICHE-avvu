@@ -79,7 +79,7 @@ export default function InstallAppPrompt() {
               <p className="text-xs text-gray-600 mt-1 leading-relaxed">
                 On iPhone/iPad: tap{' '}
                 <Share className="inline w-3.5 h-3.5 align-text-bottom mx-0.5" aria-hidden />
-                <strong> Share</strong> → <strong>Add to Home Screen</strong>. This installs the portal app (events, forms, tasks). For chat-only, open Chat and install <strong>IIChE Chat</strong> separately.
+                <strong> Share</strong> → <strong>Add to Home Screen</strong>, then open the new icon. <strong>Notifications on iPhone only work from that icon.</strong> This installs the portal app (events, forms, tasks). For chat-only, open Chat and install <strong>IIChE Chat</strong> separately.
               </p>
             ) : (
               <p className="text-xs text-gray-600 mt-1 leading-relaxed">

@@ -2,73 +2,64 @@
 
 import { useEffect, useState } from 'react';
 import { BellRing } from 'lucide-react';
-import { isIOSDevice, isStandaloneDisplay, supportsWebPush } from '@/lib/pwa';
-import { subscribeToPushNotifications, syncPushSubscription } from '@/lib/push/client';
+import { isDemoModeClient } from '@/lib/demo';
+import { canUseIosWebPush } from '@/lib/pwa';
+import { subscribeToPushNotifications } from '@/lib/push/client';
 
+const LATER_KEY = 'iphone-alerts-later';
+const LATER_MS = 3 * 24 * 60 * 60 * 1000;
+
+function askedLately(): boolean {
+  try {
+    return Date.now() - Number(localStorage.getItem(LATER_KEY) || 0) < LATER_MS;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Asks iPhone and iPad members, in the app on their Home Screen, to turn on alerts. Apple shows its own question only
+ * after a tap, and only there. How to put the app on the Home Screen is in InstallAppPrompt.
+ */
 export default function PushNotificationManager() {
-  const [showBanner, setShowBanner] = useState(false);
-  const [iosHint, setIosHint] = useState(false);
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!supportsWebPush()) return;
-
-    if (Notification.permission === 'granted') {
-      void syncPushSubscription();
-      return;
-    }
-
-    try {
-      if (localStorage.getItem('push-banner-dismissed')) return;
-    } catch {
-      // ignore
-    }
-
-    if (Notification.permission === 'denied') return;
-
-    setIosHint(isIOSDevice() && !isStandaloneDisplay());
-    setShowBanner(true);
+    setShow(canUseIosWebPush() && Notification.permission === 'default' && !askedLately() && !isDemoModeClient());
   }, []);
 
-  if (!showBanner) return null;
+  if (!show) return null;
+
+  const later = () => {
+    setShow(false);
+    try {
+      localStorage.setItem(LATER_KEY, String(Date.now()));
+    } catch {}
+  };
+
+  const turnOn = async () => {
+    setBusy(true);
+    // Nothing may be waited for before this: iPhone asks only right after the tap.
+    const on = await subscribeToPushNotifications().catch(() => false);
+    setBusy(false);
+    if (on || Notification.permission !== 'default') setShow(false);
+  };
 
   return (
-    <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] inset-x-3 z-[65] sm:inset-x-auto sm:right-4 sm:left-auto sm:max-w-sm">
-      <div className="rounded-2xl border border-indigo-200/90 bg-white/95 backdrop-blur-md shadow-lg p-3.5">
-        <div className="flex items-start gap-3">
-          <div className="shrink-0 w-9 h-9 rounded-xl bg-indigo-100 flex items-center justify-center">
-            <BellRing className="w-4 h-4 text-indigo-600" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-gray-900">Get alerts outside the app</p>
-            <p className="text-xs text-gray-600 mt-0.5 leading-relaxed">
-              {iosHint
-                ? 'Add to Home Screen from Safari, open the app icon, then tap Enable.'
-                : 'Free lock-screen notifications for tasks, approvals, and events.'}
-            </p>
-            {!iosHint && (
-              <button
-                type="button"
-                onClick={() => void subscribeToPushNotifications().then((ok) => ok && setShowBanner(false))}
-                className="mt-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 rounded-lg"
-              >
-                Enable notifications
-              </button>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setShowBanner(false);
-              try {
-                localStorage.setItem('push-banner-dismissed', String(Date.now()));
-              } catch {
-                // ignore
-              }
-            }}
-            className="text-xs text-gray-500 hover:text-gray-700 shrink-0"
-          >
-            Later
+    <div className="fixed inset-x-0 bottom-0 z-[70] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pointer-events-none" role="region" aria-label="Turn on notifications">
+      <div className="mx-auto max-w-lg pointer-events-auto rounded-2xl border border-indigo-200/80 portal-window shadow-xl p-4">
+        <p className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+          <BellRing className="w-4 h-4 shrink-0" aria-hidden /> Get notifications on your iPhone
+        </p>
+        <p className="text-xs text-gray-600 mt-1 leading-relaxed">
+          Meetings, tasks, approvals and messages, also when the app is closed. Tap Turn on, then <strong>Allow</strong>.
+        </p>
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={() => void turnOn()} disabled={busy} className="flex-1 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">
+            {busy ? 'Turning on…' : 'Turn on'}
           </button>
+          <button type="button" onClick={later} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-600">Later</button>
         </div>
       </div>
     </div>
