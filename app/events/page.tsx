@@ -3,6 +3,7 @@ import PosterGallery from '@/components/events/PosterGallery';
 import Link from 'next/link';
 import AddToCalendar from '@/components/events/AddToCalendar';
 import ShareEvent from '@/components/events/ShareEvent';
+import AdminEditEvent from '@/components/landing/AdminEditEvent';
 import EventDate from '@/components/landing/EventDate';
 import StartsIn from '@/components/landing/StartsIn';
 import TabPage from '@/components/landing/TabPage';
@@ -32,6 +33,7 @@ function Upcoming({ event, next }: { event: LandingEvent; next: boolean }) {
           {sports && <a href={SMASHOFF_SITE_URL} className="lp-button">Smash Off scores</a>}
           <ShareEvent id={event.id} title={event.title} when={formatEventDays(event.start, event.end)} location={event.location} className="lp-button" />
           <AddToCalendar path={`/events#event-${event.id}`} entry={{ id: event.id, title: event.title, start: event.start, end: event.end, duration: event.duration, location: event.location, details: event.about }} />
+          <AdminEditEvent id={event.id} title={event.title} />
         </div>
       </div>
       {event.posters.length > 0 && <div className="lp-poster"><PosterGallery posters={event.posters} alt={`Poster of ${event.title}`} sizes="260px" /></div>}
@@ -53,7 +55,7 @@ export default async function EventsPage() {
           <h2 className="lp-small-heading">Past events</h2>
           <ul className="lp-past">
             {data.past.map((event) => (
-              <li key={event.id} id={`event-${event.id}`}><strong>{event.title}</strong><span>{formatEventDays(event.start, event.end)}</span></li>
+              <li key={event.id} id={`event-${event.id}`}><strong>{event.title}</strong><span>{formatEventDays(event.start, event.end)}</span><AdminEditEvent id={event.id} title={event.title} /></li>
             ))}
           </ul>
         </>

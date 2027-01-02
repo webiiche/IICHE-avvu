@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Edit, Trash2, Calendar, MapPin } from 'lucide-react';
 import toast from 'react-hot-toast';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
+import EditEventDetails from '@/components/events/EditEventDetails';
 import PageHeader from '@/components/PageHeader';
 import { formatPortalDate } from '@/lib/portal-date';
 
@@ -13,16 +14,8 @@ export default function AdminEventsPage() {
     const [events, setEvents] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
-    const [showEditModal, setShowEditModal] = useState(false);
+    const [editingId, setEditingId] = useState<string | null>(null);
     const [selectedEvent, setSelectedEvent] = useState<any>(null);
-    const [editForm, setEditForm] = useState({
-        title: '',
-        description: '',
-        date: '',
-        location: '',
-        budget: '',
-        status: ''
-    });
     const supabase = createClient();
     const router = useRouter();
 
@@ -89,50 +82,6 @@ export default function AdminEventsPage() {
         }
     }
 
-    async function handleEdit(e: React.FormEvent) {
-        e.preventDefault();
-        if (!selectedEvent) return;
-
-        setLoading(true);
-        try {
-            const { error } = await supabase
-                .from('events')
-                .update({
-                    title: editForm.title,
-                    description: editForm.description,
-                    date: editForm.date,
-                    location: editForm.location,
-                    budget: editForm.budget ? parseFloat(editForm.budget) : null,
-                    status: editForm.status
-                })
-                .eq('id', selectedEvent.id);
-
-            if (error) throw error;
-
-            toast.success('Event updated successfully');
-            setShowEditModal(false);
-            setSelectedEvent(null);
-            loadEvents();
-        } catch (error: any) {
-            toast.error(error.message);
-        } finally {
-            setLoading(false);
-        }
-    }
-
-    function openEditModal(event: any) {
-        setSelectedEvent(event);
-        setEditForm({
-            title: event.title || '',
-            description: event.description || '',
-            date: event.date ? new Date(event.date).toISOString().slice(0, 16) : '',
-            location: event.location || '',
-            budget: event.budget?.toString() || '',
-            status: event.status || ''
-        });
-        setShowEditModal(true);
-    }
-
     return (
         <div className="min-h-screen bg-mesh relative overflow-hidden">
             <DashboardAtmosphere />
@@ -156,7 +105,7 @@ export default function AdminEventsPage() {
                                 {events.map((event) => (
                                     <tr key={event.id} className="border-b hover:bg-gray-50">
                                         <td className="py-3 px-4">
-                                            <p className="font-medium text-gray-900">{event.title}</p>
+                                            <button type="button" onClick={() => setEditingId(event.id)} className="text-left font-medium text-gray-900 hover:underline">{event.title}</button>
                                             {event.description && (
                                                 <p className="text-sm text-gray-600 line-clamp-1">{event.description}</p>
                                             )}
@@ -164,7 +113,7 @@ export default function AdminEventsPage() {
                                         <td className="py-3 px-4 text-sm text-gray-600">{event.committee?.name}</td>
                                         <td className="py-3 px-4 text-sm text-gray-600">{event.proposer?.name}</td>
                                         <td className="py-3 px-4 text-sm text-gray-600">
-                                            {formatPortalDate(event.date)}
+                                            {formatPortalDate(event.event_date || event.date)}
                                         </td>
                                         <td className="py-3 px-4">
                                             <span className={`px-2 py-1 rounded-full text-xs font-medium ${event.status === 'active' ? 'bg-green-100 text-green-800' :
@@ -179,7 +128,7 @@ export default function AdminEventsPage() {
                                         <td className="py-3 px-4">
                                             <div className="flex gap-2">
                                                 <button
-                                                    onClick={() => openEditModal(event)}
+                                                    onClick={() => setEditingId(event.id)}
                                                     className="text-blue-600 hover:text-blue-700 p-2 hover:bg-blue-50 rounded"
                                                     title="Edit event"
                                                 >
@@ -246,104 +195,7 @@ export default function AdminEventsPage() {
                 </div>
             )}
 
-            {/* Edit Modal */}
-            {showEditModal && selectedEvent && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                    <div className="glass-strong rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-                        <h2 className="text-2xl font-bold text-gradient mb-6">Edit Event</h2>
-                        <form onSubmit={handleEdit} className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Title</label>
-                                <input
-                                    type="text"
-                                    value={editForm.title}
-                                    onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
-                                    required
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                                <textarea
-                                    value={editForm.description}
-                                    onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-                                    rows={4}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Date & Time</label>
-                                <input
-                                    type="datetime-local"
-                                    value={editForm.date}
-                                    onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
-                                    required
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
-                                <input
-                                    type="text"
-                                    value={editForm.location}
-                                    onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Budget (₹)</label>
-                                <input
-                                    type="number"
-                                    value={editForm.budget}
-                                    onChange={(e) => setEditForm({ ...editForm, budget: e.target.value })}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                                <select
-                                    value={editForm.status}
-                                    onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                                    required
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg"
-                                >
-                                    <option value="pending_head_approval">Pending Head Approval</option>
-                                    <option value="pending_ec_approval">Pending EC Approval</option>
-                                    <option value="rejected_by_head">Rejected by Head</option>
-                                    <option value="active">Active</option>
-                                    <option value="cancelled">Cancelled</option>
-                                </select>
-                            </div>
-
-                            <div className="flex gap-3 mt-6">
-                                <button
-                                    type="submit"
-                                    disabled={loading}
-                                    className="flex-1 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
-                                >
-                                    {loading ? 'Saving...' : 'Save Changes'}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setShowEditModal(false);
-                                        setSelectedEvent(null);
-                                    }}
-                                    disabled={loading}
-                                    className="flex-1 bg-gray-200 text-gray-900 px-4 py-2 rounded-lg hover:bg-gray-300 disabled:opacity-50"
-                                >
-                                    Cancel
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
+            {editingId && <EditEventDetails eventId={editingId} onClose={() => setEditingId(null)} onSaved={() => void loadEvents()} />}
         </div>
     );
 }

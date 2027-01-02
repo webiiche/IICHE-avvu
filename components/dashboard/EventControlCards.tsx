@@ -7,7 +7,7 @@ import { isEventLogisticsCommittee } from '@/lib/event-logistics';
 import { isPortalAdmin } from '@/lib/permissions';
 import { recallPage, rememberPage } from '@/lib/page-memory';
 
-type Access = { canManage: boolean; isReferee: boolean; isUmpire: boolean };
+type Access = { isAdmin?: boolean; canManage: boolean; isReferee: boolean; isUmpire: boolean };
 
 /** Kickoff and Smash Off controls. Only shows links; the pages and the database check access themselves. */
 export default function EventControlCards() {
@@ -36,7 +36,7 @@ export default function EventControlCards() {
           const committee = Array.isArray(m.committees) ? m.committees[0] : m.committees;
           return isEventLogisticsCommittee(committee?.name) && ['head', 'co_head'].includes(String(m.position));
         });
-      const next = { canManage, isReferee: !!referee, isUmpire: !!umpire };
+      const next = { isAdmin: isPortalAdmin(profile), canManage, isReferee: !!referee, isUmpire: !!umpire };
       rememberPage('event-controls', user.id, next);
       setAccess(next);
     })();
@@ -45,9 +45,21 @@ export default function EventControlCards() {
     };
   }, []);
 
-  const { canManage, isReferee, isUmpire } = access;
+  const { isAdmin, canManage, isReferee, isUmpire } = access;
   return (
     <>
+      {isAdmin && (
+        <AnimatedDashboardCard
+          href="/dashboard/admin/events"
+          iconName="Pencil"
+          title="Edit events"
+          description="Change the description, date, venue, fee, budget and everything else"
+          gradient
+          gradientFrom="indigo-600"
+          gradientTo="violet-600"
+          index={0}
+        />
+      )}
       {(canManage || isReferee) && (
         <AnimatedDashboardCard
           href="/dashboard/kickoff"

@@ -7,6 +7,7 @@ import { Calendar, MapPin, CheckCircle, Clock, Edit, Check, X, Palette, ImageIco
 import { LinkedText } from '@/components/LinkedText';
 import AddToCalendar from '@/components/events/AddToCalendar';
 import ShareEvent from '@/components/events/ShareEvent';
+import EditEventDetails from '@/components/events/EditEventDetails';
 import EventApprovalTrail from '@/components/events/EventApprovalTrail';
 import EventDateTimeFields from '@/components/events/EventDateTimeFields';
 import toast from 'react-hot-toast';
@@ -299,6 +300,8 @@ export default function EventDetailPage() {
   const [posterReviewNotes, setPosterReviewNotes] = useState('');
   const [posterReviewSaving, setPosterReviewSaving] = useState(false);
   const [editingEventMeta, setEditingEventMeta] = useState(false);
+  // Opened from the website's events page with ?edit=1. Only admins get the form.
+  const [editingAll, setEditingAll] = useState(searchParams.get('edit') === '1');
   const [editEventDate, setEditEventDate] = useState('');
   const [editEventLocation, setEditEventLocation] = useState('');
   const [editLastDay, setEditLastDay] = useState('');
@@ -1875,6 +1878,16 @@ export default function EventDetailPage() {
             </span>
           </div>
 
+          {isAdminUser && (
+            <button
+              type="button"
+              onClick={() => setEditingAll(true)}
+              className="mb-4 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+            >
+              <Edit className="h-4 w-4" /> Edit event
+            </button>
+          )}
+
           {/* Approval Reminder & Status */}
           <div className="flex items-center gap-3 mb-4">
             <StatusIndicator entityType="approval" timestamp={event.updated_at} currentStatus={event.status} />
@@ -2638,6 +2651,9 @@ export default function EventDetailPage() {
           </div>
         )}
       </div>
+      {isAdminUser && editingAll && (
+        <EditEventDetails eventId={event.id} onClose={() => setEditingAll(false)} onSaved={() => void loadEventDetails()} />
+      )}
       <EventQrScanner
         open={scannerOpen}
         onClose={() => setScannerOpen(false)}
