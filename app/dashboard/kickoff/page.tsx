@@ -33,6 +33,7 @@ import {
 import AdminEditDialog, { type AdminEdit } from '@/components/dashboard/AdminEditDialog';
 import { fromDatetimeLocal, toDatetimeLocal } from '@/lib/datetime-local';
 import { isPortalAdmin } from '@/lib/permissions';
+import { KICKOFF_RESULTS } from '@/lib/event-reports/list';
 import { parseFee, readFormFee, saveFormFee } from '@/lib/registration-fee';
 import { formatPortalDate, formatPortalDateTime } from '@/lib/portal-date';
 import { isEventLogisticsCommittee } from '@/lib/event-logistics';
@@ -1434,12 +1435,12 @@ export default function KickoffControlPage() {
             </h1>
             <div className="flex items-center gap-3">
               <a
-                href={getKickoffSiteUrl()}
+                href={KICKOFF_RESULTS}
                 target="_blank"
                 rel="noreferrer"
                 className="px-3.5 py-2 rounded-xl bg-white/80 border border-indigo-200 text-indigo-700 text-sm font-semibold hover:bg-white transition"
               >
-                Open Public Site ↗
+                Open results page ↗
               </a>
               {isAdminUser && settings && (
                 <button type="button" onClick={() => void editDetails(settings)} className="flex items-center gap-2 px-4 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold hover:bg-indigo-50">
@@ -2176,11 +2177,10 @@ export default function KickoffControlPage() {
               <div>
                 <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                   <Globe className="w-5 h-5 text-indigo-600" />
-                  Embedded Kickoff Site ({getKickoffSiteUrl()})
+                  Kick Off results page
                 </h2>
                 <p className="text-xs text-gray-500">
-                  The Kickoff website, already signed in with your portal account. Officials and referees can run the
-                  coin toss and match clocks right here.
+                  What everyone sees on the website now that the tournament has ended.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -2190,10 +2190,10 @@ export default function KickoffControlPage() {
                   className="px-3 py-1.5 rounded-xl bg-white border border-gray-200 text-gray-700 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-gray-50"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  Reload Embed
+                  Reload
                 </button>
                 <a
-                  href={getKickoffSiteUrl()}
+                  href={KICKOFF_RESULTS}
                   target="_blank"
                   rel="noreferrer"
                   className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
@@ -2205,7 +2205,7 @@ export default function KickoffControlPage() {
             <div className="rounded-xl overflow-hidden border border-gray-200 bg-white">
               <iframe
                 key={iframeKey}
-                src={getKickoffSiteUrl()}
+                src={KICKOFF_RESULTS}
                 title="Kickoff Live Website"
                 className="w-full h-[78vh] border-0"
                 allow="clipboard-write; fullscreen"

@@ -8,6 +8,7 @@ import PushNotificationManager from '@/components/PushNotificationManager';
 import DemoModeBanner from '@/components/DemoModeBanner';
 import WinnerCelebration from '@/components/election/WinnerCelebration';
 import EventDayCelebration from '@/components/dashboard/EventDayCelebration';
+import EventReminderPing from '@/components/dashboard/EventReminderPing';
 import IicheAiLauncher from '@/components/iiche-ai/IicheAiLauncher';
 import DashboardShell from '@/components/dashboard/DashboardShell';
 import Celebrations from '@/components/dashboard/Celebrations';
@@ -28,6 +29,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <DemoModeBanner />
         <DashboardShell>{children}</DashboardShell>
         <EventDayCelebration />
+        <EventReminderPing />
         <ThanksPopup />
         <Celebrations />
         <ChristmasWish />

@@ -8,6 +8,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { nanoid } from 'nanoid';
+import { readPastedLink } from '@/lib/meeting-link';
+import MeetingPlaceChoice from '@/components/meetings/MeetingPlaceChoice';
 
 /** `datetime-local` value for min= (user's local clock, minute precision). */
 function toDatetimeLocalValue(d: Date): string {
@@ -19,6 +21,8 @@ export default function CreateMeetingPage() {
   const [committees, setCommittees] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [meetingType, setMeetingType] = useState('online');
+  const [ownLink, setOwnLink] = useState(false);
+  const [pastedLink, setPastedLink] = useState('');
   const [audienceType, setAudienceType] = useState<'all_members' | 'executive_committee' | 'heads_only' | 'coheads_only' | 'specific_committee' | 'general' | 'custom'>('custom');
   const [requireApproval, setRequireApproval] = useState(false);
   const [inviteFaculty, setInviteFaculty] = useState(false);
@@ -159,15 +163,13 @@ export default function CreateMeetingPage() {
       agenda: (formData.get('agenda') as string) || undefined,
       audience_type: audienceType,
       access_type: audienceType === 'general' ? 'general' : 'invite_only',
-      require_approval: audienceType === 'general' ? requireApproval : false,
+      require_approval: audienceType === 'general' && !(meetingType === 'online' && ownLink) ? requireApproval : false,
       invite_faculty: inviteFaculty,
     };
 
     if (meetingType === 'offline') {
       requestBody.location = formData.get('location') as string;
     }
-
-    // Online meetings always use internal portal — no platform choice needed
 
     if (audienceType === 'specific_committee') {
       requestBody.committee_id = formData.get('committee_id') as string;
@@ -184,6 +186,15 @@ export default function CreateMeetingPage() {
 
     if (meetingType === 'online') {
       requestBody.room_id = portalRoomId;
+      if (ownLink) {
+        const pasted = readPastedLink(pastedLink);
+        if ('error' in pasted) {
+          toast.error(pasted.error);
+          setLoading(false);
+          return;
+        }
+        requestBody.external_link = pasted.link;
+      }
     }
 
     try {
@@ -289,7 +300,15 @@ export default function CreateMeetingPage() {
                   transition={{ duration: 0.3, ease: 'easeInOut' }}
                   className="space-y-5 overflow-hidden"
                 >
-                  <div>
+                  <MeetingPlaceChoice
+                    ownLink={ownLink}
+                    onOwnLink={setOwnLink}
+                    link={pastedLink}
+                    onLink={setPastedLink}
+                    inputClass={inputClass}
+                    labelClass={labelClass}
+                  />
+                  {!ownLink && <div>
                     <label className={labelClass}>Your meeting link (saved when you schedule)</label>
                     <p className="text-xs text-gray-500 mb-1.5">
                       Copy and share after scheduling, or use the success banner — this is the exact room URL stored for your meeting.
@@ -319,7 +338,7 @@ export default function CreateMeetingPage() {
                         <Copy className="w-4 h-4" />
                       </motion.button>
                     </div>
-                  </div>
+                  </div>}
                 </motion.div>
               ) : (
                 <motion.div
@@ -475,7 +494,7 @@ export default function CreateMeetingPage() {
               </p>
             </div>
 
-            {audienceType === 'general' && meetingType === 'online' && (
+            {audienceType === 'general' && meetingType === 'online' && !ownLink && (
               <div className="flex items-center gap-3 p-3 rounded-xl bg-amber-50 border border-amber-200">
                 <input
                   type="checkbox"

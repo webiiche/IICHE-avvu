@@ -5,6 +5,7 @@ import { nanoid } from 'nanoid';
 import { sendMeetingInvitationEmails } from '@/lib/send-meeting-invites';
 import { isCoHeadPosition, isHeadPosition } from '@/lib/committee-positions';
 import { rejectDemoUser } from '@/lib/demo-guard';
+import { readPastedLink } from '@/lib/meeting-link';
 
 /** Client may supply the same id shown in the schedule form so preview URL === saved meeting link. */
 const ROOM_ID_PATTERN = /^[A-Za-z0-9_-]{10,64}$/;
@@ -36,6 +37,8 @@ interface CreateMeetingRequest {
     invite_faculty?: boolean;
     /** Optional portal room slug (nanoid). If missing or invalid, server generates one. */
     room_id?: string;
+    /** Google Meet, Zoom or another link to use instead of a portal room. */
+    external_link?: string;
 }
 
 function uniqueIds(ids: Array<string | null | undefined>): string[] {
@@ -104,6 +107,13 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Committee ID is required for specific committee audience' }, { status: 400 });
         }
 
+        let outsideLink: string | null = null;
+        if (body.meeting_type === 'online' && body.external_link !== undefined) {
+            const pasted = readPastedLink(body.external_link);
+            if ('error' in pasted) return NextResponse.json({ error: pasted.error }, { status: 400 });
+            outsideLink = pasted.link;
+        }
+
         // --- Portal room slug + meeting_link (online only) — prefer client id so UI preview matches DB ---
         let meeting_link: string | null = null;
         let roomSlug: string | null = null;
@@ -111,7 +121,7 @@ export async function POST(request: Request) {
             const fromClient = typeof body.room_id === 'string' ? body.room_id.trim() : '';
             roomSlug = ROOM_ID_PATTERN.test(fromClient) ? fromClient : nanoid();
             const origin = request.headers.get('origin') || request.headers.get('referer')?.replace(/\/[^/]*$/, '') || '';
-            meeting_link = `${origin}/meet/${roomSlug}`;
+            meeting_link = outsideLink ?? `${origin}/meet/${roomSlug}`;
         }
 
         // Directory reads/writes bypass RLS when the service role is configured.
@@ -197,7 +207,8 @@ export async function POST(request: Request) {
             participants: participantIds,
             audience_type: body.audience_type,
             access_type: body.access_type || 'invite_only',
-            require_approval: body.require_approval || false,
+            // Guests are approved inside a portal room only.
+            require_approval: outsideLink ? false : body.require_approval || false,
         };
 
         const { data: meeting, error: insertError } = await (supabase as any)

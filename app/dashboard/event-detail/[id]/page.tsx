@@ -1394,10 +1394,12 @@ export default function EventDetailPage() {
   const isAdminUser = isPortalAdmin(userProfile);
   const userCommittees =
     userProfile?.committee_members?.map((m: any) => m.committee_id as string) || [];
+  // Admins have "Edit event", which also covers the date and venue.
   const canEditEventMeta =
+    !isAdminUser &&
     event.status !== 'cancelled' &&
     event.status !== 'completed' &&
-    (isFaculty || isEC || isAdminUser || userCommittees.includes(event.committee_id));
+    (isFaculty || isEC || userCommittees.includes(event.committee_id));
   const canManageParticipants = !!userProfile;
   const isLogisticsMember = (userProfile?.committee_members || []).some((m: any) => {
     const committee = m?.committees;

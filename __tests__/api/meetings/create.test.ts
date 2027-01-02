@@ -106,6 +106,33 @@ describe('/api/meetings/create', () => {
         });
     });
 
+    describe('Pasted link', () => {
+        async function saved(overrides: Record<string, any>) {
+            const meetings = createQueryBuilder({ id: 'm1' }, null);
+            mockFromHandlers.meetings = () => meetings;
+            const res = await POST(makeRequest(validBody(overrides)));
+            return { res, record: meetings._calls.find((c: any) => c.method === 'insert')?.args[0] };
+        }
+
+        it('saves the pasted link instead of a portal room', async () => {
+            const { res, record } = await saved({ external_link: 'meet.google.com/abc-defg-hij', require_approval: true });
+            expect(res.status).toBe(200);
+            expect(record.meeting_link).toBe('https://meet.google.com/abc-defg-hij');
+            expect(record.require_approval).toBe(false);
+        });
+
+        it('refuses a bad link and saves nothing', async () => {
+            const { res, record } = await saved({ external_link: 'javascript:alert(1)' });
+            expect(res.status).toBe(400);
+            expect(record).toBeUndefined();
+        });
+
+        it('still makes a portal room without a pasted link', async () => {
+            const { record } = await saved({});
+            expect(record.meeting_link).toContain('/meet/');
+        });
+    });
+
     // =====================
     // Validation Tests
     // =====================

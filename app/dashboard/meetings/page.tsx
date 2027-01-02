@@ -15,6 +15,7 @@ import BrandingBadge from '@/components/BrandingBadge';
 import LiveDot from '@/components/meetings/LiveDot';
 import { useLiveMeetings } from '@/hooks/useLiveMeetings';
 import { isMeetingLive } from '@/lib/meeting-report';
+import { linkPlatform, portalRoomIdOf } from '@/lib/meeting-link';
 import { recallMeetings, rememberMeetings } from '@/lib/meetings-cache';
 import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import { formatPortalDate } from '@/lib/portal-date';
@@ -239,7 +240,7 @@ export default function MeetingsPage() {
     other: 'from-gray-500 to-gray-600',
   };
   const platformNames: Record<string, string> = {
-    microsoft_teams: 'Teams', google_meet: 'Google Meet', zoom: 'Zoom', internal_portal: 'Portal', other: 'Other',
+    microsoft_teams: 'Teams', google_meet: 'Google Meet', zoom: 'Zoom', internal_portal: 'Portal', other: 'Online',
   };
 
   if (loading) return <PortalLoadingScreen message="Loading meetings…" variant="home" />;
@@ -368,7 +369,7 @@ export default function MeetingsPage() {
               const live = isLive(meeting);
               const isPast = date < new Date() && !live;
               const pCount = meeting.participants?.length || 0;
-              const platform = meeting.platform || 'other';
+              const platform = meeting.meeting_link ? linkPlatform(meeting.meeting_link) : meeting.platform || 'other';
               const gradientClass = platformColors[platform] || platformColors.other;
               const audienceBadge = getAudienceBadge(meeting);
 
@@ -466,17 +467,17 @@ export default function MeetingsPage() {
                       <div className="flex items-center gap-2 pt-4 border-t border-gray-100">
                         {meeting.meeting_link && !isPast && (
                           <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }} className="flex-1">
-                            {meeting.meeting_link.includes('/meet/') ? (
+                            {portalRoomIdOf(meeting.meeting_link) ? (
                               <button
-                                onClick={() => {
-                                  const roomId = meeting.meeting_link.split('/meet/').pop();
-                                  router.push(`/meet/${roomId}`);
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  router.push(`/meet/${portalRoomIdOf(meeting.meeting_link)}`);
                                 }}
                                 className="btn-gradient-blue px-3 py-2 rounded-xl text-xs font-semibold text-center block w-full shadow-md">
                                 <span className="flex items-center justify-center gap-1.5"><Video className="w-3.5 h-3.5" /> Join</span>
                               </button>
                             ) : (
-                              <a href={meeting.meeting_link} target="_blank" rel="noopener noreferrer"
+                              <a href={meeting.meeting_link} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}
                                 className="btn-gradient-blue px-3 py-2 rounded-xl text-xs font-semibold text-center block shadow-md">
                                 <span className="flex items-center justify-center gap-1.5"><ExternalLink className="w-3.5 h-3.5" /> Join</span>
                               </a>

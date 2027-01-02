@@ -18,6 +18,9 @@ import MeetingReport from '@/components/meetings/MeetingReport';
 import LiveDot from '@/components/meetings/LiveDot';
 import { useLiveMeetings } from '@/hooks/useLiveMeetings';
 import { isMeetingLive } from '@/lib/meeting-report';
+import { linkPlatform, portalRoomIdOf, readPastedLink } from '@/lib/meeting-link';
+import MeetingPlaceChoice from '@/components/meetings/MeetingPlaceChoice';
+import { nanoid } from 'nanoid';
 import { recallMeeting } from '@/lib/meetings-cache';
 import MeetingMinutes from '@/components/MeetingMinutes';
 import { formatPortalDate, formatPortalDateTime } from '@/lib/portal-date';
@@ -57,6 +60,8 @@ export default function MeetingDetailPage() {
     const [editTitle, setEditTitle] = useState('');
     const [editDescription, setEditDescription] = useState('');
     const [editType, setEditType] = useState<'online' | 'offline'>('offline');
+    const [editOwnLink, setEditOwnLink] = useState(false);
+    const [editLink, setEditLink] = useState('');
     const [editLocation, setEditLocation] = useState('');
     const [editWhen, setEditWhen] = useState('');
     const [editDuration, setEditDuration] = useState('60');
@@ -75,6 +80,9 @@ export default function MeetingDetailPage() {
         setEditTitle(source?.title || '');
         setEditDescription(source?.description || '');
         setEditType(source?.meeting_type === 'online' ? 'online' : 'offline');
+        const outside = source?.meeting_link && !portalRoomIdOf(source.meeting_link) ? String(source.meeting_link) : '';
+        setEditOwnLink(!!outside);
+        setEditLink(outside);
         setEditLocation(source?.location || '');
         setEditWhen(Number.isNaN(when.getTime()) ? '' : toDatetimeLocalValue(when));
         setEditDuration(String(source?.duration || 60));
@@ -103,6 +111,20 @@ export default function MeetingDetailPage() {
             toast.error('Venue is required for an in-person meeting');
             return;
         }
+        // Nothing here means the meeting keeps the link it has.
+        const place: { meeting_link?: string; room_id?: string; require_approval?: boolean } = {};
+        if (editType === 'online' && editOwnLink) {
+            const pasted = readPastedLink(editLink);
+            if ('error' in pasted) {
+                toast.error(pasted.error);
+                return;
+            }
+            place.meeting_link = pasted.link;
+            place.require_approval = false;
+        } else if (editType === 'online' && !portalRoomIdOf(meeting.meeting_link)) {
+            place.room_id = meeting.room_id || nanoid();
+            place.meeting_link = `${window.location.origin}/meet/${place.room_id}`;
+        }
         setSavingEdit(true);
         try {
             const { error } = await (supabase as any)
@@ -115,6 +137,7 @@ export default function MeetingDetailPage() {
                     duration,
                     location: editLocation.trim() || null,
                     agenda: editAgenda.trim() || null,
+                    ...place,
                 })
                 .eq('id', meeting.id);
             if (error) throw error;
@@ -419,6 +442,16 @@ export default function MeetingDetailPage() {
                                     ))}
                                 </div>
                             </div>
+                            {editType === 'online' && (
+                                <MeetingPlaceChoice
+                                    ownLink={editOwnLink}
+                                    onOwnLink={setEditOwnLink}
+                                    link={editLink}
+                                    onLink={setEditLink}
+                                    inputClass="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg"
+                                    labelClass="block text-xs font-semibold text-gray-500 mb-1"
+                                />
+                            )}
                             <div>
                                 <label className="block text-xs font-semibold text-gray-500 mb-1">Venue{editType === 'offline' ? ' *' : ''}</label>
                                 <input value={editLocation} onChange={(event) => setEditLocation(event.target.value)} required={editType === 'offline'} placeholder="Room or hall" className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
@@ -473,12 +506,12 @@ export default function MeetingDetailPage() {
                             </div>
                         </div>
 
-                        {isOnline && meeting.platform && (
+                        {isOnline && (meeting.meeting_link || meeting.platform) && (
                             <div className="flex items-center gap-3 p-3 bg-white/50 rounded-xl">
                                 <Monitor className="w-4 h-4 text-indigo-500 flex-shrink-0" />
                                 <div>
                                     <p className="text-xs text-gray-400">Platform</p>
-                                    <p className="text-sm font-medium text-gray-700">{platformNames[meeting.platform] || meeting.platform}</p>
+                                    <p className="text-sm font-medium text-gray-700">{platformNames[meeting.meeting_link ? linkPlatform(meeting.meeting_link) : meeting.platform] || meeting.platform}</p>
                                 </div>
                             </div>
                         )}

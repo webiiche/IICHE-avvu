@@ -1,3 +1,4 @@
+import { portalRoomIdOf } from '@/lib/meeting-link';
 import { formatPortalDate, formatPortalDateTime } from '@/lib/portal-date';
 
 /** The room saves each person's time every 45 seconds; allow for slow background tabs. */
@@ -25,7 +26,7 @@ type PersonLike = {
 };
 
 export function isPortalRoom(meeting: Pick<MeetingLike, 'meeting_link' | 'platform'>): boolean {
-  return !!meeting.meeting_link?.includes('/meet/') || meeting.platform === 'internal_portal';
+  return meeting.meeting_link ? !!portalRoomIdOf(meeting.meeting_link) : meeting.platform === 'internal_portal';
 }
 
 /**

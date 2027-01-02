@@ -16,6 +16,7 @@ import { secondsLeft } from '@/components/smashoff/SmashoffMatchCard';
 import { fromDatetimeLocal, toDatetimeLocal } from '@/lib/datetime-local';
 import { isEventLogisticsCommittee } from '@/lib/event-logistics';
 import { isPortalAdmin } from '@/lib/permissions';
+import { SMASHOFF_RESULTS } from '@/lib/event-reports/list';
 import { createPlayerForm, parseFee, saveFormFee } from '@/lib/registration-fee';
 import { formatPortalDateTime } from '@/lib/portal-date';
 import {
@@ -266,8 +267,8 @@ function ControlPanel({ isManager, isAdmin }: { isManager: boolean; isAdmin: boo
             <Trophy className="w-6 h-6" /> Smash Off Control Panel
           </h1>
           <div className="flex flex-wrap items-center gap-3">
-            <a href={SMASHOFF_SITE_URL} target="_blank" rel="noreferrer" className="px-3.5 py-2 rounded-xl bg-white/80 border border-indigo-200 text-indigo-700 text-sm font-semibold hover:bg-white transition">
-              Open Public Site ↗
+            <a href={SMASHOFF_RESULTS} target="_blank" rel="noreferrer" className="px-3.5 py-2 rounded-xl bg-white/80 border border-indigo-200 text-indigo-700 text-sm font-semibold hover:bg-white transition">
+              Open results page ↗
             </a>
             {isAdmin && (
               <button type="button" onClick={() => editDetails(bundle.settings)} className="flex items-center gap-2 px-4 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-sm font-semibold hover:bg-indigo-50">
