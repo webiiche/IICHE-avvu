@@ -6,7 +6,7 @@ const isHost = (host: string, domain: string) => host === domain || host.endsWit
 
 function outsidePlatform(host: string): LinkPlatform | null {
   if (host === 'meet.google.com') return 'google_meet';
-  if (isHost(host, 'teams.microsoft.com') || isHost(host, 'teams.live.com')) return 'microsoft_teams';
+  if (isHost(host, 'teams.microsoft.com') || isHost(host, 'teams.live.com') || isHost(host, 'teams.cloud.microsoft')) return 'microsoft_teams';
   if (isHost(host, 'zoom.us') || isHost(host, 'zoom.com')) return 'zoom';
   return null;
 }
@@ -32,6 +32,23 @@ export function linkPlatform(link: string | null | undefined): LinkPlatform {
   }
 }
 
+/** "Join on Teams", or only "Join" when the service is not known. */
+export function joinLabel(link: string | null | undefined): string {
+  const names: Partial<Record<LinkPlatform, string>> = { google_meet: 'Google Meet', microsoft_teams: 'Teams', zoom: 'Zoom' };
+  const name = names[linkPlatform(link)];
+  return name ? `Join on ${name}` : 'Join';
+}
+
+/** College and office mail hides the real link inside a safelinks.protection.outlook.com one. */
+function withoutSafeLink(link: string): string {
+  try {
+    const url = new URL(link);
+    return (isHost(url.hostname, 'safelinks.protection.outlook.com') && url.searchParams.get('url')) || link;
+  } catch {
+    return link;
+  }
+}
+
 /**
  * The link inside what someone pasted: a link, a link without https://, or a whole invitation text.
  * Only https links are accepted, so a saved link can never run code in the page of the person who opens it.
@@ -39,7 +56,9 @@ export function linkPlatform(link: string | null | undefined): LinkPlatform {
 export function readPastedLink(text: unknown): { link: string } | { error: string } {
   const pasted = typeof text === 'string' ? text.trim() : '';
   if (!pasted) return { error: 'Paste the meeting link' };
-  const full = pasted.match(/https:\/\/[^\s<>"']+/i)?.[0];
+  const links = (pasted.match(/https:\/\/[^\s<>"']+/gi) ?? []).map(withoutSafeLink);
+  // A Teams invitation starts with a "Need help?" link, so a link of a meeting service comes first.
+  const full = links.find((link) => !['internal_portal', 'other'].includes(linkPlatform(link))) ?? links[0];
   const bare = /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(pasted) ? `https://${pasted}` : undefined;
   const found = (full ?? bare)?.replace(/[).,;]+$/, '');
   try {

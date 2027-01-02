@@ -15,7 +15,7 @@ import BrandingBadge from '@/components/BrandingBadge';
 import LiveDot from '@/components/meetings/LiveDot';
 import { useLiveMeetings } from '@/hooks/useLiveMeetings';
 import { isMeetingLive } from '@/lib/meeting-report';
-import { linkPlatform, portalRoomIdOf } from '@/lib/meeting-link';
+import { joinLabel, linkPlatform, portalRoomIdOf, readPastedLink } from '@/lib/meeting-link';
 import { recallMeetings, rememberMeetings } from '@/lib/meetings-cache';
 import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import { formatPortalDate } from '@/lib/portal-date';
@@ -167,20 +167,19 @@ export default function MeetingsPage() {
 
   function handleJoinCode() {
     if (!joinCode.trim()) return;
-    // Try to find meeting by link or redirect
-    if (joinCode.startsWith('http')) {
-      // Check if it's an internal portal meeting link
-      try {
-        const url = new URL(joinCode);
-        if (url.pathname.startsWith('/meet/')) {
-          router.push(url.pathname);
-          setJoinCode('');
-          return;
-        }
-      } catch { /* not a valid URL, fall through */ }
-      window.open(joinCode, '_blank');
+    // Teams links can contain /meet/ too, so only a real portal room opens inside the portal.
+    const room = portalRoomIdOf(joinCode.trim());
+    if (room) {
+      router.push(`/meet/${room}`);
+      setJoinCode('');
+      return;
     }
-    else { toast.error('Invalid meeting link'); }
+    const pasted = readPastedLink(joinCode);
+    if ('error' in pasted) {
+      toast.error(pasted.error);
+      return;
+    }
+    window.open(pasted.link, '_blank', 'noopener,noreferrer');
     setJoinCode('');
   }
 
@@ -479,7 +478,7 @@ export default function MeetingsPage() {
                             ) : (
                               <a href={meeting.meeting_link} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}
                                 className="btn-gradient-blue px-3 py-2 rounded-xl text-xs font-semibold text-center block shadow-md">
-                                <span className="flex items-center justify-center gap-1.5"><ExternalLink className="w-3.5 h-3.5" /> Join</span>
+                                <span className="flex items-center justify-center gap-1.5"><ExternalLink className="w-3.5 h-3.5" /> {joinLabel(meeting.meeting_link)}</span>
                               </a>
                             )}
                           </motion.div>

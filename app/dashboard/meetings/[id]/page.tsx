@@ -18,7 +18,7 @@ import MeetingReport from '@/components/meetings/MeetingReport';
 import LiveDot from '@/components/meetings/LiveDot';
 import { useLiveMeetings } from '@/hooks/useLiveMeetings';
 import { isMeetingLive } from '@/lib/meeting-report';
-import { linkPlatform, portalRoomIdOf, readPastedLink } from '@/lib/meeting-link';
+import { joinLabel, linkPlatform, portalRoomIdOf, readPastedLink } from '@/lib/meeting-link';
 import MeetingPlaceChoice from '@/components/meetings/MeetingPlaceChoice';
 import { nanoid } from 'nanoid';
 import { recallMeeting } from '@/lib/meetings-cache';
@@ -527,7 +527,7 @@ export default function MeetingDetailPage() {
                                         rel="noopener noreferrer"
                                         className="text-sm font-medium text-indigo-600 hover:text-indigo-800 flex items-center gap-1 truncate"
                                     >
-                                        Join Meeting <ExternalLink className="w-3 h-3 flex-shrink-0" />
+                                        {linkPlatform(meeting.meeting_link) === 'internal_portal' ? 'Join Meeting' : joinLabel(meeting.meeting_link)} <ExternalLink className="w-3 h-3 flex-shrink-0" />
                                     </a>
                                 </div>
                             </div>

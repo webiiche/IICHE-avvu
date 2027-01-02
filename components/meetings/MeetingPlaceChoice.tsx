@@ -43,11 +43,11 @@ export default function MeetingPlaceChoice({
             required
             inputMode="url"
             autoComplete="off"
-            placeholder="https://meet.google.com/abc-defg-hij"
+            placeholder="Teams, Google Meet or Zoom link"
             className={inputClass}
           />
           <span className="mt-1.5 block text-xs text-gray-500">
-            Google Meet, Zoom, Teams or any other link. The portal does not record who joins, so mark attendance yourself.
+            Microsoft Teams, Google Meet, Zoom or any other link. You can paste the whole invitation. The portal does not record who joins, so mark attendance yourself.
           </span>
         </label>
       )}
