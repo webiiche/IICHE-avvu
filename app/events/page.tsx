@@ -9,7 +9,7 @@ import StartsIn from '@/components/landing/StartsIn';
 import TabPage from '@/components/landing/TabPage';
 import { getKickoffSiteUrl } from '@/lib/kickoff';
 import { loadLanding, type LandingEvent } from '@/lib/landing';
-import { formatEventDays } from '@/lib/portal-date';
+import { formatEventDays, formatEventTimes } from '@/lib/portal-date';
 import { SMASHOFF_SITE_URL } from '@/lib/smashoff';
 
 // Made once every five minutes and shared by all visitors, so the database is not asked for each of them.
@@ -23,10 +23,10 @@ function Upcoming({ event, next }: { event: LandingEvent; next: boolean }) {
     <li id={`event-${event.id}`} className={`lp-event ${next ? 'is-next' : ''}`}>
       <EventDate event={event} />
       <div className="min-w-0">
-        {next && <p className="lp-soon"><StartsIn start={event.start} /></p>}
+        {next && <p className="lp-soon"><StartsIn start={event.start} end={event.end} /></p>}
         <h2>{event.title}</h2>
         {event.about && <p className="lp-about">{event.about}</p>}
-        <p className="lp-facts">{[event.wing, event.location, event.fee, event.prize && `Prizes worth ${event.prize}`].filter(Boolean).join('  ·  ')}</p>
+        <p className="lp-facts">{[formatEventTimes(event.start, event.end), event.wing, event.location, event.fee, event.prize && `Prizes worth ${event.prize}`].filter(Boolean).join('  ·  ')}</p>
         <div className="lp-actions">
           {event.formId && <Link href={`/forms/${event.formId}`} className="lp-button is-strong">Register</Link>}
           {sports && <a href={getKickoffSiteUrl()} className="lp-button">Kick Off scores</a>}

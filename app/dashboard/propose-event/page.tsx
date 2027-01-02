@@ -14,17 +14,18 @@ import {
 } from '@/lib/portal-notify-helpers';
 import { indexPortalDocument } from '@/lib/portal-document-index';
 import { initialProposalStatus, PROPOSAL_STAGE } from '@/lib/proposal-workflow-rules';
-import { eventDayKeys, eventEndFromDay } from '@/lib/portal-date';
+import { eventDayKeys, eventEndFromForm } from '@/lib/portal-date';
 import DraftNotice from '@/components/DraftNotice';
 import { celebrate } from '@/lib/celebrate';
 import { useDraft } from '@/hooks/useDraft';
-import EventDateTimeFields from '@/components/events/EventDateTimeFields';
+import EventDateTimeFields, { EventEndTimeField } from '@/components/events/EventDateTimeFields';
 
 export default function ProposeEventPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [lastDay, setLastDay] = useState('');
+  const [endTime, setEndTime] = useState('');
   const [location, setLocation] = useState('');
   const [budget, setBudget] = useState('');
   const [duration, setDuration] = useState('');
@@ -41,13 +42,14 @@ export default function ProposeEventPage() {
   const router = useRouter();
 
   const written = {
-    title, description, eventDate, lastDay, location, budget, duration, guestName, expectedParticipants, isGuestLecture, registrationFee, prize,
+    title, description, eventDate, lastDay, endTime, location, budget, duration, guestName, expectedParticipants, isGuestLecture, registrationFee, prize,
   };
   const fill = (from: Partial<typeof written>) => {
     setTitle(from.title ?? '');
     setDescription(from.description ?? '');
     setEventDate(from.eventDate ?? '');
     setLastDay(from.lastDay ?? '');
+    setEndTime(from.endTime ?? '');
     setLocation(from.location ?? '');
     setBudget(from.budget ?? '');
     setDuration(from.duration ?? '');
@@ -66,8 +68,9 @@ export default function ProposeEventPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (lastDay && eventDate && lastDay < eventDate.slice(0, 10)) {
-      toast.error('The last day has to be on or after the first day.');
+    const eventEnd = eventEndFromForm(eventDate, lastDay, endTime);
+    if ('error' in eventEnd) {
+      toast.error(eventEnd.error);
       return;
     }
     setLoading(true);
@@ -140,7 +143,7 @@ export default function ProposeEventPage() {
           description,
           date: when,
           event_date: when,
-          end_date: lastDay && lastDay > eventDate.slice(0, 10) ? eventEndFromDay(lastDay) : null,
+          end_date: eventEnd.end,
           location,
           budget: parseFloat(budget) || null,
           event_duration: duration || null,
@@ -247,7 +250,7 @@ export default function ProposeEventPage() {
               <textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={4} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" />
             </div>
 
-            <div className="grid md:grid-cols-3 gap-4">
+            <div className="grid md:grid-cols-2 gap-4">
               <EventDateTimeFields value={eventDate} onChange={setEventDate} required />
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Last day (multi-day events)</label>
@@ -264,6 +267,7 @@ export default function ProposeEventPage() {
                     : 'Leave empty for a one-day event'}
                 </p>
               </div>
+              <EventEndTimeField value={endTime} onChange={setEndTime} />
             </div>
 
             <div>

@@ -17,6 +17,30 @@ export function toLocalDateTimeValue(value: string | null | undefined): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** Optional end time, "HH:mm" or empty. */
+export function EventEndTimeField({
+  value,
+  onChange,
+  inputClassName = 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500',
+  labelClassName = 'block text-sm font-medium text-gray-700 mb-2',
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  inputClassName?: string;
+  labelClassName?: string;
+}) {
+  return (
+    <label className="block">
+      <span className={labelClassName}>End time</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={inputClassName}>
+        <option value="">Not set</option>
+        {value && !TIMES.some((t) => t.value === value) && <option value={value}>{value}</option>}
+        {TIMES.slice(1).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
 /** Date and start time as two separate controls; value is local "YYYY-MM-DDTHH:mm". */
 export default function EventDateTimeFields({
   value,

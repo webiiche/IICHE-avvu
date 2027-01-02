@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Save, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import EventDateTimeFields from '@/components/events/EventDateTimeFields';
+import EventDateTimeFields, { EventEndTimeField } from '@/components/events/EventDateTimeFields';
 import { eventChanges, eventToForm, feeToPay, saveEventChanges, type EventForm } from '@/lib/event-edit';
 import { createClient } from '@/lib/supabase/client';
 
@@ -101,7 +101,8 @@ export default function EditEventDetails({ eventId, onClose, onSaved }: { eventI
             <Field label="Description" wide><textarea value={form.description} onChange={set('description')} rows={6} className={INPUT} /></Field>
             <EventDateTimeFields value={form.date} onChange={(date) => setForm({ ...form, date })} inputClassName={INPUT} labelClassName={LABEL} />
             <Field label="Last day (if more than one day)"><input type="date" value={form.lastDay} min={form.date.slice(0, 10) || undefined} onChange={set('lastDay')} className={INPUT} /></Field>
-            <Field label="Duration"><input value={form.duration} onChange={set('duration')} placeholder="e.g. 2 hours" className={INPUT} /></Field>
+            <EventEndTimeField value={form.endTime} onChange={(endTime) => setForm({ ...form, endTime })} inputClassName={INPUT} labelClassName={LABEL} />
+            <Field label="Duration" wide><input value={form.duration} onChange={set('duration')} placeholder="e.g. 2 hours" className={INPUT} /></Field>
             <Field label="Venue" wide><input value={form.location} onChange={set('location')} className={INPUT} /></Field>
             <div>
               <Field label="Registration fee"><input value={form.fee} onChange={set('fee')} placeholder="e.g. Free / ₹100 / ₹50 per team" className={INPUT} /></Field>

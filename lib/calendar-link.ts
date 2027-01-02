@@ -1,4 +1,4 @@
-import { eventDayKeys } from '@/lib/portal-date';
+import { eventDayKeys, eventEndTime } from '@/lib/portal-date';
 import { escapeIcs } from '@/lib/meeting-email-builder';
 
 export type CalendarEntry = {
@@ -6,7 +6,7 @@ export type CalendarEntry = {
   title: string;
   /** A timestamp, or only a day (YYYY-MM-DD) when the time is not known. */
   start: string;
-  /** Last day of an event that runs over several days. */
+  /** When it ends: the last day, and the end time if one is set. */
   end?: string | null;
   /** Minutes, or what someone typed in the proposal, such as "2 hours". */
   duration?: number | string | null;
@@ -39,7 +39,8 @@ function span(entry: CalendarEntry): { allDay: boolean; from: string; to: string
     };
   }
   const start = new Date(entry.start);
-  const end = new Date(start.getTime() + durationMinutes(entry.duration) * 60_000);
+  const set = entry.end && eventEndTime(entry.end) ? new Date(entry.end) : null;
+  const end = set && set > start ? set : new Date(start.getTime() + durationMinutes(entry.duration) * 60_000);
   const utc = (d: Date) => `${d.toISOString().replace(/[-:]/g, '').split('.')[0]}Z`;
   return { allDay: false, from: utc(start), to: utc(end), endsAt: end.getTime() };
 }

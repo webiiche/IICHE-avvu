@@ -77,9 +77,27 @@ export function istDayKey(value: string | number | Date | null | undefined): str
   return `${year}-${month}-${day}`;
 }
 
-/** Store the last day of a multi-day event as the end of that day in IST. */
-export function eventEndFromDay(day: string | null | undefined): string | null {
-  return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `${day}T23:59:00+05:30` : null;
+/** The end of an event in IST. Without an end time it is 23:59, which only says which day it ends. */
+export function eventEndFromDay(day: string | null | undefined, time = '23:59'): string | null {
+  return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `${day}T${time || '23:59'}:00+05:30` : null;
+}
+
+/** The end time that was set, as "HH:mm" in IST. Empty when only the last day is known. */
+export function eventEndTime(end: string | null | undefined): string {
+  const time = end ? new Date(end).getTime() : NaN;
+  if (Number.isNaN(time)) return '';
+  const clock = new Date(time + 330 * 60_000).toISOString().slice(11, 16);
+  return clock === '23:59' ? '' : clock;
+}
+
+/** The end to save for what was typed. start is "YYYY-MM-DDTHH:mm"; the last day and the end time may be empty. */
+export function eventEndFromForm(start: string, lastDay: string, endTime: string): { end: string | null } | { error: string } {
+  const day = start.slice(0, 10);
+  if (day && lastDay && lastDay < day) return { error: 'The last day has to be on or after the first day.' };
+  if (day && lastDay > day) return { end: eventEndFromDay(lastDay, endTime) };
+  if (!day || !endTime) return { end: null };
+  if (endTime <= start.slice(11, 16)) return { error: 'The end time has to be after the start time.' };
+  return { end: eventEndFromDay(day, endTime) };
 }
 
 /** Every IST day an event covers, first to last. One-day events give one day. */
@@ -99,20 +117,35 @@ export function eventDayKeys(start: string | null | undefined, end?: string | nu
   return days;
 }
 
-/** New end_date when a multi-day event moves to a new start, keeping its number of days. */
+/** New end_date when an event moves to a new start, keeping its number of days and its end time. */
 export function shiftedEventEnd(oldStart: string | null | undefined, oldEnd: string | null | undefined, newStart: string): string | null {
   const length = eventDayKeys(oldStart, oldEnd).length;
   const first = istDayKey(newStart);
-  if (length <= 1 || !first) return null;
+  const endTime = eventEndTime(oldEnd);
+  if (!first) return null;
+  if (length <= 1) {
+    const end = endTime ? eventEndFromDay(first, endTime) : null;
+    return end && Date.parse(end) > Date.parse(newStart) ? end : null;
+  }
   const last = new Date(`${first}T12:00:00Z`);
   last.setUTCDate(last.getUTCDate() + length - 1);
-  return eventEndFromDay(last.toISOString().slice(0, 10));
+  return eventEndFromDay(last.toISOString().slice(0, 10), endTime);
 }
 
-/** "12/12/2026 – 14/12/2026 · 3 days" for multi-day events, the start date and time otherwise. */
+const clockText = (value: string) => formatPortalDateTime(value).slice(11);
+
+/** "10:00 am – 12:30 pm", or only the start when no end time is set. Empty for a date without a time. */
+export function formatEventTimes(start: string | null | undefined, end?: string | null): string {
+  if (!start || !parsePortalDate(start) || /^\d{4}-\d{2}-\d{2}(?:[T\s]00:00:00(?:\.\d+)?(?:Z|\+00(?::?00)?)?)?$/.test(start)) return '';
+  return end && eventEndTime(end) ? `${clockText(start)} – ${clockText(end)}` : clockText(start);
+}
+
+/** "12/12/2026 – 14/12/2026 · 3 days" for multi-day events, the date and times otherwise. Times show on both once an end time is set. */
 export function formatEventDays(start: string | null | undefined, end?: string | null): string {
   const days = eventDayKeys(start, end);
-  if (days.length <= 1) return formatPortalDateTime(start);
+  const times = end && eventEndTime(end) ? formatEventTimes(start, end) : '';
+  if (days.length <= 1) return times ? `${formatPortalDate(start)} ${times}` : formatPortalDateTime(start);
+  if (times) return `${formatPortalDateTime(start)} – ${formatPortalDateTime(end)} · ${days.length} days`;
   return `${formatPortalDate(days[0])} – ${formatPortalDate(days[days.length - 1])} · ${days.length} days`;
 }
 

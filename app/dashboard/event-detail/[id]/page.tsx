@@ -9,7 +9,7 @@ import AddToCalendar from '@/components/events/AddToCalendar';
 import ShareEvent from '@/components/events/ShareEvent';
 import EditEventDetails from '@/components/events/EditEventDetails';
 import EventApprovalTrail from '@/components/events/EventApprovalTrail';
-import EventDateTimeFields from '@/components/events/EventDateTimeFields';
+import EventDateTimeFields, { EventEndTimeField } from '@/components/events/EventDateTimeFields';
 import toast from 'react-hot-toast';
 import PageHeader from '@/components/PageHeader';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
@@ -30,7 +30,7 @@ import EventPhotosDropZone from '@/components/events/EventPhotosDropZone';
 import { isPortalAdmin } from '@/lib/permissions';
 import { canSendEventParticipantEmail } from '@/lib/member-profile-edit';
 import { insertPortalNotifications } from '@/lib/portal-notifications-client';
-import { eventEndFromDay, formatEventDays, formatPortalDate, formatPortalDateTime, istDayKey } from '@/lib/portal-date';
+import { eventEndFromForm, eventEndTime, formatEventDays, formatPortalDate, formatPortalDateTime, istDayKey } from '@/lib/portal-date';
 import { createPortal } from 'react-dom';
 import { posterUrls } from '@/lib/event-posters';
 import PosterEditor from '@/components/events/PosterEditor';
@@ -305,6 +305,7 @@ export default function EventDetailPage() {
   const [editEventDate, setEditEventDate] = useState('');
   const [editEventLocation, setEditEventLocation] = useState('');
   const [editLastDay, setEditLastDay] = useState('');
+  const [editEndTime, setEditEndTime] = useState('');
   const [savingEventMeta, setSavingEventMeta] = useState(false);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [countdownNow, setCountdownNow] = useState(() => Date.now());
@@ -904,16 +905,16 @@ export default function EventDetailPage() {
       toast.error('Date and time are required');
       return;
     }
-    const firstDay = editEventDate.slice(0, 10);
-    if (editLastDay && editLastDay < firstDay) {
-      toast.error('The last day has to be on or after the first day.');
+    const result = eventEndFromForm(editEventDate, editLastDay, editEndTime);
+    if ('error' in result) {
+      toast.error(result.error);
       return;
     }
     setSavingEventMeta(true);
     try {
       const when = new Date(editEventDate).toISOString();
       const location = editEventLocation.trim() || null;
-      const endDate = editLastDay && editLastDay > firstDay ? eventEndFromDay(editLastDay) : null;
+      const endDate = result.end;
       const { error } = await supabase
         .from('events')
         .update({
@@ -1449,6 +1450,7 @@ export default function EventDetailPage() {
     }
     const withinEnd = countdownEndMs != null && !Number.isNaN(countdownEndMs) && countdownNow <= countdownEndMs;
     const sameDayAsStart =
+      !eventEndTime(event.end_date) &&
       istDayKey(new Date(countdownNow).toISOString()) === istDayKey(event.event_date || event.date);
     if (withinEnd || sameDayAsStart) return { live: true, text: 'Event is live now' };
     return null;
@@ -1925,6 +1927,7 @@ export default function EventDetailPage() {
                     setEditEventDate(toDatetimeLocalValue(event.event_date || event.date));
                     setEditEventLocation(event.location || '');
                     setEditLastDay(istDayKey(event.end_date));
+                    setEditEndTime(eventEndTime(event.end_date));
                     setEditingEventMeta(true);
                   }}
                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 hover:text-indigo-800"
@@ -1937,7 +1940,7 @@ export default function EventDetailPage() {
 
             {editingEventMeta ? (
               <div className="space-y-3 p-4 bg-indigo-50/60 rounded-xl border border-indigo-100">
-                <div className="grid sm:grid-cols-3 gap-3 max-w-3xl">
+                <div className="grid sm:grid-cols-2 gap-3 max-w-3xl">
                   <EventDateTimeFields
                     value={editEventDate}
                     onChange={setEditEventDate}
@@ -1954,6 +1957,12 @@ export default function EventDetailPage() {
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                     />
                   </div>
+                  <EventEndTimeField
+                    value={editEndTime}
+                    onChange={setEditEndTime}
+                    inputClassName="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                    labelClassName="block text-xs font-semibold text-gray-600 mb-1"
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-gray-600 mb-1">Venue</label>

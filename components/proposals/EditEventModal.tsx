@@ -5,8 +5,8 @@ import { createClient } from '@/lib/supabase/client';
 import { X, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { indexPortalDocument } from '@/lib/portal-document-index';
-import { eventEndFromDay, istDayKey } from '@/lib/portal-date';
-import EventDateTimeFields, { toLocalDateTimeValue } from '@/components/events/EventDateTimeFields';
+import { eventEndFromForm, eventEndTime, istDayKey } from '@/lib/portal-date';
+import EventDateTimeFields, { EventEndTimeField, toLocalDateTimeValue } from '@/components/events/EventDateTimeFields';
 
 interface EditEventModalProps {
     event: any;
@@ -27,6 +27,7 @@ export default function EditEventModal({ event, onClose, onSuccess, resubmitToSt
         budget: event.budget || '',
     });
     const [lastDay, setLastDay] = useState(istDayKey(event.end_date));
+    const [endTime, setEndTime] = useState(eventEndTime(event.end_date));
     const [editNotes, setEditNotes] = useState('');
     const [newDocuments, setNewDocuments] = useState<File[]>([]);
     const [loading, setLoading] = useState(false);
@@ -38,12 +39,12 @@ export default function EditEventModal({ event, onClose, onSuccess, resubmitToSt
             return;
         }
 
-        const firstDay = formData.date.slice(0, 10);
-        if (lastDay && firstDay && lastDay < firstDay) {
-            toast.error('The last day has to be on or after the first day.');
+        const result = eventEndFromForm(formData.date, lastDay, endTime);
+        if ('error' in result) {
+            toast.error(result.error);
             return;
         }
-        const endDate = lastDay && firstDay && lastDay > firstDay ? eventEndFromDay(lastDay) : null;
+        const endDate = result.end;
         const when = formData.date ? new Date(formData.date).toISOString() : null;
 
         setLoading(true);
@@ -52,7 +53,7 @@ export default function EditEventModal({ event, onClose, onSuccess, resubmitToSt
 
             // Build edit history entry
             const changes: any = {};
-            if (istDayKey(endDate) !== istDayKey(event.end_date)) changes.end_date = { from: event.end_date || null, to: endDate };
+            if ((endDate ? Date.parse(endDate) : 0) !== (event.end_date ? Date.parse(event.end_date) : 0)) changes.end_date = { from: event.end_date || null, to: endDate };
             if (formData.title !== event.title) changes.title = { from: event.title, to: formData.title };
             if (formData.description !== event.description) changes.description = { from: event.description, to: formData.description };
             if (when !== (event.date ? new Date(event.date).toISOString() : null)) changes.date = { from: event.date, to: when };
@@ -171,7 +172,7 @@ export default function EditEventModal({ event, onClose, onSuccess, resubmitToSt
                         />
                     </div>
 
-                    <div className="grid sm:grid-cols-3 gap-4">
+                    <div className="grid sm:grid-cols-2 gap-4">
                         <EventDateTimeFields
                             value={formData.date}
                             onChange={(date) => setFormData({ ...formData, date })}
@@ -188,6 +189,12 @@ export default function EditEventModal({ event, onClose, onSuccess, resubmitToSt
                                 className="w-full px-4 py-2 border border-gray-300 rounded-lg"
                             />
                         </div>
+                        <EventEndTimeField
+                            value={endTime}
+                            onChange={setEndTime}
+                            inputClassName="w-full px-4 py-2 border border-gray-300 rounded-lg"
+                            labelClassName="block text-sm font-medium text-gray-700 mb-1"
+                        />
                     </div>
 
                     <div>

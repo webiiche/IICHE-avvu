@@ -70,3 +70,14 @@ describe('saving an event', () => {
     await expect(saveEventChanges(fakeDb(0, false), event, { title: 'T' })).rejects.toThrow('not saved');
   });
 });
+
+describe('the end time in the edit form', () => {
+  it('adds, keeps and removes it', () => {
+    expect(edit({ endTime: '23:45' })).toEqual({ update: { end_date: '2027-02-01T23:45:00+05:30' } });
+    const timed = { ...event, end_date: '2027-02-01T18:15:00+00:00' };
+    expect(eventToForm(timed)).toMatchObject({ endTime: '23:45', lastDay: '' });
+    expect(eventChanges(timed, { ...eventToForm(timed), title: 'T' })).toEqual({ update: { title: 'T' } });
+    expect(eventChanges(timed, { ...eventToForm(timed), endTime: '' })).toEqual({ update: { end_date: null } });
+    expect(eventChanges(timed, { ...eventToForm(timed), date: '2027-02-04T10:00' })).toMatchObject({ update: { end_date: '2027-02-04T23:45:00+05:30' } });
+  });
+});

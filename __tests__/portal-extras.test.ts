@@ -107,3 +107,9 @@ describe('question of the day', () => {
     expect([currentStreak(two, 11), currentStreak(two, 12), currentStreak(two, 13)]).toEqual([2, 2, 0]);
   });
 });
+
+it('a set end time is used in the calendar, and 23:59 only means the day', () => {
+  const entry = { id: 'e', title: 'T', start: '2027-02-01T04:30:00Z', duration: '1 hour' };
+  expect(calendarFile({ ...entry, end: '2027-02-01T12:30:00+05:30' })).toContain('DTEND:20270201T070000Z');
+  expect(calendarFile({ ...entry, end: '2027-02-01T23:59:00+05:30' })).toContain('DTEND:20270201T053000Z');
+});

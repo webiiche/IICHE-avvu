@@ -9,7 +9,7 @@ import { Clock, Camera, FileText, Download, X, ChevronLeft, ChevronRight, Paperc
 import toast from 'react-hot-toast';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
 import PageHeader from '@/components/PageHeader';
-import { formatPortalDate, formatPortalDateTime, istDayKey } from '@/lib/portal-date';
+import { eventEndTime, formatPortalDate, formatPortalDateTime, istDayKey } from '@/lib/portal-date';
 import { canUjwalaUploadIdpReport } from '@/lib/idp-event-report-access';
 import { LinkedText } from '@/components/LinkedText';
 import EventFeedbackSummary from '@/components/events/EventFeedbackSummary';
@@ -596,7 +596,7 @@ ${reportAdditionalDetails ? `## Additional Details\n${reportAdditionalDetails}` 
     }
     const endMs = event?.end_date ? new Date(event.end_date).getTime() : null;
     const withinEnd = endMs != null && !Number.isNaN(endMs) && nowMs <= endMs;
-    const sameDay = istDayKey(new Date(nowMs).toISOString()) === istDayKey(raw);
+    const sameDay = !eventEndTime(event?.end_date) && istDayKey(new Date(nowMs).toISOString()) === istDayKey(raw);
     return withinEnd || sameDay ? '🎉 Live now' : null;
   }
 

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { eventEndFromDay, istDayKey } from '@/lib/portal-date';
+import { eventEndFromForm, eventEndTime, istDayKey } from '@/lib/portal-date';
 import { toLocalDateTimeValue } from '@/components/events/EventDateTimeFields';
 import { readFormFee, saveFormFee } from '@/lib/registration-fee';
 
@@ -12,6 +12,7 @@ export type EventForm = {
   description: string;
   date: string;
   lastDay: string;
+  endTime: string;
   location: string;
   duration: string;
   committeeId: string;
@@ -26,11 +27,13 @@ export type EventForm = {
 const text = (value: unknown) => String(value ?? '').trim();
 
 export function eventToForm(event: Row): EventForm {
+  const lastDay = istDayKey(event.end_date);
   return {
     title: event.title ?? '',
     description: event.description ?? '',
     date: toLocalDateTimeValue(event.event_date || event.date),
-    lastDay: istDayKey(event.end_date),
+    lastDay: lastDay === istDayKey(event.event_date || event.date) ? '' : lastDay,
+    endTime: eventEndTime(event.end_date),
     location: event.location ?? '',
     duration: event.event_duration ?? '',
     committeeId: event.committee_id ?? '',
@@ -60,13 +63,13 @@ export function eventChanges(event: Row, form: EventForm): { update: Row } | { e
   if (changed('title')) update.title = text(form.title);
   if (changed('description')) update.description = text(form.description);
 
-  if (changed('date') || changed('lastDay')) {
-    const day = form.date.slice(0, 10);
-    if (!day) return { error: 'Please choose the date.' };
-    if (form.lastDay && form.lastDay < day) return { error: 'The last day has to be on or after the first day.' };
+  if (changed('date') || changed('lastDay') || changed('endTime')) {
+    if (!form.date) return { error: 'Please choose the date.' };
+    const result = eventEndFromForm(form.date, form.lastDay, form.endTime);
+    if ('error' in result) return result;
     if (changed('date')) update.date = update.event_date = new Date(form.date).toISOString();
-    const end = form.lastDay > day ? eventEndFromDay(form.lastDay) : null;
-    if (istDayKey(end) !== before.lastDay) update.end_date = end;
+    const ms = (end: string | null | undefined) => (end ? Date.parse(end) : 0);
+    if (ms(result.end) !== ms(event.end_date)) update.end_date = result.end;
   }
 
   for (const [key, column] of [['location', 'location'], ['duration', 'event_duration'], ['prize', 'prize'], ['guest', 'guest_name'], ['committeeId', 'committee_id']] as const) {
