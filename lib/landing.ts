@@ -3,6 +3,7 @@ import { wingRoleLabel } from '@/lib/chapter';
 import { formAllowsPublicAccess } from '@/lib/form-public-access';
 import { isFormBeforeStart, isFormPastDeadline } from '@/lib/form-access';
 import { eventDayKeys, istDayKey } from '@/lib/portal-date';
+import { prizeText } from '@/lib/prize';
 import { photoSources } from '@/lib/profile-photo';
 import { isCurrentOfficePost, officePostLabel, EXECUTIVE_OFFICE_OPTIONS } from '@/lib/user-approval';
 import { posterPaths } from '@/lib/event-posters';
@@ -17,6 +18,7 @@ export type LandingEvent = {
   duration: string | null;
   location: string | null;
   fee: string | null;
+  /** Ready to show: "Prizes worth ₹5000". */
   prize: string | null;
   posters: string[];
   formId: string | null;
@@ -114,7 +116,7 @@ export async function loadLanding(): Promise<LandingData> {
       duration: event.event_duration,
       location: String(event.location ?? '').trim() || null,
       fee: feeText(event.registration_fee),
-      prize: feeText(event.prize),
+      prize: prizeText(event.prize),
       posters: !event.poster_status || event.poster_status === 'approved' ? posterPaths(event.poster_url).map((path) => file('event-documents', path)) : [],
       formId: open.find((form) => form.form_type === 'event_registration' && form.event_id === event.id)?.id ?? null,
       done: event.status === 'completed',

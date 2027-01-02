@@ -109,7 +109,7 @@ export default function EditEventDetails({ eventId, onClose, onSaved }: { eventI
               <p className="mt-1 text-xs text-gray-600">{pay > 0 ? `People pay ₹${pay} when they register.` : 'People register for free.'}</p>
             </div>
             <Field label="Budget (₹)"><input inputMode="decimal" value={form.budget} onChange={set('budget')} className={INPUT} /></Field>
-            <Field label="Prize"><input value={form.prize} onChange={set('prize')} className={INPUT} /></Field>
+            <Field label="Prize"><input value={form.prize} onChange={set('prize')} placeholder="Leave empty if there is no prize" className={INPUT} /></Field>
             <Field label="Expected participants"><input inputMode="numeric" value={form.expected} onChange={set('expected')} className={INPUT} /></Field>
             <Field label="Guest speaker"><input value={form.guest} onChange={set('guest')} className={INPUT} /></Field>
             <Field label="Wing">

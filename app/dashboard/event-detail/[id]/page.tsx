@@ -31,6 +31,7 @@ import { isPortalAdmin } from '@/lib/permissions';
 import { canSendEventParticipantEmail } from '@/lib/member-profile-edit';
 import { insertPortalNotifications } from '@/lib/portal-notifications-client';
 import { eventEndFromForm, eventEndTime, formatEventDays, formatPortalDate, formatPortalDateTime, istDayKey } from '@/lib/portal-date';
+import { realPrize } from '@/lib/prize';
 import { createPortal } from 'react-dom';
 import { posterUrls } from '@/lib/event-posters';
 import PosterEditor from '@/components/events/PosterEditor';
@@ -2056,7 +2057,7 @@ export default function EventDetailPage() {
                 <span>Fee: {event.registration_fee}</span>
               </div>
             )}
-            {event.prize && (
+            {realPrize(event.prize) && (
               <div className="flex items-center gap-2 text-gray-600">
                 <span className="text-lg">🏆</span>
                 <span>Prize: {event.prize}</span>

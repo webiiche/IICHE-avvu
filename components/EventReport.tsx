@@ -16,6 +16,7 @@ import { notifyCommittee } from '@/lib/portal-notify-helpers';
 import { upsertEditorialEventReportDocument } from '@/lib/editorial-event-document';
 import { indexCompletedEventAttendanceReport } from '@/lib/portal-document-index';
 import { formatPortalDate, formatPortalDateTime } from '@/lib/portal-date';
+import { realPrize } from '@/lib/prize';
 import PosterGallery from '@/components/events/PosterGallery';
 import { posterUrls } from '@/lib/event-posters';
 
@@ -192,7 +193,7 @@ export default function EventReport({ event, tasks, eventPhotos = [], canEdit }:
             guest_name: event.guest_name || null,
             expected_participants: event.expected_participants || null,
             registration_fee: event.registration_fee || null,
-            prize: event.prize || null,
+            prize: realPrize(event.prize),
             budget: resolvedBudget != null ? `₹${resolvedBudget.toLocaleString('en-IN')}` : 'N/A',
             actual_expense: computedExpense != null ? `₹${computedExpense.toLocaleString('en-IN')}` : 'N/A',
             status: event.status?.replace(/_/g, ' ').toUpperCase() || 'N/A',

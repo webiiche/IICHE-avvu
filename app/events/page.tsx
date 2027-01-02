@@ -26,7 +26,7 @@ function Upcoming({ event, next }: { event: LandingEvent; next: boolean }) {
         {next && <p className="lp-soon"><StartsIn start={event.start} end={event.end} /></p>}
         <h2>{event.title}</h2>
         {event.about && <p className="lp-about">{event.about}</p>}
-        <p className="lp-facts">{[formatEventTimes(event.start, event.end), event.wing, event.location, event.fee, event.prize && `Prizes worth ${event.prize}`].filter(Boolean).join('  ·  ')}</p>
+        <p className="lp-facts">{[formatEventTimes(event.start, event.end), event.wing, event.location, event.fee, event.prize].filter(Boolean).join('  ·  ')}</p>
         <div className="lp-actions">
           {event.formId && <Link href={`/forms/${event.formId}`} className="lp-button is-strong">Register</Link>}
           {sports && <a href={getKickoffSiteUrl()} className="lp-button">Kick Off scores</a>}
