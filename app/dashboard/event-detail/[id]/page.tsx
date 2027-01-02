@@ -301,8 +301,7 @@ export default function EventDetailPage() {
   const [posterReviewNotes, setPosterReviewNotes] = useState('');
   const [posterReviewSaving, setPosterReviewSaving] = useState(false);
   const [editingEventMeta, setEditingEventMeta] = useState(false);
-  // Opened from the website's events page with ?edit=1. Only admins get the form.
-  const [editingAll, setEditingAll] = useState(searchParams.get('edit') === '1');
+  const [editingAll, setEditingAll] = useState(false);
   const [editEventDate, setEditEventDate] = useState('');
   const [editEventLocation, setEditEventLocation] = useState('');
   const [editLastDay, setEditLastDay] = useState('');

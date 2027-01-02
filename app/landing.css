@@ -727,10 +727,6 @@ main.lp-section {
   padding: 14px 0;
   border-top: 2px solid rgba(255, 255, 255, 0.4);
 }
-.lp-past .lp-button {
-  justify-self: start;
-  margin-top: 10px;
-}
 @media (max-width: 860px) {
   .lp-event {
     grid-template-columns: minmax(0, 1fr);
