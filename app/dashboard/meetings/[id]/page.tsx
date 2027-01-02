@@ -20,6 +20,7 @@ import { useLiveMeetings } from '@/hooks/useLiveMeetings';
 import { isMeetingLive } from '@/lib/meeting-report';
 import { joinLabel, linkPlatform, portalRoomIdOf, readPastedLink } from '@/lib/meeting-link';
 import MeetingPlaceChoice from '@/components/meetings/MeetingPlaceChoice';
+import ChooseMailPeople from '@/components/meetings/ChooseMailPeople';
 import { nanoid } from 'nanoid';
 import { recallMeeting } from '@/lib/meetings-cache';
 import MeetingMinutes from '@/components/MeetingMinutes';
@@ -40,6 +41,10 @@ function formatLiveSeconds(sec: number) {
     return `${r}s`;
 }
 
+function peopleCount(n: number) {
+    return n === 1 ? '1 person' : `${n} people`;
+}
+
 const PERSON_COLUMNS =
     'id, name, email, role, executive_role, is_faculty, is_admin, committee_members(committees(name))';
 
@@ -54,6 +59,10 @@ export default function MeetingDetailPage() {
     const [isManager, setIsManager] = useState(false);
     const [isEditorial, setIsEditorial] = useState(false);
     const [resendingInvites, setResendingInvites] = useState(false);
+    const [choosingMail, setChoosingMail] = useState(false);
+    /** Ids ticked to get the invitation mail. */
+    const [mailTo, setMailTo] = useState<string[]>([]);
+    const [mailedNames, setMailedNames] = useState<string[]>([]);
     const [canEditMeeting, setCanEditMeeting] = useState(false);
     const [editing, setEditing] = useState(false);
     const [savingEdit, setSavingEdit] = useState(false);
@@ -87,7 +96,37 @@ export default function MeetingDetailPage() {
         setEditWhen(Number.isNaN(when.getTime()) ? '' : toDatetimeLocalValue(when));
         setEditDuration(String(source?.duration || 60));
         setEditAgenda(source?.agenda || '');
+        setMailTo([]);
+        setMailedNames([]);
+        setChoosingMail(false);
         setEditing(true);
+    }
+
+    /** Mails only these people. Anyone it did not reach stays ticked, ready to try again. */
+    async function mailChosen(ids: string[]) {
+        setResendingInvites(true);
+        setMailedNames([]);
+        let left = ids;
+        try {
+            const res = await fetch('/api/meetings/send-invites', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ meetingId: meeting.id, userIds: ids }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || 'Failed to send the mail');
+            left = Array.isArray(data.failedIds) ? data.failedIds : [];
+            const reached = ids.filter((id) => !left.includes(id));
+            setMailedNames(reached.map((id) => participants.find((p) => p.id === id)?.name || 'Member'));
+            if (left.length > 0) toast.error(`Mail did not reach ${peopleCount(left.length)}. They are still ticked.`);
+            else toast.success(`Mail sent to ${peopleCount(reached.length)}`);
+        } catch (err: any) {
+            toast.error(err.message || 'Failed to send the mail');
+        } finally {
+            setMailTo(left);
+            setChoosingMail(left.length > 0);
+            setResendingInvites(false);
+        }
     }
 
     async function saveEdit() {
@@ -143,7 +182,8 @@ export default function MeetingDetailPage() {
             if (error) throw error;
             toast.success('Meeting updated');
             setEditing(false);
-            await loadData();
+            const chosen = isManager ? mailTo : [];
+            await Promise.all([loadData(), chosen.length > 0 ? mailChosen(chosen) : null]);
         } catch (err: any) {
             toast.error(err.message || 'Could not update the meeting');
         } finally {
@@ -470,11 +510,18 @@ export default function MeetingDetailPage() {
                                 <label className="block text-xs font-semibold text-gray-500 mb-1">Agenda</label>
                                 <textarea value={editAgenda} onChange={(event) => setEditAgenda(event.target.value)} rows={3} className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg" />
                             </div>
+                            {isManager && peopleState === 'ready' && (
+                                <div>
+                                    <p className="text-xs font-semibold text-gray-500">Mail the new details to</p>
+                                    <p className="mb-2 text-xs text-gray-500">Only the people you tick get a mail. Tick no one to save without mailing.</p>
+                                    <ChooseMailPeople people={participants} chosen={mailTo} onChange={setMailTo} disabled={savingEdit} />
+                                </div>
+                            )}
                             <div className="flex gap-2">
                                 <button type="submit" disabled={savingEdit} className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50">
-                                    {savingEdit ? 'Saving…' : 'Save changes'}
+                                    {savingEdit ? 'Saving…' : mailTo.length ? `Save and mail ${peopleCount(mailTo.length)}` : 'Save changes'}
                                 </button>
-                                <button type="button" onClick={() => setEditing(false)} className="px-4 py-2 rounded-lg text-sm font-semibold bg-gray-100 text-gray-700">
+                                <button type="button" onClick={() => { setEditing(false); setMailTo([]); }} className="px-4 py-2 rounded-lg text-sm font-semibold bg-gray-100 text-gray-700">
                                     Cancel
                                 </button>
                             </div>
@@ -608,35 +655,54 @@ export default function MeetingDetailPage() {
                         </div>
                     )}
 
-                    {isManager && (
+                    {isManager && !editing && !choosingMail && (
                         <button
                             type="button"
-                            onClick={async () => {
-                                setResendingInvites(true);
-                                try {
-                                    const res = await fetch('/api/meetings/send-invites', {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({ meetingId: meeting.id }),
-                                    });
-                                    const data = await res.json();
-                                    if (!res.ok) throw new Error(data.error || 'Failed to send invitations');
-                                    toast.success(data.message || `Invitations sent to ${data.sentCount} of ${data.total}`);
-                                } catch (err: any) {
-                                    toast.error(err.message || 'Failed to send invitations');
-                                } finally {
-                                    setResendingInvites(false);
-                                }
-                            }}
-                            disabled={resendingInvites}
+                            onClick={() => { setMailTo([]); setChoosingMail(true); }}
+                            disabled={resendingInvites || peopleState !== 'ready'}
                             className="w-full sm:w-auto flex items-center justify-center gap-2 bg-indigo-600 text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50 mb-3"
                         >
                             {resendingInvites ? (
-                                <><Loader2 className="w-4 h-4 animate-spin" /> Sending invitations…</>
+                                <><Loader2 className="w-4 h-4 animate-spin" /> Sending mail…</>
                             ) : (
                                 <><Mail className="w-4 h-4" /> Send invitation mail again</>
                             )}
                         </button>
+                    )}
+
+                    {isManager && !editing && choosingMail && (
+                        <div className="mb-4">
+                            <p className="mb-2 text-sm font-semibold text-gray-800">Who should get the invitation mail?</p>
+                            <ChooseMailPeople people={participants} chosen={mailTo} onChange={setMailTo} disabled={resendingInvites} />
+                            <div className="mt-3 flex flex-wrap gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => void mailChosen(mailTo)}
+                                    disabled={resendingInvites || mailTo.length === 0}
+                                    className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                                >
+                                    {resendingInvites ? (
+                                        <><Loader2 className="h-4 w-4 animate-spin" /> Sending mail…</>
+                                    ) : (
+                                        <><Mail className="h-4 w-4" /> {mailTo.length ? `Send mail to ${peopleCount(mailTo.length)}` : 'Choose people first'}</>
+                                    )}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => { setChoosingMail(false); setMailTo([]); }}
+                                    disabled={resendingInvites}
+                                    className="rounded-lg bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 disabled:opacity-50"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {mailedNames.length > 0 && !editing && (
+                        <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+                            <span className="font-semibold">Mail sent to {peopleCount(mailedNames.length)}:</span> {mailedNames.join(', ')}
+                        </p>
                     )}
 
                     {/* Invite extra people by Email */}

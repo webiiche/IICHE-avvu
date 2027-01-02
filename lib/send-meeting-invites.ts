@@ -12,6 +12,10 @@ type InviteResult = {
   sentCount: number;
   total: number;
   message?: string;
+  /** Addresses the mail could not be sent to. */
+  failed?: string[];
+  /** People chosen by id who did not get the mail. */
+  failedIds?: string[];
 };
 
 function uniqueEmails(emails: Array<string | null | undefined>): string[] {
@@ -47,6 +51,38 @@ async function emailsForUserIds(supabase: any, userIds: string[]): Promise<strin
   return uniqueEmails((data || []).map((p: any) => p.email));
 }
 
+/** Mail only the people chosen by id, and say which of them it did not reach. */
+async function sendToChosen(
+  supabase: any,
+  userIds: string[],
+  send: (emails: string[]) => Promise<InviteResult>,
+): Promise<InviteResult> {
+  const emailById = new Map<string, string>();
+  for (let i = 0; i < userIds.length; i += 100) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, email')
+      .in('id', userIds.slice(i, i + 100));
+    if (error) {
+      return { error: 'Could not look up the chosen people. Try again.', status: 500, sentCount: 0, total: 0, failedIds: userIds };
+    }
+    for (const p of data || []) {
+      const [email] = uniqueEmails([p.email]);
+      if (email) emailById.set(String(p.id), email.toLowerCase());
+    }
+  }
+  const emails = userIds.map((id) => emailById.get(id));
+  if (!emails.some(Boolean)) {
+    return { error: 'The chosen people have no email saved', status: 400, sentCount: 0, total: 0, failedIds: userIds };
+  }
+  const result = await send(uniqueEmails(emails));
+  const failed = new Set(result.failed || []);
+  return {
+    ...result,
+    failedIds: userIds.filter((id) => !emailById.has(id) || failed.has(emailById.get(id)!)),
+  };
+}
+
 async function sendToRecipients(
   recipients: string[],
   subject: string,
@@ -59,10 +95,14 @@ async function sendToRecipients(
 
   let sentCount = 0;
   let lastError = '';
+  const failed: string[] = [];
   for (const email of recipients) {
     const result = await sendEmail(email, subject, emailHtml, mailOptions);
     if (result.success) sentCount++;
-    else lastError = result.error || 'Failed to send email';
+    else {
+      lastError = result.error || 'Failed to send email';
+      failed.push(email);
+    }
   }
 
   if (sentCount === 0) {
@@ -71,11 +111,13 @@ async function sendToRecipients(
       status: 502,
       sentCount: 0,
       total: recipients.length,
+      failed,
     };
   }
 
   return {
     success: true,
+    failed,
     sentCount,
     total: recipients.length,
     message: `Invitations sent to ${sentCount} of ${recipients.length} email(s)`,
@@ -87,8 +129,9 @@ export async function sendMeetingInvitationEmails(
   {
     meetingId,
     customEmails,
+    userIds,
     includeFaculty = false,
-  }: { meetingId: string; customEmails?: string[]; includeFaculty?: boolean },
+  }: { meetingId: string; customEmails?: string[]; userIds?: string[]; includeFaculty?: boolean },
 ): Promise<InviteResult> {
   const { data: meeting } = await supabase
     .from('meetings')
@@ -117,6 +160,12 @@ export async function sendMeetingInvitationEmails(
       'Content-Class': 'urn:content-classes:calendarmessage',
     },
   };
+
+  if (userIds) {
+    return sendToChosen(supabase, asIdList(userIds), (emails) =>
+      sendToRecipients(emails, subject, emailHtml, mailOptions),
+    );
+  }
 
   const facultyEmails = includeFaculty ? await facultyCoordinatorEmails(supabase) : [];
   const organizerEmail = meeting.creator?.email;

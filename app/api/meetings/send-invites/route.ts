@@ -6,6 +6,9 @@ import { isAttendanceManager } from '@/lib/attendance-helpers';
 import { isPortalAdmin } from '@/lib/permissions';
 import { NextResponse } from 'next/server';
 
+// Mails go out one by one, so a big meeting needs more than the usual time.
+export const maxDuration = 300;
+
 export async function POST(request: Request) {
     try {
         const userClient = await createClient();
@@ -19,7 +22,7 @@ export async function POST(request: Request) {
         if (demoDenied) return demoDenied;
 
         const body = await request.json();
-        const { meetingId, customEmails } = body;
+        const { meetingId, customEmails, userIds } = body;
         if (!meetingId || typeof meetingId !== 'string') {
             return NextResponse.json({ error: 'Meeting ID is required' }, { status: 400 });
         }
@@ -30,6 +33,17 @@ export async function POST(request: Request) {
                 customEmails.some((e: unknown) => typeof e !== 'string' || !e.includes('@'))
             ) {
                 return NextResponse.json({ error: 'Invalid customEmails' }, { status: 400 });
+            }
+        }
+
+        if (userIds !== undefined) {
+            if (
+                !Array.isArray(userIds) ||
+                userIds.length === 0 ||
+                userIds.length > 500 ||
+                userIds.some((id: unknown) => typeof id !== 'string' || !id)
+            ) {
+                return NextResponse.json({ error: 'Choose at least one person to mail' }, { status: 400 });
             }
         }
 
@@ -78,11 +92,11 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
         }
 
-        const result = await sendMeetingInvitationEmails(supabase, { meetingId, customEmails });
+        const result = await sendMeetingInvitationEmails(supabase, { meetingId, customEmails, userIds });
 
         if (result.error) {
             return NextResponse.json(
-                { error: result.error, sentCount: result.sentCount, total: result.total },
+                { error: result.error, sentCount: result.sentCount, total: result.total, failedIds: result.failedIds },
                 { status: result.status || 500 },
             );
         }
@@ -92,6 +106,7 @@ export async function POST(request: Request) {
             message: result.message,
             sentCount: result.sentCount,
             total: result.total,
+            failedIds: result.failedIds,
         });
     } catch (error: any) {
         console.error('Error sending meeting invites:', error);

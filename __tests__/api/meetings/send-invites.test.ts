@@ -286,6 +286,38 @@ describe('/api/meetings/send-invites', () => {
     expect(mockSupabase.from).not.toHaveBeenCalledWith('meeting_participants');
   });
 
+  it('mails only the chosen people, not the organizer or anyone else', async () => {
+    const profiles = createQueryBuilder(
+      [{ id: 'a', email: 'Alice@test.com' }, { id: 'b', email: 'bob@test.com' }, { id: 'c', email: null }],
+      null,
+    );
+    mockFromHandlers = {
+      meetings: () => createQueryBuilder(baseMeeting(), null),
+      meeting_participants: () => createQueryBuilder([{ profiles: { email: 'carol@test.com' } }], null),
+      profiles: () => profiles,
+    };
+    mockSend.mockImplementation(async (m: any) =>
+      m.to === 'bob@test.com' ? { error: { message: 'bounced' } } : { id: 'x' },
+    );
+
+    const res = await POST(makeRequest({ meetingId: 'meeting-1', userIds: ['a', 'b', 'c'] }));
+    mockSend.mockResolvedValue({ id: 'email-1' });
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect([...new Set(mockSend.mock.calls.map((c: any[]) => c[0].to))]).toEqual(['alice@test.com', 'bob@test.com']);
+    expect(json.failedIds).toEqual(['b', 'c']);
+    expect(profiles._calls.find((c: any) => c.method === 'in').args).toEqual(['id', ['a', 'b', 'c']]);
+  });
+
+  it('never falls back to everyone when nobody is chosen', async () => {
+    mockFromHandlers = { meetings: () => createQueryBuilder(baseMeeting(), null) };
+    for (const userIds of [[], 'a', [1], null]) {
+      const res = await POST(makeRequest({ meetingId: 'meeting-1', userIds } as any));
+      expect(res.status).toBe(400);
+    }
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
   it('falls back to meeting.participants emails when meeting_participants is empty', async () => {
     mockFromHandlers = {
       meetings: () =>
