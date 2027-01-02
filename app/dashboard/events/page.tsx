@@ -2,7 +2,7 @@ import PageHeader from '@/components/PageHeader';
 import AnimatedDashboardCard from '@/components/dashboard/AnimatedDashboardCard';
 import EventControlCards from '@/components/dashboard/EventControlCards';
 import DashboardAtmosphere from '@/components/react-bits/DashboardAtmosphere';
-import { getKickoffSiteUrl } from '@/lib/kickoff';
+import { KICKOFF_RESULTS, SMASHOFF_RESULTS } from '@/lib/event-reports/list';
 
 /** Opened from the sidebar: every event page in one place. */
 export default function EventsHubPage() {
@@ -21,18 +21,18 @@ export default function EventsHubPage() {
             index={0}
           />
           <AnimatedDashboardCard
-            href={getKickoffSiteUrl()}
+            href={KICKOFF_RESULTS}
             iconName="Trophy"
             title="Kickoff"
-            description="Live scores, teams, lineups & points table"
+            description="Results, winners & points table"
             iconColor="yellow-600"
             index={1}
           />
           <AnimatedDashboardCard
-            href="/smashoff"
+            href={SMASHOFF_RESULTS}
             iconName="Trophy"
             title="Smash Off"
-            description="Women's badminton · live scores, players & points table"
+            description="Women's badminton · results, winners & points table"
             iconColor="red-600"
             index={2}
           />

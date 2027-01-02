@@ -6,7 +6,7 @@ type Match = {
   games: [number, number][] | null; status: string; stage: string; end_reason: string | null; started_at: string | null; scheduled_at: string | null; created_at?: string;
 };
 export type SmashoffBundle = {
-  settings: { tournament_name: string; venue: string; start_date: string; end_date: string; best_of: number; game_points: number; match_seconds?: number | null };
+  settings: { tournament_name: string; venue: string; start_date: string; end_date: string; best_of: number; game_points: number; points_win?: number; points_loss?: number; match_seconds?: number | null };
   players: { id: string; name: string }[];
   matches: Match[];
 };
@@ -45,7 +45,9 @@ export function summariseSmashoff({ settings, players, matches: rows }: Smashoff
   const rounds = [...new Set(matches.map((m) => m.no))];
   const record = players.map((p) => {
     const own = done.filter((m) => p.id === m.player1_id || p.id === m.player2_id);
-    return { name: p.name, played: own.length, won: own.filter((m) => m.winner_id === p.id).length, setsLost: own.reduce((n, m) => n + setsOf(m).won[p.id === m.player1_id ? 1 : 0], 0) };
+    const sets = (mine: boolean) => own.reduce((n, m) => n + setsOf(m).won[(p.id === m.player1_id) === mine ? 0 : 1], 0);
+    const won = own.filter((m) => m.winner_id === p.id).length;
+    return { name: p.name, played: own.length, won, setsWon: sets(true), setsLost: sets(false), points: won * (settings.points_win ?? 2) + (own.length - won) * (settings.points_loss ?? 0) };
   });
   const most = Math.max(0, ...record.map((r) => r.won));
   const days = [...new Set(done.map((m) => dayKey(m.at)))].sort();
@@ -64,6 +66,8 @@ export function summariseSmashoff({ settings, players, matches: rows }: Smashoff
     // Knocked out in the round just before the final.
     secondRunnersUp: final ? done.filter((m) => m.no === final.no - 1).map((m) => nameOf(m.loser_id)) : [],
     mostWins: { won: most, names: record.filter((r) => most > 0 && r.won === most).map((r) => r.name) },
+    // Every match counts, the final too. Level on points: set difference, then sets won.
+    table: [...record].sort((a, b) => b.points - a.points || b.setsWon - b.setsLost - (a.setsWon - a.setsLost) || b.setsWon - a.setsWon || a.name.localeCompare(b.name)),
     noSetLost: record.filter((r) => r.won > 0 && r.won === r.played && r.setsLost === 0).map((r) => r.name),
   };
 }
